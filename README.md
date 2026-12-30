@@ -9,7 +9,7 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
   - Unconditionally-stable viscous + preload front differential (`1k` → `1M cSt` putty / `Spool`) + 2S LiPo motor curve + ESC punch & drag brake.
 - **Traction Rolling & Tire Sauce**: with glued sidewalls (the default) an M-05 pushes when the sauce isn't working and rolls when it is; the M-07 is more tolerant. Wheel positions use Tamiya's published 138 mm tread; centre-of-gravity heights are estimates.
 - **Weight & Balance**: ready-to-race weight and front weight % sliders. Defaults (M-05 57%, M-07 55%) follow owner-measured figures; the M-06 (42%) is an estimate.
-- **Racing Classes**: CARCAR **Modern Mini** and **Vintage Mini** limit chassis, motor, pinion, tires, bodies and weight to the club rules; **Open** allows everything. Rules live in `data/race_classes.json`.
+- **Racing Classes**: CARCAR **Modern Mini**, **Vintage Mini** and **Touring Front Wheel Drive** limit chassis, motor, pinion, tires, bodies, weight and ride height to the club rules; **Open** allows everything. Rules live in `data/race_classes.json`.
 - **Chassis Presets**:
   - **Tamiya M-05 v2 Pro** (`S 210 / M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T/18T/20T` pinions)
   - **Tamiya M-06 Pro** (rear motor, **rear-wheel drive**, `S 210 / M 225 / L 239 mm`, `16T/18T/20T` pinions)
@@ -18,7 +18,7 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
 - **Motors**: Silver Can / Torque-Tuned, 2200Kv Sensorless (Vintage Mini), 21.5T Blinky (TCS), and 17.5T Blinky (Open).
 - **Body Shells & Paints**: 37 M-chassis bodies, from the Classic Mini (210 mm) through the Ford RS200, Honda CR-X and Mazda roadsters (225 mm) to the VW Golf GTI, Escort Mk.II and Porsche 911 (239 mm), plus a 1:10 touring hatch. The setup sheet lists the bodies that fit the chassis, and picking one sets its wheelbase. 8 paints or any custom colour. Shapes are in real-car millimetres in `src/car/body_specs.gd` and `src/car/body_catalog.gd`; add a car by adding an entry to the catalog.
 - **3 Circuits & 3 Surfaces**:
-  - **CARCAR Calgary (28×11 m / 92×36 ft indoor CRC black carpet, default)** inside the Calgary Horseshoe Club hall, with a layout traced from a driver's-stand photo, plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.
+  - **CARCAR Calgary (84×36 ft / 25.6×11 m indoor CRC black carpet, default)** inside the Calgary Horseshoe Club hall, with a layout traced from a driver's-stand photo, plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.
   - Switchable surfaces: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.
 - **Controls & Cameras**:
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
@@ -54,6 +54,8 @@ On a phone or tablet, slide the left thumb to steer and the right thumb up for t
 
 ## Adding a CARCAR Layout
 Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
+
+The carpet, pipes, walls and mural are textures in `assets/track`, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow). Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
 - `pipes`: straight white barriers. `curbs`: curved red/white barriers, smoothed through their points.
 - `tarps`: covered infield (visual only), outlined by points and/or curb names.
 - `gates`: `[end, end, travel direction]`. The first is start/finish; the rest must be crossed in order for a lap to count.

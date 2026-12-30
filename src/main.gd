@@ -115,7 +115,7 @@ func _setup_lighting() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-56.0, 28.0, 0.0)
 	_sun.light_energy = 1.35
-	_sun.shadow_enabled = true
+	_sun.shadow_enabled = false # Shadows are drawn as soft contact shadows, see VenueMesh
 	add_child(_sun)
 
 	_world_env = WorldEnvironment.new()
@@ -125,7 +125,7 @@ func _setup_lighting() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.85, 0.88, 0.95)
 	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	_world_env.environment = env
 	add_child(_world_env)
 
@@ -143,8 +143,6 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 		_world_env.environment.background_color = Color(0.45, 0.66, 0.90) if is_outdoor else Color(0.11, 0.13, 0.17)
 		_world_env.environment.ambient_light_energy = 0.55 if not _track.has_club_props else 0.92
 		_sun.light_energy = 1.65 if is_outdoor else (0.75 if _track.has_club_props else 1.30)
-		# Disable external sun shadow blocker when inside enclosed hall roof so fluorescent indoor lighting stays bright & crisp
-		_sun.shadow_enabled = not _track.has_club_props
 	_track_builder.set_ceiling_visible(_camera.mode != CameraRig.Mode.OVERHEAD)
 
 

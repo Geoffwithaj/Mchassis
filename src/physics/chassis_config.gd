@@ -168,12 +168,18 @@ func get_min_mass_kg() -> float:
 	return float(get_class_rules().get("min_weight_g", 1100)) * 0.001
 
 
+func get_min_ride_height_mm() -> float:
+	return float(get_class_rules().get("min_ride_height_mm", 4.0))
+
+
 ## Brings anything the class does not allow back within the rules.
 func _enforce_class() -> void:
 	var rules: Dictionary = get_class_rules()
 	if rules.is_empty():
 		return
 	mass_kg = max(mass_kg, get_min_mass_kg())
+	ride_height_front_mm = max(ride_height_front_mm, get_min_ride_height_mm())
+	ride_height_rear_mm = max(ride_height_rear_mm, get_min_ride_height_mm())
 	var pinions: Array = get_legal_pinions()
 	if not pinion_teeth in pinions.map(func(p): return int(p)):
 		pinion_teeth = int(pinions.back())

@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Paints the venue textures in assets/track. Needs numpy and Pillow; rerun after changing anything here."""
+import os
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "track")
+rng = np.random.default_rng(7)
+
+
+def noise(h, w, beta, lo=1.0, hi=1e9, stretch=(1.0, 1.0)):
+    """Seamless noise, mean 0 and deviation 1. Higher beta is smoother; lo..hi limits the detail in cycles per tile."""
+    fy, fx = np.meshgrid(np.fft.fftfreq(h) * h * stretch[0], np.fft.fftfreq(w) * w * stretch[1], indexing="ij")
+    f = np.hypot(fx, fy)
+    amp = np.where((f >= lo) & (f <= hi), np.maximum(f, 1e-6) ** (-beta / 2), 0.0)
+    n = np.fft.ifft2(np.fft.fft2(rng.standard_normal((h, w))) * amp).real
+    return (n - n.mean()) / n.std()
+
+
+def save(name, img):
+    img = np.asarray(img)
+    if img.ndim == 2:
+        img = np.repeat(img[..., None], 3, 2)
+    Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, name + ".png"), optimize=True)
+
+
+def mix(a, b, t):
+    return np.asarray(a) * (1 - t[..., None]) + np.asarray(b) * t[..., None]
+
+
+def step(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def carpet():  # Needle-punch fibre; the game multiplies this by the surface colour, 0.5 being neutral
+    fibre = 0.6 * noise(512, 512, 0.6, 20) + 0.5 * noise(512, 512, 1.0, 12, stretch=(1.0, 3.0)) + 0.25 * noise(512, 512, 2.0, 3, 20)
+    lint = step(3.0, 4.2, noise(512, 512, 0.8, 30)) * 0.25
+    save("carpet", 0.5 + 0.105 * fibre + lint)
+
+
+def grime():  # Large-scale wear: dusty patches, scuffs and tire marks
+    n = 0.03 * noise(512, 512, 2.6, 1, 60)
+    img = Image.new("L", (1536, 1536), 0)
+    d = ImageDraw.Draw(img)
+    for _ in range(46):
+        x, y = rng.uniform(512, 1024, 2)
+        a = rng.uniform(0, np.pi)
+        r, bend = rng.uniform(25, 120), rng.uniform(-0.8, 0.8)
+        pts = [(x + r * t * np.cos(a + bend * t), y + r * t * np.sin(a + bend * t)) for t in np.linspace(-1, 1, 14)]
+        for ox in (-512, 0, 512):
+            for oy in (-512, 0, 512):
+                d.line([(px + ox, py + oy) for px, py in pts], fill=int(rng.uniform(40, 150)), width=int(rng.integers(1, 4)))
+    scuff = np.asarray(img.filter(ImageFilter.GaussianBlur(1.2)).crop((512, 512, 1024, 1024))) / 255.0
+    save("grime", 0.5 + n + 0.16 * scuff * step(-0.6, 0.8, noise(512, 512, 1.5, 4)))
+
+
+def wall():  # Painted walls and boards: nearly even, a little scuffed
+    save("wall", 0.93 + 0.018 * noise(256, 256, 2.2, 1) - 0.10 * step(1.6, 3.0, noise(256, 256, 1.6, 4, stretch=(1.0, 0.5))))
+
+
+def pipe():  # 1.5 m of white pipe with rubber marks and a joint
+    h, w = 64, 1024
+    base = mix([0.93, 0.93, 0.91], [0.80, 0.79, 0.75], step(-0.4, 2.2, noise(h, w, 1.8, 2, stretch=(1, 0.4))))
+    marks = step(1.4, 2.9, noise(h, w, 1.9, 4, stretch=(1.0, 2.5))) * 0.65
+    base = mix(base, [0.16, 0.16, 0.17], marks)
+    base[:, :5] *= 0.45
+    return base
+
+
+def pipes():
+    white = pipe()
+    save("pipe", white)
+    x = np.arange(1024) / 1024 * 8  # Four red and four white blocks per tile
+    red = ((x % 2) < 1).astype(float)[None, :].repeat(64, 0)
+    white[:, :5] /= 0.45
+    save("curb", mix(white, [0.80, 0.09, 0.09], red * (0.93 - 0.35 * step(1.4, 2.4, noise(64, 1024, 1.4, 6)))))
+
+
+def tarp():  # Creased plastic sheet, lit from above
+    height = 0.8 * noise(512, 512, 3.2, 1, 9)
+    for _ in range(4):  # Folds running different ways
+        way = rng.uniform(0.45, 1.0, 2)
+        height -= 0.5 * np.abs(noise(512, 512, 3.8, 2, 14, stretch=tuple(way))) ** 0.8
+    gy = np.roll(height, -1, 0) - np.roll(height, 1, 0)
+    gx = np.roll(height, -1, 1) - np.roll(height, 1, 1)
+    slope = gx * 0.8 + gy * 0.6
+    slope /= slope.std()
+    img = np.array([0.10, 0.60, 0.70]) * (1 + 0.10 * slope)[..., None]
+    save("tarp", mix(img, [0.80, 0.95, 0.98], step(1.8, 4.0, slope) * 0.5))
+
+
+def floor():  # Hall concrete with the club's worn green paint, 8 m per tile
+    n = 512
+    img = np.array([0.62, 0.62, 0.59]) * (1 + 0.05 * noise(n, n, 2.0, 1))[..., None]
+    y, x = np.mgrid[0:n, 0:n] / n
+    lane = step(0.10, 0.11, y) * (1 - step(0.24, 0.25, y)) + step(0.60, 0.61, x) * (1 - step(0.70, 0.71, x))
+    worn = step(-0.9, 0.5, noise(n, n, 1.6, 3))
+    img = mix(img, [0.20, 0.42, 0.34], np.clip(lane, 0, 1) * worn * 0.85)
+    seam = (np.minimum(x % 0.5, 0.5 - x % 0.5) < 0.0018) | (np.minimum(y % 0.5, 0.5 - y % 0.5) < 0.0018)
+    img[seam] *= 0.6
+    save("floor", img)
+
+
+def ceiling():
+    save("ceiling", np.clip(0.22 + 0.06 * noise(256, 256, 0.7, 10) + 0.03 * noise(256, 256, 2.4, 1), 0.05, 1) * np.ones((256, 256)))
+
+
+def windows():  # Two panes onto the lounge, then a blue door: one 3-part strip
+    h, w = 256, 768
+    img = Image.new("RGB", (w, h), (232, 233, 232))
+    d = ImageDraw.Draw(img)
+    for k, x0 in enumerate((0, 256)):
+        d.rectangle((x0 + 14, 12, x0 + 242, 244), fill=(84, 92, 98))
+        d.rectangle((x0 + 14, 150, x0 + 242, 244), fill=(98, 88, 76))
+        for lx in (40, 130):  # Lounge lights
+            d.rectangle((x0 + lx, 38, x0 + lx + 66, 45), fill=(236, 240, 236))
+        if k == 0:
+            d.rectangle((x0 + 60, 96, x0 + 110, 200), fill=(58, 60, 66))
+            d.rectangle((x0 + 128, 168, x0 + 226, 178), fill=(176, 160, 130))
+        else:
+            d.rectangle((x0 + 30, 86, x0 + 92, 126), fill=(190, 184, 160))
+            d.rectangle((x0 + 150, 120, x0 + 206, 230), fill=(66, 74, 92))
+        d.rectangle((x0 + 122, 12, x0 + 130, 244), fill=(226, 227, 226))
+    d.rectangle((512, 0, 767, 255), fill=(44, 66, 122))
+    d.rectangle((524, 10, 755, 255), fill=(58, 84, 148))
+    d.rectangle((600, 34, 716, 116), fill=(150, 164, 174))
+    d.ellipse((538, 134, 552, 148), fill=(190, 192, 196))
+    a = np.asarray(img.filter(ImageFilter.GaussianBlur(0.8))) / 255.0
+    y, x = np.mgrid[0:h, 0:w]
+    streak = step(0.0, 1.0, np.sin((x + y * 0.7) / 41.0)) * (x < 512) * 0.10  # Reflections on the glass
+    save("windows", mix(a, [0.85, 0.9, 0.95], streak))
+
+
+def ridge(w, x0, rough, seed):
+    """Jagged skyline: midpoint displacement, wide peaks first."""
+    r = np.random.default_rng(seed)
+    pts = r.uniform(0.25, 1.0, x0)
+    pts[1::2] *= 0.45
+    y = np.interp(np.linspace(0, x0 - 1, w), np.arange(x0), pts)
+    amp, n = rough, x0 * 2
+    while n < w // 2:
+        y += np.interp(np.linspace(0, n - 1, w), np.arange(n), r.uniform(-amp, amp, n))
+        amp, n = amp * 0.55, n * 2
+    return y
+
+
+def mural():  # Snow-capped Rockies over dark pines
+    h, w = 256, 2048
+    y, x = np.mgrid[0:h, 0:w]
+    up = 1 - y / h
+    cloud = step(0.1, 1.6, noise(h, w, 2.8, 0.7, stretch=(1.0, 0.22)))
+    img = mix(mix(np.full((h, w, 3), [0.62, 0.80, 0.93]), [0.20, 0.48, 0.80], step(0.4, 1.0, up)), [0.95, 0.96, 0.97], cloud * 0.8)
+    for base, tall, peaks, seed, haze in ((0.40, 0.38, 26, 3, 0.45), (0.26, 0.52, 18, 11, 0.0)):
+        top = base + tall * ridge(w, peaks, 0.13, seed)
+        inside = up < top[None, :]
+        slope = np.gradient(np.convolve(top, np.ones(5) / 5, "same"))[None, :] * 90
+        depth = top[None, :] - up
+        rock = noise(h, w, 2.0, 3, stretch=(1.0, 0.16))
+        sun = step(-0.9, 0.9, slope + 0.8 * rock + 0.5 * np.sin((x + depth * 900) / 23.0))
+        snow = step(-0.2, 0.5, 0.75 * rock + 1.5 * (0.24 - depth) / 0.24)
+        stone = mix(np.full((h, w, 3), [0.24, 0.27, 0.33]), [0.56, 0.56, 0.57], sun)
+        face = mix(stone, [0.95, 0.96, 0.98], snow * (0.45 + 0.55 * sun))
+        face = face * (1 - haze) + np.array([0.60, 0.74, 0.87]) * haze
+        img = np.where(inside[..., None], face, img)
+    trees = 0.17 + 0.05 * ridge(w, 40, 0.3, 5) + 0.035 * np.abs(((np.arange(w) / 9.0) % 1) - 0.5)
+    img = np.where((up < trees[None, :])[..., None], np.array([0.10, 0.27, 0.17]) * (1 + 0.28 * noise(h, w, 1.0, 20, stretch=(1.0, 0.125)))[..., None], img)
+    save("mural", img)
+
+
+def flags():  # Simple cloth banners in the colours of the row hanging over the club
+    n, w, h = 10, 102, 160
+    img = Image.new("RGB", (n * w, h), "white")
+    d = ImageDraw.Draw(img)
+    red, blue, gold, green, white = (206, 32, 40), (28, 62, 150), (244, 196, 40), (18, 112, 62), (242, 242, 242)
+    def leaf(cx, cy, s, c):
+        d.polygon([(cx, cy - s), (cx + s * .3, cy - s * .4), (cx + s, cy - s * .3), (cx + s * .6, cy + s * .2), (cx + s * .55, cy + s * .55),
+                   (cx + s * .08, cy + s * .5), (cx, cy + s), (cx - s * .08, cy + s * .5), (cx - s * .55, cy + s * .55), (cx - s * .6, cy + s * .2),
+                   (cx - s, cy - s * .3), (cx - s * .3, cy - s * .4)], fill=c)
+    for k in range(n):
+        x = k * w
+        box = (x, 0, x + w - 1, h)
+        cx = x + w // 2
+        if k in (0, 6):
+            d.rectangle(box, fill=red); d.rectangle((x, 40, x + w, 120), fill=white); leaf(cx, 80, 28, red)
+        elif k == 1:
+            d.rectangle(box, fill=blue); d.ellipse((cx - 24, 56, cx + 24, 104), fill=gold)
+        elif k == 2:
+            d.rectangle(box, fill=blue); d.rectangle((cx - 9, 0, cx + 9, h), fill=white); d.rectangle((x, 70, x + w, 90), fill=white)
+        elif k == 3:
+            d.rectangle(box, fill=green); d.rectangle((x, 80, x + w, h), fill=gold); d.ellipse((cx - 18, 62, cx + 18, 98), fill=red)
+        elif k == 4:
+            d.rectangle(box, fill=red); d.rectangle((x + 8, 8, cx, 60), fill=blue); d.ellipse((cx - 6, 84, cx + 34, 130), fill=green)
+        elif k == 5:
+            d.rectangle(box, fill=white); d.line((x, 0, x + w, h), fill=blue, width=20); d.line((x + w, 0, x, h), fill=blue, width=20); d.ellipse((cx - 18, 62, cx + 18, 98), fill=gold)
+        elif k == 7:
+            d.rectangle(box, fill=gold); d.rectangle((x, 0, x + w, 50), fill=red); d.rectangle((x + 16, 90, x + w - 16, 116), fill=blue)
+        elif k == 8:
+            d.rectangle(box, fill=white); d.rectangle((x, 0, x + 30, h), fill=green); d.rectangle((x + w - 30, 0, x + w, h), fill=blue)
+        else:
+            d.rectangle(box, fill=gold); d.rectangle((x, 80, x + w, h), fill=white); leaf(cx, 80, 24, red)
+    fold = 0.86 + 0.14 * np.sin(np.arange(n * w) / w * 2 * np.pi * 2.5 + 0.8)
+    save("flags", np.asarray(img) / 255.0 * fold[None, :, None])
+
+
+def signs():  # Left: shields and horseshoe painted on the wall. Right: timing screen. Bottom: stand banners
+    k = 2
+    img = Image.new("RGBA", (1024 * k, 512 * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    def font(size):
+        try:
+            return ImageFont.truetype("DejaVuSans-Bold.ttf", size * k)
+        except OSError:
+            return ImageFont.load_default(size * k)
+    def s(*v):
+        return tuple(a * k for a in v)
+    def shield(cx, fill):
+        d.polygon([s(cx + dx, y) for dx, y in ((-70, 40), (0, 26), (70, 40), (74, 130), (52, 190), (0, 226), (-52, 190), (-74, 130))], fill=fill, outline=(60, 58, 56), width=3 * k)
+    d.rectangle(s(0, 0, 512, 256), fill=(226, 221, 206))
+    shield(88, (40, 92, 170)); shield(424, (204, 42, 46))
+    d.polygon([s(20 + x, y) for x, y in ((12, 150), (40, 108), (58, 130), (84, 92), (108, 134), (128, 116), (124, 160), (14, 160))], fill=(236, 240, 244))
+    d.rectangle(s(26, 160, 150, 172), fill=(214, 178, 60))
+    d.polygon([s(424 + x * 46, 126 + y * 46) for x, y in ((0, -1), (.3, -.4), (1, -.3), (.6, .2), (.55, .55), (.08, .5), (.05, 1), (-.05, 1), (-.08, .5), (-.55, .55), (-.6, .2), (-1, -.3), (-.3, -.4))], fill=(240, 240, 238))
+    d.arc(s(182, 60, 330, 236), 0, 180, fill=(70, 62, 58), width=34 * k)
+    for x in (182, 296):
+        d.rectangle(s(x, 34, x + 34, 150), fill=(70, 62, 58))
+        for y in (60, 92, 124):
+            d.ellipse(s(x + 12, y, x + 22, y + 10), fill=(206, 200, 186))
+    d.rectangle(s(512, 0, 1024, 288), fill=(18, 19, 21)); d.rectangle(s(522, 10, 1014, 278), fill=(238, 244, 247))
+    d.rectangle(s(522, 10, 1014, 50), fill=(24, 104, 160)); d.text(s(536, 14), "MODERN MINI   A MAIN", font=font(24), fill="white")
+    for r in range(7):
+        y = 58 + r * 31
+        if r % 2:
+            d.rectangle(s(522, y - 3, 1014, y + 27), fill=(220, 230, 236))
+        d.text(s(534, y), str(r + 1), font=font(19), fill=(20, 30, 40)); d.text(s(570, y), "CAR %d" % (r * 7 % 9 + 1), font=font(19), fill=(20, 30, 40))
+        d.text(s(760, y), "%d" % (21 - r // 3), font=font(19), fill=(20, 30, 40)); d.text(s(850, y), "%.3f" % (14.512 + r * 0.187), font=font(19), fill=(20, 30, 40))
+    d.rectangle(s(0, 300, 512, 512), fill=(248, 212, 32)); d.text(s(256, 406), "MINI CLASS", font=font(70), fill=(20, 20, 24), anchor="mm")
+    d.rectangle(s(512, 300, 1024, 512), fill=(36, 104, 190)); d.text(s(768, 406), "CARCAR", font=font(94), fill="white", anchor="mm")
+    save("signs", np.asarray(img.convert("RGB").resize((1024, 512), Image.LANCZOS)) / 255.0)
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    for make in (carpet, grime, wall, pipes, tarp, floor, ceiling, windows, mural, flags, signs):
+        make()

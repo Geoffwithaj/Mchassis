@@ -393,11 +393,11 @@ func _rebuild_controls() -> void:
 		_cfg.shock_oil_rear_cst = v
 		setup_changed.emit(false, false)
 	)
-	_add_slider("Front Ride Height", 4.0, 7.5, 0.5, _cfg.ride_height_front_mm, " mm", func(v: float):
+	_add_slider("Front Ride Height", _cfg.get_min_ride_height_mm(), 7.5, 0.5, _cfg.ride_height_front_mm, " mm", func(v: float):
 		_cfg.ride_height_front_mm = v
 		setup_changed.emit(true, false)
 	)
-	_add_slider("Rear Ride Height", 4.0, 7.5, 0.5, _cfg.ride_height_rear_mm, " mm", func(v: float):
+	_add_slider("Rear Ride Height", _cfg.get_min_ride_height_mm(), 7.5, 0.5, _cfg.ride_height_rear_mm, " mm", func(v: float):
 		_cfg.ride_height_rear_mm = v
 		setup_changed.emit(true, false)
 	)

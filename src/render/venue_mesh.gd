@@ -1,0 +1,240 @@
+class_name VenueMesh
+extends RefCounted
+
+## Collects static geometry that shares one material into a single mesh, and lights it as it goes:
+## each vertex colour is the paint colour times the light arriving there. See venue.gdshader.
+
+const LIGHT_STEP := 1.6 # Large faces are split this often (m) so the light can vary across them
+
+## Hall lighting: rows of ceiling tubes running along X. Empty means outdoors.
+var tube_z: Array = []
+var tube_y: float = 4.5
+
+var _verts := PackedVector3Array()
+var _uvs := PackedVector2Array()
+var _colors := PackedColorArray()
+var _indices := PackedInt32Array()
+
+
+func _init(tubes: Array = [], height: float = 4.5) -> void:
+	tube_z = tubes
+	tube_y = height
+
+
+## Light at a point facing n, about 1 on the floor in the middle of the hall.
+func light_at(p: Vector3, n: Vector3) -> float:
+	if tube_z.is_empty():
+		return 0.62 + 0.48 * max(n.dot(Vector3(0.32, 0.86, 0.40)), 0.0)
+	var direct: float = 0.0
+	for z in tube_z:
+		var dy: float = max(tube_y - p.y, 0.05)
+		var dz: float = z - p.z
+		var d2: float = dy * dy + dz * dz + 0.3
+		# A long tube also lights walls that face along it, from the side
+		direct += (max(n.y * dy + n.z * dz, 0.0) + abs(n.x) * 0.55 * sqrt(d2)) / d2
+	var bounce: float = 0.40 + 0.08 * n.y
+	if absf(n.y) < 0.5: # Walls and table legs darken towards the floor
+		bounce *= lerp(0.55, 1.0, smoothstep(0.0, 0.7, p.y))
+	var l: float = bounce + 1.1 * direct
+	return 1.42 * l / (1.0 + 0.42 * l) # Rolls off near the tubes, as an eye or camera would
+
+
+## Rectangle from corner o along du and dv, facing n. uv runs from its position to its end across the face.
+func quad(o: Vector3, du: Vector3, dv: Vector3, n: Vector3, color: Color, uv := Rect2(0, 0, 1, 1), glow: float = 0.0) -> void:
+	var nu: int = clampi(ceili(du.length() / LIGHT_STEP), 1, 40)
+	var nv: int = clampi(ceili(dv.length() / LIGHT_STEP), 1, 20)
+	var first: int = _verts.size()
+	for j in range(nv + 1):
+		for i in range(nu + 1):
+			var t := Vector2(float(i) / nu, float(j) / nv)
+			_point(o + du * t.x + dv * t.y, n, color, uv.position + uv.size * t, glow)
+	var flip: bool = du.cross(dv).dot(n) > 0.0 # Front faces are clockwise
+	for j in range(nv):
+		for i in range(nu):
+			var a: int = first + j * (nu + 1) + i
+			_tri(a, a + 1, a + nu + 2, flip)
+			_tri(a, a + nu + 2, a + nu + 1, flip)
+
+
+## Box centred on pos and turned by yaw. The underside is left out when it rests on the floor.
+func box(size: Vector3, pos: Vector3, color: Color, yaw: float = 0.0, glow: float = 0.0) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var h: Vector3 = size * 0.5
+	for f in [[Vector3.RIGHT, Vector3.BACK, Vector3.UP], [Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.UP, Vector3.RIGHT, Vector3.BACK]]:
+		var n: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v: Vector3 = f[2]
+		for side in [-1.0, 1.0]:
+			if n == Vector3.UP and side < 0.0 and pos.y - h.y < 0.03:
+				continue
+			var o: Vector3 = n * side * h.dot(n) - u * h.dot(u) - v * h.dot(v)
+			quad(pos + b * o, b * (u * size.dot(u)), b * (v * size.dot(v)), b * (n * side), color, Rect2(0, 0, 1, 1), glow)
+
+
+## Cone or cylinder standing on its base, without the base.
+func cone(base: Vector3, r0: float, r1: float, height: float, color: Color, sides: int = 10) -> void:
+	var first: int = _verts.size()
+	for i in range(sides + 1):
+		var d := Vector3(cos(TAU * i / sides), 0.0, sin(TAU * i / sides))
+		var n: Vector3 = (d * height + Vector3.UP * (r0 - r1)).normalized()
+		_point(base + d * r0, n, color, Vector2.ZERO, 0.0)
+		_point(base + d * r1 + Vector3.UP * height, n, color, Vector2.ZERO, 0.0)
+	for i in range(sides):
+		var a: int = first + i * 2
+		_tri(a, a + 1, a + 3, false)
+		_tri(a, a + 3, a + 2, false)
+	var top: int = _verts.size()
+	_point(base + Vector3.UP * height, Vector3.UP, color, Vector2.ZERO, 0.0)
+	for i in range(sides + 1):
+		_point(_verts[first + i * 2 + 1], Vector3.UP, color, Vector2.ZERO, 0.0)
+	for i in range(sides):
+		_tri(top, top + 1 + i, top + 2 + i, false)
+
+
+## Pipe or board following a polyline. profile lists [offset, height] from the left foot to the right foot.
+## uv.x is the distance along it divided by tile.
+func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: float) -> void:
+	var sides: PackedVector2Array = mitres(points, closed)
+	var count: int = points.size()
+	var stations: int = count + 1 if closed else count
+	for f in range(profile.size() - 1):
+		var p0: Array = profile[f]
+		var p1: Array = profile[f + 1]
+		var facet := Vector2(-(p1[1] - p0[1]), p1[0] - p0[0]).normalized() # Outward, as (sideways, up)
+		var first: int = _verts.size()
+		var along: float = 0.0
+		for s in range(stations):
+			var c: Vector2 = points[s % count]
+			if s > 0:
+				along += c.distance_to(points[(s - 1) % count])
+			var side: Vector2 = sides[s % count]
+			var unit: Vector2 = side.normalized()
+			var n := Vector3(unit.x * facet.x, facet.y, unit.y * facet.x)
+			for k in range(2):
+				var p: Array = p0 if k == 0 else p1
+				var at: Vector2 = c + side * p[0]
+				_point(Vector3(at.x, p[1], at.y), n, color, Vector2(along / tile, float(f + k) / (profile.size() - 1)), 0.0)
+		for s in range(stations - 1):
+			var a: int = first + s * 2
+			_tri(a, a + 1, a + 3, false)
+			_tri(a, a + 3, a + 2, false)
+	if closed:
+		return
+	for e in [0, count - 1]: # Cut ends
+		var c: Vector2 = points[e]
+		var out: Vector2 = (c - points[1 if e == 0 else e - 1]).normalized()
+		var first: int = _verts.size()
+		for p in profile:
+			var at: Vector2 = c + sides[e] * p[0]
+			_point(Vector3(at.x, p[1], at.y), Vector3(out.x, 0.0, out.y), color * 0.8, Vector2(0.3, 0.5), 0.0)
+		for i in range(1, profile.size() - 1):
+			_tri(first, first + i, first + i + 1, e != 0)
+
+
+## Flat polygon facing up, with uv in metres.
+func polygon(outline: PackedVector2Array, y: float, color: Color, tile: float) -> void:
+	var first: int = _verts.size()
+	for p in outline:
+		_point(Vector3(p.x, y, p.y), Vector3.UP, color, p / tile, 0.0)
+	var tris: PackedInt32Array = Geometry2D.triangulate_polygon(outline)
+	for t in range(0, tris.size(), 3):
+		var a: Vector2 = outline[tris[t]]
+		var turn: float = (outline[tris[t + 1]] - a).cross(outline[tris[t + 2]] - a)
+		_tri(first + tris[t], first + tris[t + 1], first + tris[t + 2], turn < 0.0)
+
+
+## Shadow strip beside a polyline, fading out over `reach` on both sides. For soft_shadow.gdshader.
+func shadow_line(points: Array, closed: bool, half_width: float, reach: float, y: float) -> void:
+	var sides: PackedVector2Array = mitres(points, closed)
+	var stations: int = points.size() + 1 if closed else points.size()
+	for way in [-1.0, 1.0]:
+		var first: int = _verts.size()
+		for s in range(stations):
+			var i: int = s % points.size()
+			for edge in [half_width * 0.8, half_width + reach]:
+				var at: Vector2 = points[i] + sides[i] * way * edge
+				_shade(Vector3(at.x, y, at.y), 1.0 if edge < half_width else 0.0)
+		for s in range(stations - 1):
+			var a: int = first + s * 2
+			_tri(a, a + 1, a + 3, false)
+			_tri(a, a + 3, a + 2, false)
+
+
+## Shadow under a rectangular object, fading out over `reach` all round.
+func shadow_rect(centre: Vector3, size: Vector2, reach: float, strength: float = 1.0) -> void:
+	var h: Vector2 = size * 0.5
+	var first: int = _verts.size()
+	for ring in range(3):
+		for i in range(12): # Rounded corners: three points to each
+			var corner: int = i / 3
+			var sx: float = 1.0 if corner == 0 or corner == 3 else -1.0
+			var sz: float = 1.0 if corner < 2 else -1.0
+			var a: float = PI * 0.5 * corner + PI * 0.25 * (i % 3)
+			var inset: float = minf(0.35 * reach, 0.8 * minf(h.x, h.y))
+			var grow: float = [0.0, 0.65, 1.35][ring] * reach
+			_shade(centre + Vector3(sx * (h.x - inset) + cos(a) * grow, 0.0, sz * (h.y - inset) + sin(a) * grow), [1.0, 0.45, 0.0][ring] * strength)
+	for i in range(1, 11):
+		_tri(first, first + i, first + i + 1, false)
+	for ring in range(2):
+		for i in range(12):
+			var a: int = first + ring * 12 + i
+			var b: int = first + ring * 12 + (i + 1) % 12
+			_tri(a, b, b + 12, false)
+			_tri(a, b + 12, a + 12, false)
+
+
+func commit(parent: Node3D, material: Material) -> MeshInstance3D:
+	if _verts.is_empty():
+		return null
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _verts
+	arrays[Mesh.ARRAY_TEX_UV] = _uvs
+	arrays[Mesh.ARRAY_COLOR] = _colors
+	arrays[Mesh.ARRAY_INDEX] = _indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = material
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	return m
+
+
+## Sideways vector at each point of a polyline, lengthened at corners so the edges stay parallel.
+static func mitres(points: Array, closed: bool) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n: int = points.size()
+	for i in range(n):
+		var before: Vector2 = points[i] - points[(i - 1 + n) % n] if closed or i > 0 else Vector2.ZERO
+		var after: Vector2 = points[(i + 1) % n] - points[i] if closed or i < n - 1 else Vector2.ZERO
+		if before == Vector2.ZERO:
+			before = after
+		if after == Vector2.ZERO:
+			after = before
+		var a: Vector2 = before.normalized().orthogonal()
+		var b: Vector2 = after.normalized().orthogonal()
+		var mid: Vector2 = (a + b).normalized() if (a + b).length() > 0.1 else a
+		out.append(mid / max(mid.dot(a), 0.5))
+	return out
+
+
+func _point(p: Vector3, n: Vector3, color: Color, uv: Vector2, glow: float) -> void:
+	_verts.append(p)
+	_uvs.append(uv)
+	var l: float = glow if glow > 0.0 else light_at(p, n)
+	var c: Color = color * (pow(l, 1.0 / 2.2) / 1.25) # Display space, with a little headroom; see venue.gdshader
+	_colors.append(Color(c.r, c.g, c.b))
+
+
+func _shade(p: Vector3, strength: float) -> void:
+	_verts.append(p)
+	_uvs.append(Vector2.ZERO)
+	_colors.append(Color(0.0, 0.0, 0.0, strength))
+
+
+func _tri(a: int, b: int, c: int, flip: bool) -> void:
+	_indices.append(a)
+	_indices.append(c if flip else b)
+	_indices.append(b if flip else c)

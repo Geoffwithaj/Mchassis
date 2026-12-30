@@ -17,6 +17,16 @@
     "max_pinion": 20,
     "min_weight_g": 1200
   },
+  "front_wheel_drive": {
+    "name": "CARCAR Touring FWD (21.5T, 1200 g, 5 mm ride height)",
+    "chassis": ["fwd_tc"],
+    "motors": ["bl_21_5t"],
+    "tires": ["tc_63_carpet"],
+    "banned_bodies": [],
+    "max_pinion": 99,
+    "min_weight_g": 1200,
+    "min_ride_height_mm": 5.0
+  },
   "open": {
     "name": "Open (no rules)",
     "chassis": ["m05", "m06", "m07", "fwd_tc"],
