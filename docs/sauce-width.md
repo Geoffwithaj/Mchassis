@@ -1,16 +1,12 @@
 # Sauce on part of the front tires (trial, December 30, 2026)
 
-<<<<<<< HEAD
-Starting widths per car and the suggested retune: `docs/sauce-width-cars.md`.
+Starting widths per car: `docs/sauce-width-cars.md`.
 
-**Main finding: with nothing else changed, part-width front sauce stops the Minis rolling in a steady corner.** At the widths the owner uses, an M-05 doesn't roll even at 100% sauce. The real one does. The full-width setting was hiding a tire that is too weak, so tires need setting again before these widths become the defaults.
-=======
 **Main finding: trimming the front sauce stops the Minis rolling in a steady corner, and that fits the owner's experience.** With the full front width sauced, the sim's M-05 rolls from 60% sauce. At 1/4 to 1/2 it pushes instead, even at 100%. Asked how the front was sauced when their real M-05 rolled, the owner said "I think it was full sauce".
 
 So the rolling gives no reason to raise the Mini tires' grip. An earlier version of this page said the tires were too weak; that assumed the real car had rolled with trimmed sauce.
 
 Still open: how much a trimmed M-05 should push, the lap time gaps between classes, and the M-06's loose tail, which the sim doesn't show.
->>>>>>> origin/claude/awesome-albattani-g6wexd-sauce
 
 `sauce_front_width` is the share of the front tires sauced, from the inside edge: 0 to 1. Rears are always full width. The default is 1, which reproduces the main version exactly (38 reference laps identical), as do setups saved without the field.
 

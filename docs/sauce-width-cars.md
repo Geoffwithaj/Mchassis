@@ -4,6 +4,10 @@ December 30, 2026. Builds on `docs/sauce-width.md`. The starting widths and the 
 
 **The Mini grip proposals (+6% and +8%) are withdrawn.** They assumed the owner's real M-05 rolled with 1/4 to 1/2 of the front sauced. The owner thinks it was full width, and today's tires already do that: the M-05 rolls from 60% sauce at full width and pushes at 1/4 to 1/2. The tables are kept as a record. The F1 suggestion doesn't depend on this.
 
+Checked at full width, "rolls from" with today's tires and with +6%: M-05 60% and 20% sauce, M-06 60% and 30%, M-07 80% and 50%, M-08 80% and 50%. So +6% would make every Mini roll much too easily with full-width sauce.
+
+The +2% F1 front tires suit the 3/4 width. At full width they make the X1 spin from 46% throttle instead of 58%.
+
 ## Starting widths
 
 | Car | Owner's range | Starting value |
