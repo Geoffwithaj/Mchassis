@@ -142,6 +142,7 @@ var servo_speed_s60: float = 0.08     # seconds per 60 degrees
 # Tire options
 var front_sidewall_glue: bool = true # CA glue on front outer sidewall (reduces carpet traction roll)
 var tire_sauce: float = 0.5  # 0 = none / not working, 1 = working well
+var sauce_front_width: float = 1.0 # Share of the front tires sauced, from the inside edge. Rears are always full width
 
 # Cached active dictionaries
 var motor_data: Dictionary = {}
@@ -636,6 +637,7 @@ func to_setup_dict() -> Dictionary:
 		"servo_speed_s60": servo_speed_s60,
 		"front_sidewall_glue": front_sidewall_glue,
 		"tire_sauce": tire_sauce,
+		"sauce_front_width": sauce_front_width,
 		"body_style": body_style,
 		"body_color_id": body_color_id
 	}
@@ -710,6 +712,7 @@ func from_setup_dict(d: Dictionary) -> void:
 	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
 	tire_sauce = clamp(float(d.get("tire_sauce", tire_sauce)), 0.0, 1.0)
+	sauce_front_width = clamp(float(d.get("sauce_front_width", 1.0)), 0.0, 1.0) # Older setups: full width
 	body_style = BodyBuilder.resolve_body(str(d.get("body_style", body_style)))
 	body_color_id = str(d.get("body_color_id", body_color_id))
 	_enforce_class()
