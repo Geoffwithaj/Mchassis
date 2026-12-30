@@ -1,0 +1,231 @@
+extends Node3D
+
+## Root orchestrator for the M-Chassis & FWD RC Simulator.
+## Wires together the 500 Hz physics solver, procedural carpet/asphalt circuits,
+## 3D M-chassis car visual node, driver's-stand camera, USB radio input,
+## lap timer, live telemetry HUD, Tamiya-style pit setup sheet, and radio calibration wizard.
+
+const MARSHAL_AUTO_FLIP_SECONDS := 1.4
+
+var _cfg: ChassisConfig
+var _state: VehicleState
+var _solver: RCPhysicsSolver
+var _track: TrackData
+var _lap_timer: LapTimer
+var _radio: RadioInput
+
+var _track_builder: TrackBuilder
+var _car_node: RCCarNode
+var _camera: CameraRig
+var _hud: MainHUD
+var _setup_ui: SetupSheetUI
+var _cal_ui: CalibrationUI
+var _sun: DirectionalLight3D
+var _world_env: WorldEnvironment
+
+
+func _ready() -> void:
+	_setup_lighting()
+
+	# Initialize core models
+	_cfg = ChassisConfig.new()
+	_cfg.load_catalogs()
+
+	_state = VehicleState.new()
+	_solver = RCPhysicsSolver.new()
+	_lap_timer = LapTimer.new()
+
+	_radio = RadioInput.new()
+	_radio.load_calibration()
+
+	# Track & 3D Car
+	_track_builder = TrackBuilder.new()
+	add_child(_track_builder)
+
+	_car_node = RCCarNode.new()
+	add_child(_car_node)
+
+	_camera = CameraRig.new()
+	_camera.current = true
+	add_child(_camera)
+
+	# UI Layers
+	_hud = MainHUD.new()
+	add_child(_hud)
+	_hud.setup_requested.connect(_toggle_setup_sheet)
+	_hud.calibration_requested.connect(_open_calibration)
+	_hud.camera_cycle_requested.connect(_cycle_camera)
+	_hud.reset_car_requested.connect(_reset_car_to_grid)
+	_hud.sound_toggle_requested.connect(_toggle_sound)
+
+	_setup_ui = SetupSheetUI.new()
+	add_child(_setup_ui)
+	_setup_ui.setup_changed.connect(_on_setup_changed)
+
+	_cal_ui = CalibrationUI.new()
+	add_child(_cal_ui)
+
+	# Auto-enable touch controls on Android when no USB-OTG radio is connected
+	if OS.has_feature("android") and _radio.get_connected_devices().is_empty():
+		_hud.set_touch_enabled(true)
+
+	# Load default Local Club CRC Black Carpet circuit & M-07 225mm 60D baseline
+	_load_track("local_club_carpet", true)
+	_car_node.rebuild_visuals(_cfg)
+	_reset_car_to_grid()
+	_hud.update_badge(_cfg, _track)
+	_hud.set_camera_label(_camera.get_mode_name())
+
+
+func _setup_lighting() -> void:
+	_sun = DirectionalLight3D.new()
+	_sun.rotation_degrees = Vector3(-56.0, 28.0, 0.0)
+	_sun.light_energy = 1.35
+	_sun.shadow_enabled = true
+	add_child(_sun)
+
+	_world_env = WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.11, 0.13, 0.17)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.85, 0.88, 0.95)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_world_env.environment = env
+	add_child(_world_env)
+
+
+func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
+	_track = TrackData.create_preset(track_id)
+	if apply_default_surface:
+		_cfg.apply_surface_preset(_track.default_surface_id)
+	_track_builder.build_track(_track, _cfg.surface_data)
+	_camera.configure_for_track(_track)
+
+	# Adjust ambient mood slightly for outdoor asphalt vs indoor carpet gym
+	var is_outdoor: bool = _cfg.surface_id == "outdoor_asphalt"
+	if _world_env != null and _world_env.environment != null:
+		_world_env.environment.background_color = Color(0.45, 0.66, 0.90) if is_outdoor else Color(0.11, 0.13, 0.17)
+		_world_env.environment.ambient_light_energy = 0.55 if not _track.has_club_props else 0.92
+		_sun.light_energy = 1.65 if is_outdoor else (0.75 if _track.has_club_props else 1.30)
+		# Disable external sun shadow blocker when inside enclosed hall roof so fluorescent indoor lighting stays bright & crisp
+		_sun.shadow_enabled = not _track.has_club_props
+	_track_builder.set_ceiling_visible(_camera.mode != CameraRig.Mode.OVERHEAD)
+
+
+func _reset_car_to_grid() -> void:
+	_state.reset(_track.spawn_pos, _track.spawn_yaw_rad, _cfg.get_cg_height_m())
+	_lap_timer.reset(_state.position)
+	_car_node.sync_from_state(_state, _cfg)
+
+
+func _marshal_flip_in_place() -> void:
+	var basis := Basis(_state.orientation)
+	var fwd_flat := Vector3(-basis.z.x, 0.0, -basis.z.z)
+	var yaw: float = _track.spawn_yaw_rad
+	if fwd_flat.length_squared() > 0.01:
+		yaw = atan2(-fwd_flat.x, -fwd_flat.z)
+	var safe_pos := Vector3(_state.position.x, 0.0, _state.position.z)
+	_state.reset(safe_pos, yaw, _cfg.get_cg_height_m())
+	_hud.show_alert("Corner Marshal: Car back on wheels!", Color(0.45, 0.95, 0.55), 1.4)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k: int = event.keycode
+		if k == KEY_TAB or k == KEY_ESCAPE:
+			if _cal_ui.visible:
+				_cal_ui.close_wizard()
+			else:
+				_toggle_setup_sheet()
+		elif k == KEY_C and not _setup_ui.visible and not _cal_ui.visible:
+			_cycle_camera()
+		elif k == KEY_R and not _setup_ui.visible and not _cal_ui.visible:
+			_reset_car_to_grid()
+		elif k == KEY_M and not _setup_ui.visible and not _cal_ui.visible:
+			_toggle_sound()
+	elif event is InputEventJoypadButton and event.pressed:
+		var btn: int = event.button_index
+		if btn == JOY_BUTTON_START:
+			if _cal_ui.visible:
+				_cal_ui.close_wizard()
+			else:
+				_toggle_setup_sheet()
+		elif btn == JOY_BUTTON_Y and not _setup_ui.visible and not _cal_ui.visible:
+			_cycle_camera()
+		elif btn == JOY_BUTTON_B and not _setup_ui.visible and not _cal_ui.visible:
+			_reset_car_to_grid()
+
+
+func _toggle_setup_sheet() -> void:
+	if _setup_ui.visible:
+		_setup_ui.close_sheet()
+	else:
+		if _cal_ui.visible:
+			_cal_ui.close_wizard()
+		_setup_ui.open_sheet(_cfg, _track.track_id)
+
+
+func _open_calibration() -> void:
+	if _setup_ui.visible:
+		_setup_ui.close_sheet()
+	_cal_ui.open_wizard(_radio)
+
+
+func _cycle_camera() -> void:
+	var mode_name: String = _camera.cycle_mode()
+	_track_builder.set_ceiling_visible(_camera.mode != CameraRig.Mode.OVERHEAD)
+	_hud.set_camera_label(mode_name)
+	_hud.show_alert("Camera: %s" % mode_name, Color(0.65, 0.88, 1.0), 1.3)
+
+
+func _toggle_sound() -> void:
+	_car_node.sound_enabled = not _car_node.sound_enabled
+	_hud.set_sound_label(_car_node.sound_enabled)
+
+
+func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
+	var new_track_id: String = _setup_ui.get_selected_track_id()
+	var switched_track: bool = new_track_id != _track.track_id
+	if switched_track or rebuild_track:
+		_load_track(new_track_id, switched_track)
+		if switched_track:
+			_reset_car_to_grid()
+	if rebuild_car:
+		_car_node.rebuild_visuals(_cfg)
+		# Keep car settled cleanly at new ride height / wheelbase
+		_state.position.y = max(_state.position.y, _cfg.get_cg_height_m())
+	_hud.update_badge(_cfg, _track)
+
+
+func _process(delta: float) -> void:
+	var ui_open: bool = _setup_ui.visible or _cal_ui.visible
+
+	# Toggle Android touch controls dynamically if USB-OTG adapter is plugged/unplugged
+	if OS.has_feature("android"):
+		_hud.set_touch_enabled(_radio.get_connected_devices().is_empty() and not ui_open)
+	_hud.push_touch_to_radio(_radio)
+
+	# Poll USB RC Transmitter / Keyboard / Touch
+	_radio.poll(delta, ui_open)
+
+	# Pause car physics while user is editing pit setup or calibrating radio
+	if not ui_open:
+		_solver.step(_state, _cfg, _track, _radio.steer, _radio.throttle, _radio.brake, delta)
+
+		# Automatic track marshal flip if traction-rolled onto roof
+		if _state.is_flipped and _state.flipped_timer >= MARSHAL_AUTO_FLIP_SECONDS:
+			_marshal_flip_in_place()
+
+		var lap_evt: Dictionary = _lap_timer.update(_state.position, _track, delta)
+		if bool(lap_evt["lap_completed"]):
+			var t_str: String = LapTimer.format_time(float(lap_evt["lap_time"]))
+			if bool(lap_evt["new_best"]):
+				_hud.show_alert("NEW BEST LAP!  %s" % t_str, Color(0.35, 1.0, 0.55), 2.5)
+			else:
+				_hud.show_alert("LAP %d:  %s" % [_lap_timer.lap_count, t_str], Color(0.95, 0.95, 1.0), 1.8)
+
+	_car_node.sync_from_state(_state, _cfg)
+	_camera.update_camera(_state, delta)
+	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)

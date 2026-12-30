@@ -1,0 +1,13 @@
+# Godot 4 editor/import cache
+.godot/
+
+# Export output
+*.apk
+*.aab
+*.idsig
+/build/
+/export/
+
+# Android build template and local export credentials
+/android/
+export_credentials.cfg

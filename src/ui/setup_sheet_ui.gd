@@ -1,0 +1,504 @@
+class_name SetupSheetUI
+extends CanvasLayer
+
+## Live Tamiya-style M-Chassis & FWD Pit Setup Sheet.
+## Lets you swap chassis (M-05, M-07, 1:10 FWD), wheelbase (S/M/L), 60D/55D/63mm tires,
+## motor class (Silver Can / 21.5T / 17.5T), gearing, diff oil, springs, shock oil,
+## droop, ride height, camber, toe, sway bars, sidewall CA glue, surface, and track.
+
+signal setup_changed(rebuild_car: bool, rebuild_track: bool)
+signal closed()
+
+const USER_SETUP_PATH := "user://m_chassis_setup.json"
+
+const DIFF_OIL_OPTIONS: Array = [
+	{"label": "1,000 cSt (Very Open)", "cst": 1000.0, "spool": false},
+	{"label": "5,000 cSt (Light Oil)", "cst": 5000.0, "spool": false},
+	{"label": "30,000 cSt (Medium)", "cst": 30000.0, "spool": false},
+	{"label": "100,000 cSt (Thick / M-05 Club)", "cst": 100000.0, "spool": false},
+	{"label": "300,000 cSt (Heavy / M-07 Carpet)", "cst": 300000.0, "spool": false},
+	{"label": "500,000 cSt (Very Heavy)", "cst": 500000.0, "spool": false},
+	{"label": "1,000,000 cSt (Diff Putty)", "cst": 1000000.0, "spool": false},
+	{"label": "Locked Spool (Solid Front)", "cst": 2500000.0, "spool": true}
+]
+
+const TRACK_OPTIONS: Array = [
+	{"id": "local_club_carpet", "label": "CARCAR Calgary — CRC Black Carpet (19x10.4m)"},
+	{"id": "indoor_technical", "label": "Technical Indoor CRC Carpet (24x14m)"},
+	{"id": "club_flowing", "label": "Flowing Club Circuit (32x18m)"}
+]
+
+var _cfg: ChassisConfig
+var _current_track_id: String = "local_club_carpet"
+var _panel: PanelContainer
+var _content_vb: VBoxContainer
+var _lbl_summary: Label
+var _building: bool = false
+
+
+func _ready() -> void:
+	layer = 20
+	visible = false
+	_build_shell()
+
+
+func open_sheet(cfg: ChassisConfig, track_id: String) -> void:
+	_cfg = cfg
+	_current_track_id = track_id
+	_rebuild_controls()
+	visible = true
+
+
+func close_sheet() -> void:
+	visible = false
+	closed.emit()
+
+
+func get_selected_track_id() -> String:
+	return _current_track_id
+
+
+func _build_shell() -> void:
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.02, 0.03, 0.05, 0.68)
+	add_child(bg)
+
+	_panel = PanelContainer.new()
+	_panel.anchor_left = 0.5
+	_panel.anchor_right = 0.5
+	_panel.anchor_top = 0.05
+	_panel.anchor_bottom = 0.95
+	_panel.offset_left = -430
+	_panel.offset_right = 430
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.10, 0.14, 0.97)
+	sb.border_color = Color(0.28, 0.52, 0.85, 0.9)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_panel)
+
+	var outer_vb := VBoxContainer.new()
+	outer_vb.add_theme_constant_override("separation", 10)
+	_panel.add_child(outer_vb)
+
+	# Header
+	var hdr := HBoxContainer.new()
+	outer_vb.add_child(hdr)
+	var title := Label.new()
+	title.text = "PIT SETUP SHEET — M-CHASSIS & FWD"
+	title.add_theme_font_size_override("font_size", 20)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(title)
+
+	var btn_save := Button.new()
+	btn_save.text = "Save"
+	btn_save.pressed.connect(_save_user_setup)
+	hdr.add_child(btn_save)
+
+	var btn_load := Button.new()
+	btn_load.text = "Load"
+	btn_load.pressed.connect(_load_user_setup)
+	hdr.add_child(btn_load)
+
+	var btn_reset := Button.new()
+	btn_reset.text = "Baseline"
+	btn_reset.pressed.connect(func():
+		if _cfg != null:
+			_cfg.apply_chassis_preset(_cfg.chassis_id)
+			_rebuild_controls()
+			setup_changed.emit(true, false)
+	)
+	hdr.add_child(btn_reset)
+
+	var btn_close := Button.new()
+	btn_close.text = "Drive! [Tab]"
+	btn_close.pressed.connect(close_sheet)
+	hdr.add_child(btn_close)
+
+	_lbl_summary = Label.new()
+	_lbl_summary.add_theme_font_size_override("font_size", 13)
+	_lbl_summary.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0))
+	outer_vb.add_child(_lbl_summary)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer_vb.add_child(scroll)
+
+	_content_vb = VBoxContainer.new()
+	_content_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_vb.add_theme_constant_override("separation", 10)
+	scroll.add_child(_content_vb)
+
+
+func _rebuild_controls() -> void:
+	if _cfg == null:
+		return
+	_building = true
+	for c in _content_vb.get_children():
+		c.queue_free()
+
+	_update_summary()
+
+	# --- 1. TRACK & SURFACE ---
+	_add_section("1. Track & Surface")
+	var trk_labels: Array[String] = []
+	var trk_idx: int = 0
+	for i in range(TRACK_OPTIONS.size()):
+		trk_labels.append(TRACK_OPTIONS[i]["label"])
+		if TRACK_OPTIONS[i]["id"] == _current_track_id:
+			trk_idx = i
+	_add_dropdown("Circuit Layout", trk_labels, trk_idx, func(idx: int):
+		_current_track_id = TRACK_OPTIONS[idx]["id"]
+		setup_changed.emit(false, true)
+	)
+
+	var surf_ids: Array[String] = ["crc_black_carpet", "grey_carpet", "outdoor_asphalt"]
+	var surf_labels: Array[String] = []
+	var surf_idx: int = 0
+	for i in range(surf_ids.size()):
+		var sid: String = surf_ids[i]
+		surf_labels.append(str(_cfg.surface_catalog.get(sid, {}).get("name", sid)))
+		if sid == _cfg.surface_id:
+			surf_idx = i
+	_add_dropdown("Track Surface", surf_labels, surf_idx, func(idx: int):
+		_cfg.apply_surface_preset(surf_ids[idx])
+		_update_summary()
+		setup_changed.emit(false, true)
+	)
+
+	# --- 2. CHASSIS, WHEELBASE & TIRES ---
+	_add_section("2. Chassis, Wheelbase & Tires")
+	var ch_ids: Array[String] = ["m05", "m07", "fwd_tc"]
+	var ch_labels: Array[String] = []
+	var ch_idx: int = 0
+	for i in range(ch_ids.size()):
+		var cid: String = ch_ids[i]
+		ch_labels.append(str(_cfg.chassis_catalog.get(cid, {}).get("name", cid)))
+		if cid == _cfg.chassis_id:
+			ch_idx = i
+	_add_dropdown("Chassis Model", ch_labels, ch_idx, func(idx: int):
+		_cfg.apply_chassis_preset(ch_ids[idx])
+		_rebuild_controls()
+		setup_changed.emit(true, false)
+	)
+
+	var wb_labels: Array[String] = []
+	var wb_idx: int = 0
+	for i in range(_cfg.wheelbase_options_mm.size()):
+		wb_labels.append(str(_cfg.wheelbase_labels[i]))
+		if abs(float(_cfg.wheelbase_options_mm[i]) - _cfg.wheelbase_mm) < 1.0:
+			wb_idx = i
+	_add_dropdown("Wheelbase", wb_labels, wb_idx, func(idx: int):
+		_cfg.wheelbase_mm = float(_cfg.wheelbase_options_mm[idx])
+		_update_summary()
+		setup_changed.emit(true, false)
+	)
+
+	var body_labels: Array[String] = []
+	var body_idx: int = 0
+	for i in range(BodyBuilder.BODY_ORDER.size()):
+		var bid: String = BodyBuilder.BODY_ORDER[i]
+		body_labels.append(str(BodyBuilder.BODY_LABELS[bid]))
+		if bid == _cfg.body_style:
+			body_idx = i
+	_add_dropdown("Body Shell", body_labels, body_idx, func(idx: int):
+		_cfg.body_style = BodyBuilder.BODY_ORDER[idx]
+		setup_changed.emit(true, false)
+	)
+
+	var paint_labels: Array[String] = []
+	var paint_idx: int = 0
+	for i in range(BodyBuilder.PAINT_ORDER.size()):
+		var pid: String = BodyBuilder.PAINT_ORDER[i]
+		paint_labels.append(str(BodyBuilder.PAINT_COLORS[pid]["name"]))
+		if pid == _cfg.body_color_id:
+			paint_idx = i
+	_add_dropdown("Body Paint (PS Lexan)", paint_labels, paint_idx, func(idx: int):
+		_cfg.body_color_id = BodyBuilder.PAINT_ORDER[idx]
+		setup_changed.emit(true, false)
+	)
+
+	var tire_ids: Array[String] = [
+		"tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard",
+		"slick_55d_soft", "slick_55d_med", "tc_63_carpet"
+	]
+	var tire_labels: Array[String] = []
+	var ft_idx: int = 0
+	var rt_idx: int = 0
+	for i in range(tire_ids.size()):
+		var tid: String = tire_ids[i]
+		tire_labels.append(str(_cfg.tire_catalog.get(tid, {}).get("name", tid)))
+		if tid == _cfg.front_tire_id:
+			ft_idx = i
+		if tid == _cfg.rear_tire_id:
+			rt_idx = i
+
+	_add_dropdown("Front Tires", tire_labels, ft_idx, func(idx: int):
+		_cfg.apply_front_tire_preset(tire_ids[idx])
+		_update_summary()
+		setup_changed.emit(true, false)
+	)
+	_add_dropdown("Rear Tires", tire_labels, rt_idx, func(idx: int):
+		_cfg.apply_rear_tire_preset(tire_ids[idx])
+		_update_summary()
+		setup_changed.emit(true, false)
+	)
+	_add_checkbox("Front Tire Sidewall CA Glue (reduces black-carpet traction roll)", _cfg.front_sidewall_glue, func(on: bool):
+		_cfg.front_sidewall_glue = on
+		setup_changed.emit(false, false)
+	)
+
+	# --- 3. MOTOR, GEARING, DIFF & ESC ---
+	_add_section("3. Motor Class, Gearing, Front Diff & ESC")
+	var mot_ids: Array[String] = ["silver_can", "bl_21_5t", "bl_17_5t"]
+	var mot_labels: Array[String] = []
+	var mot_idx: int = 0
+	for i in range(mot_ids.size()):
+		var mid: String = mot_ids[i]
+		mot_labels.append(str(_cfg.motor_catalog.get(mid, {}).get("name", mid)))
+		if mid == _cfg.motor_id:
+			mot_idx = i
+	_add_dropdown("Motor Class", mot_labels, mot_idx, func(idx: int):
+		_cfg.apply_motor_preset(mot_ids[idx])
+		_rebuild_controls()
+		setup_changed.emit(false, false)
+	)
+
+	var pin_labels: Array[String] = []
+	var pin_idx: int = 0
+	for i in range(_cfg.pinion_options.size()):
+		var p: int = int(_cfg.pinion_options[i])
+		var fdr: float = _cfg.internal_gear_numerator / float(p)
+		pin_labels.append("%dT Pinion  (FDR %.2f:1)" % [p, fdr])
+		if p == _cfg.pinion_teeth:
+			pin_idx = i
+	_add_dropdown("Pinion / FDR", pin_labels, pin_idx, func(idx: int):
+		_cfg.pinion_teeth = int(_cfg.pinion_options[idx])
+		_update_summary()
+		setup_changed.emit(false, false)
+	)
+
+	var diff_labels: Array[String] = []
+	var diff_idx: int = 3
+	var best_err: float = 1e12
+	for i in range(DIFF_OIL_OPTIONS.size()):
+		diff_labels.append(DIFF_OIL_OPTIONS[i]["label"])
+		if _cfg.diff_spool and bool(DIFF_OIL_OPTIONS[i]["spool"]):
+			diff_idx = i
+			best_err = -1.0
+		elif not _cfg.diff_spool and not bool(DIFF_OIL_OPTIONS[i]["spool"]):
+			var err: float = abs(float(DIFF_OIL_OPTIONS[i]["cst"]) - _cfg.diff_oil_cst)
+			if err < best_err:
+				best_err = err
+				diff_idx = i
+	_add_dropdown("Front Differential", diff_labels, diff_idx, func(idx: int):
+		_cfg.diff_oil_cst = float(DIFF_OIL_OPTIONS[idx]["cst"])
+		_cfg.diff_spool = bool(DIFF_OIL_OPTIONS[idx]["spool"])
+		_update_summary()
+		setup_changed.emit(false, false)
+	)
+
+	_add_slider("ESC Drag Brake", 0.0, 40.0, 1.0, _cfg.esc_drag_brake * 100.0, "%", func(v: float):
+		_cfg.esc_drag_brake = v * 0.01
+		setup_changed.emit(false, false)
+	)
+	_add_slider("ESC Punch", 30.0, 100.0, 5.0, _cfg.esc_punch * 100.0, "%", func(v: float):
+		_cfg.esc_punch = v * 0.01
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Servo Speed", 0.06, 0.14, 0.01, _cfg.servo_speed_s60, "s/60°", func(v: float):
+		_cfg.servo_speed_s60 = v
+		setup_changed.emit(false, false)
+	)
+	_add_checkbox("Allow ESC Reverse (off = Race Mode: Forward / Brake only)", _cfg.esc_reverse_enabled, func(on: bool):
+		_cfg.esc_reverse_enabled = on
+		setup_changed.emit(false, false)
+	)
+
+	# --- 4. SUSPENSION & ALIGNMENT ---
+	_add_section("4. Suspension, Springs, Droop & Geometry")
+	var sp_labels: Array[String] = []
+	var fsp_idx: int = 0
+	var rsp_idx: int = 0
+	for i in range(ChassisConfig.SPRING_ORDER.size()):
+		var sk: String = ChassisConfig.SPRING_ORDER[i]
+		sp_labels.append(str(ChassisConfig.SPRING_LABELS[sk]))
+		if sk == _cfg.front_spring:
+			fsp_idx = i
+		if sk == _cfg.rear_spring:
+			rsp_idx = i
+	_add_dropdown("Front Springs", sp_labels, fsp_idx, func(idx: int):
+		_cfg.front_spring = ChassisConfig.SPRING_ORDER[idx]
+		setup_changed.emit(false, false)
+	)
+	_add_dropdown("Rear Springs", sp_labels, rsp_idx, func(idx: int):
+		_cfg.rear_spring = ChassisConfig.SPRING_ORDER[idx]
+		setup_changed.emit(false, false)
+	)
+
+	_add_slider("Front Shock Oil", 200.0, 600.0, 25.0, _cfg.shock_oil_front_cst, " cSt", func(v: float):
+		_cfg.shock_oil_front_cst = v
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Rear Shock Oil", 200.0, 600.0, 25.0, _cfg.shock_oil_rear_cst, " cSt", func(v: float):
+		_cfg.shock_oil_rear_cst = v
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Front Ride Height", 4.0, 7.5, 0.5, _cfg.ride_height_front_mm, " mm", func(v: float):
+		_cfg.ride_height_front_mm = v
+		setup_changed.emit(true, false)
+	)
+	_add_slider("Rear Ride Height", 4.0, 7.5, 0.5, _cfg.ride_height_rear_mm, " mm", func(v: float):
+		_cfg.ride_height_rear_mm = v
+		setup_changed.emit(true, false)
+	)
+	_add_slider("Front Droop (Downstop)", 1.0, 5.0, 0.5, _cfg.droop_front_mm, " mm", func(v: float):
+		_cfg.droop_front_mm = v
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Rear Droop (Downstop)", 1.0, 5.0, 0.5, _cfg.droop_rear_mm, " mm", func(v: float):
+		_cfg.droop_rear_mm = v
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Front Camber", -3.0, 0.0, 0.5, _cfg.camber_front_deg, "°", func(v: float):
+		_cfg.camber_front_deg = v
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Rear Camber", -3.0, 0.0, 0.5, _cfg.camber_rear_deg, "°", func(v: float):
+		_cfg.camber_rear_deg = v
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Front Toe (- = Toe-Out)", -2.0, 1.0, 0.5, _cfg.toe_front_deg, "°", func(v: float):
+		_cfg.toe_front_deg = v
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Rear Toe-In", 0.0, 3.5, 0.5, _cfg.toe_rear_deg, "°", func(v: float):
+		_cfg.toe_rear_deg = v
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Front Sway Bar", 0.0, 100.0, 10.0, _cfg.swaybar_front * 100.0, "%", func(v: float):
+		_cfg.swaybar_front = v * 0.01
+		setup_changed.emit(false, false)
+	)
+	_add_slider("Rear Sway Bar", 0.0, 100.0, 10.0, _cfg.swaybar_rear * 100.0, "%", func(v: float):
+		_cfg.swaybar_rear = v * 0.01
+		setup_changed.emit(false, false)
+	)
+
+	_building = false
+
+
+func _update_summary() -> void:
+	if _cfg == null or _lbl_summary == null:
+		return
+	_lbl_summary.text = "%s  |  WB: %d mm  |  CG: %.1f mm  |  FDR: %.2f:1  |  Est. Top Speed: %.1f km/h" % [
+		_cfg.chassis_name,
+		int(_cfg.wheelbase_mm),
+		_cfg.get_cg_height_m() * 1000.0,
+		_cfg.get_fdr(),
+		_cfg.get_theoretical_top_speed_kmh()
+	]
+
+
+func _save_user_setup() -> void:
+	if _cfg == null:
+		return
+	var f := FileAccess.open(USER_SETUP_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(_cfg.to_setup_dict(), "\t"))
+		f.close()
+
+
+func _load_user_setup() -> void:
+	if _cfg == null or not FileAccess.file_exists(USER_SETUP_PATH):
+		return
+	var f := FileAccess.open(USER_SETUP_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) == TYPE_DICTIONARY:
+		_cfg.from_setup_dict(parsed)
+		_rebuild_controls()
+		setup_changed.emit(true, true)
+
+
+func _add_section(title_text: String) -> void:
+	var sep := HSeparator.new()
+	_content_vb.add_child(sep)
+	var l := Label.new()
+	l.text = title_text
+	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
+	_content_vb.add_child(l)
+
+
+func _add_dropdown(label_text: String, items: Array[String], selected_idx: int, cb: Callable) -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	_content_vb.add_child(hb)
+
+	var l := Label.new()
+	l.text = label_text
+	l.custom_minimum_size = Vector2(220, 26)
+	hb.add_child(l)
+
+	var ob := OptionButton.new()
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for it in items:
+		ob.add_item(it)
+	ob.selected = clamp(selected_idx, 0, max(items.size() - 1, 0))
+	ob.item_selected.connect(func(idx: int):
+		if not _building:
+			cb.call(idx)
+	)
+	hb.add_child(ob)
+
+
+func _add_slider(label_text: String, mn: float, mx: float, step_val: float, current: float, suffix: String, cb: Callable) -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	_content_vb.add_child(hb)
+
+	var l := Label.new()
+	l.text = label_text
+	l.custom_minimum_size = Vector2(220, 26)
+	hb.add_child(l)
+
+	var sl := HSlider.new()
+	sl.min_value = mn
+	sl.max_value = mx
+	sl.step = step_val
+	sl.value = current
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(sl)
+
+	var val_lbl := Label.new()
+	val_lbl.custom_minimum_size = Vector2(85, 26)
+	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val_lbl.text = ("%.2f%s" if step_val < 0.1 else ("%.1f%s" if step_val < 1.0 else "%.0f%s")) % [current, suffix]
+	hb.add_child(val_lbl)
+
+	sl.value_changed.connect(func(v: float):
+		val_lbl.text = ("%.2f%s" if step_val < 0.1 else ("%.1f%s" if step_val < 1.0 else "%.0f%s")) % [v, suffix]
+		if not _building:
+			cb.call(v)
+	)
+
+
+func _add_checkbox(label_text: String, checked: bool, cb: Callable) -> void:
+	var cb_node := CheckBox.new()
+	cb_node.text = label_text
+	cb_node.button_pressed = checked
+	cb_node.toggled.connect(func(on: bool):
+		if not _building:
+			cb.call(on)
+	)
+	_content_vb.add_child(cb_node)

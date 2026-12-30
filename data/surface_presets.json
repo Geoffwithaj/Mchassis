@@ -1,0 +1,44 @@
+{
+  "crc_black_carpet": {
+    "id": "crc_black_carpet",
+    "name": "CRC Black Carpet (High Bite)",
+    "mu_base": 1.42,
+    "cornering_stiffness_scale": 1.18,
+    "traction_roll_bite": 1.12,
+    "rolling_resistance": 0.018,
+    "bump_amplitude_mm": 0.15,
+    "surface_color": [0.11, 0.12, 0.14],
+    "stripe_color": [0.92, 0.92, 0.94],
+    "infield_color": [0.16, 0.18, 0.22],
+    "roughness": 0.92,
+    "notes": "High-traction indoor CRC black carpet. Crisp turn-in; high traction-roll risk on tall 60D M-05 without sidewall glue or stiffer springs."
+  },
+  "grey_carpet": {
+    "id": "grey_carpet",
+    "name": "Grey Club Carpet (Medium Bite)",
+    "mu_base": 1.14,
+    "cornering_stiffness_scale": 1.00,
+    "traction_roll_bite": 0.96,
+    "rolling_resistance": 0.020,
+    "bump_amplitude_mm": 0.22,
+    "surface_color": [0.36, 0.38, 0.42],
+    "stripe_color": [0.95, 0.95, 0.95],
+    "infield_color": [0.27, 0.29, 0.33],
+    "roughness": 0.95,
+    "notes": "Classic medium-grip indoor grey carpet. Progressive breakaway and forgiving tuning window."
+  },
+  "outdoor_asphalt": {
+    "id": "outdoor_asphalt",
+    "name": "Outdoor Asphalt (Club / Sugared)",
+    "mu_base": 0.94,
+    "cornering_stiffness_scale": 0.86,
+    "traction_roll_bite": 0.82,
+    "rolling_resistance": 0.014,
+    "bump_amplitude_mm": 0.45,
+    "surface_color": [0.22, 0.23, 0.24],
+    "stripe_color": [0.95, 0.82, 0.20],
+    "infield_color": [0.20, 0.34, 0.18],
+    "roughness": 0.88,
+    "notes": "Lower-grip outdoor tarmac with slight surface undulations. Rewards heavy front diff oil, throttle finesse, and softer springs."
+  }
+}

@@ -1,0 +1,367 @@
+class_name ChassisConfig
+extends RefCounted
+
+## Holds all tunable Tamiya-style setup parameters, presets, and derived SI physics values.
+
+# Real Tamiya Touring/M-Chassis Short Spring Rates (N/mm -> converted to N/m in getter)
+const SPRING_RATES_N_PER_MM := {
+	"black": 1.67,
+	"red": 1.94,
+	"gold": 2.04,
+	"yellow": 2.43,
+	"white": 2.63,
+	"blue": 2.77
+}
+
+const SPRING_ORDER: Array[String] = ["black", "red", "gold", "yellow", "white", "blue"]
+
+const SPRING_LABELS := {
+	"black": "Black (1.67 N/mm - X-Soft)",
+	"red": "Red (1.94 N/mm - Soft)",
+	"gold": "Gold (2.04 N/mm - Med-Soft)",
+	"yellow": "Yellow (2.43 N/mm - Med)",
+	"white": "White (2.63 N/mm - Med-Hard)",
+	"blue": "Blue (2.77 N/mm - Hard)"
+}
+
+# Loaded preset catalogs
+var chassis_catalog: Dictionary = {}
+var motor_catalog: Dictionary = {}
+var tire_catalog: Dictionary = {}
+var surface_catalog: Dictionary = {}
+
+# Active preset IDs
+var chassis_id: String = "m07"
+var motor_id: String = "bl_21_5t"
+var front_tire_id: String = "tamiya_60d_sgrip"
+var rear_tire_id: String = "tamiya_60d_sgrip"
+var surface_id: String = "crc_black_carpet"
+
+# Active chassis properties
+var chassis_name: String = "Tamiya M-07 Concept / R"
+var drivetrain: String = "FWD"  # FWD, RWD, AWD
+var wheelbase_options_mm: Array = [225.0, 239.0]
+var wheelbase_labels: Array = ["M (225mm)", "L (239mm)"]
+var pinion_options: Array = [16, 18, 20, 22, 24]
+var internal_gear_numerator: float = 115.56
+var body_color: Color = Color(0.90, 0.20, 0.18)
+var body_color_id: String = "rally_red"
+var body_style: String = "swift_hatch"
+
+# Tunable geometry & mass (setup sheet)
+var wheelbase_mm: float = 225.0
+var track_width_mm: float = 164.0
+var mass_kg: float = 1.30
+var front_weight_bias: float = 0.57
+var cg_height_mm: float = 20.0
+var roll_center_front_mm: float = 5.5
+var roll_center_rear_mm: float = 6.5
+var motion_ratio_front: float = 0.70
+var motion_ratio_rear: float = 0.70
+var inertia_scale: Vector3 = Vector3(0.92, 0.94, 0.95)
+
+# Tunable suspension
+var front_spring: String = "white"
+var rear_spring: String = "yellow"
+var shock_oil_front_cst: float = 450.0
+var shock_oil_rear_cst: float = 400.0
+var ride_height_front_mm: float = 5.0
+var ride_height_rear_mm: float = 5.2
+var droop_front_mm: float = 2.0
+var droop_rear_mm: float = 2.5
+var camber_front_deg: float = -1.5
+var camber_rear_deg: float = -2.0
+var toe_front_deg: float = -0.5       # negative = toe-out, positive = toe-in
+var toe_rear_deg: float = 2.5         # positive = toe-in
+var swaybar_front: float = 0.45       # 0.0 (none) to 1.0 (stiff)
+var swaybar_rear: float = 0.30
+var max_steer_deg: float = 30.0
+var ackermann: float = 0.40
+var camber_gain_deg_per_mm: float = 0.28
+
+# Tunable drivetrain & electronics
+var pinion_teeth: int = 20
+var diff_oil_cst: float = 300000.0    # 1000..1000000+, >= 2000000 = Spool
+var diff_spool: bool = false
+var diff_preload_nm: float = 0.025
+var esc_drag_brake: float = 0.12      # 0.0..0.40
+var esc_punch: float = 0.92           # 0.30..1.00
+var esc_reverse_enabled: bool = false # False = true RC Race Mode (Forward / Brake only, no reverse)
+var servo_speed_s60: float = 0.08     # seconds per 60 degrees
+
+# Tire options
+var front_sidewall_glue: bool = false # CA glue on front outer sidewall (reduces carpet traction roll)
+
+# Cached active dictionaries
+var motor_data: Dictionary = {}
+var front_tire_data: Dictionary = {}
+var rear_tire_data: Dictionary = {}
+var surface_data: Dictionary = {}
+
+
+func load_catalogs() -> void:
+	chassis_catalog = _load_json("res://data/chassis_presets.json")
+	motor_catalog = _load_json("res://data/motor_presets.json")
+	tire_catalog = _load_json("res://data/tire_presets.json")
+	surface_catalog = _load_json("res://data/surface_presets.json")
+	apply_chassis_preset("m07")
+	apply_motor_preset("bl_21_5t")
+	apply_surface_preset("crc_black_carpet")
+
+
+func _load_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		push_error("Missing preset file: %s" % path)
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	var text := file.get_as_text()
+	file.close()
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return parsed
+	push_error("Invalid JSON in: %s" % path)
+	return {}
+
+
+func apply_chassis_preset(id: String) -> void:
+	if not chassis_catalog.has(id):
+		return
+	chassis_id = id
+	var d: Dictionary = chassis_catalog[id]
+	chassis_name = str(d.get("name", id))
+	drivetrain = str(d.get("drivetrain", "FWD"))
+	wheelbase_options_mm = d.get("wheelbase_options_mm", [225.0])
+	wheelbase_labels = d.get("wheelbase_labels", ["M (225mm)"])
+	wheelbase_mm = float(d.get("default_wheelbase_mm", 225.0))
+	track_width_mm = float(d.get("track_width_mm", 164.0))
+	mass_kg = float(d.get("mass_kg", 1.30))
+	front_weight_bias = float(d.get("front_weight_bias", 0.57))
+	cg_height_mm = float(d.get("cg_height_mm", 20.0))
+	roll_center_front_mm = float(d.get("roll_center_front_mm", 5.5))
+	roll_center_rear_mm = float(d.get("roll_center_rear_mm", 6.5))
+	motion_ratio_front = float(d.get("motion_ratio_front", 0.70))
+	motion_ratio_rear = float(d.get("motion_ratio_rear", 0.70))
+	var isc: Array = d.get("inertia_scale", [1.0, 1.0, 1.0])
+	inertia_scale = Vector3(float(isc[0]), float(isc[1]), float(isc[2]))
+	internal_gear_numerator = float(d.get("internal_gear_numerator", 115.56))
+	pinion_options = d.get("pinion_options", [16, 18, 20])
+	pinion_teeth = int(d.get("default_pinion", 20))
+
+	front_spring = str(d.get("default_front_spring", "yellow"))
+	rear_spring = str(d.get("default_rear_spring", "red"))
+	shock_oil_front_cst = float(d.get("default_shock_oil_front", 400.0))
+	shock_oil_rear_cst = float(d.get("default_shock_oil_rear", 350.0))
+	ride_height_front_mm = float(d.get("default_ride_height_front_mm", 5.5))
+	ride_height_rear_mm = float(d.get("default_ride_height_rear_mm", 5.5))
+	droop_front_mm = float(d.get("default_droop_front_mm", 2.5))
+	droop_rear_mm = float(d.get("default_droop_rear_mm", 3.0))
+	camber_front_deg = float(d.get("default_camber_front_deg", -1.5))
+	camber_rear_deg = float(d.get("default_camber_rear_deg", -1.5))
+	toe_front_deg = float(d.get("default_toe_front_deg", -0.5))
+	toe_rear_deg = float(d.get("default_toe_rear_deg", 2.0))
+	swaybar_front = float(d.get("default_swaybar_front", 0.35))
+	swaybar_rear = float(d.get("default_swaybar_rear", 0.20))
+	diff_oil_cst = float(d.get("default_diff_oil_cst", 100000.0))
+	diff_spool = false
+	diff_preload_nm = float(d.get("default_diff_preload_nm", 0.02))
+	max_steer_deg = float(d.get("max_steer_deg", 28.0))
+	ackermann = float(d.get("ackermann", 0.38))
+	camber_gain_deg_per_mm = float(d.get("camber_gain_deg_per_mm", 0.25))
+	front_sidewall_glue = false
+
+	var col: Array = d.get("body_color", [0.85, 0.2, 0.2])
+	body_color = Color(float(col[0]), float(col[1]), float(col[2]))
+	body_color_id = str(d.get("body_color_id", "rally_red"))
+	body_style = str(d.get("body_style", "swift_hatch"))
+
+	var def_tire: String = str(d.get("default_tire_preset", "tamiya_60d_sgrip"))
+	apply_front_tire_preset(def_tire)
+	apply_rear_tire_preset(def_tire)
+
+
+func apply_motor_preset(id: String) -> void:
+	if not motor_catalog.has(id):
+		return
+	motor_id = id
+	motor_data = motor_catalog[id]
+	esc_drag_brake = float(motor_data.get("default_drag_brake", 0.12))
+	esc_punch = float(motor_data.get("default_punch", 0.92))
+
+
+func apply_front_tire_preset(id: String) -> void:
+	if not tire_catalog.has(id):
+		return
+	front_tire_id = id
+	front_tire_data = tire_catalog[id]
+
+
+func apply_rear_tire_preset(id: String) -> void:
+	if not tire_catalog.has(id):
+		return
+	rear_tire_id = id
+	rear_tire_data = tire_catalog[id]
+
+
+func apply_surface_preset(id: String) -> void:
+	if not surface_catalog.has(id):
+		return
+	surface_id = id
+	surface_data = surface_catalog[id]
+
+
+# --- Derived SI Helpers ---
+
+func get_wheelbase_m() -> float:
+	return wheelbase_mm * 0.001
+
+
+func get_track_width_m() -> float:
+	return track_width_mm * 0.001
+
+
+func get_front_axle_dist_m() -> float:
+	# Front axle distance forward of CG: a = (1 - front_bias) * L
+	return (1.0 - front_weight_bias) * get_wheelbase_m()
+
+
+func get_rear_axle_dist_m() -> float:
+	# Rear axle distance behind CG: b = front_bias * L
+	return front_weight_bias * get_wheelbase_m()
+
+
+func get_fdr() -> float:
+	return internal_gear_numerator / max(float(pinion_teeth), 1.0)
+
+
+func get_tire_radius_m(is_front: bool) -> float:
+	var td: Dictionary = front_tire_data if is_front else rear_tire_data
+	return float(td.get("diameter_mm", 60.0)) * 0.0005
+
+
+func get_tire_width_m(is_front: bool) -> float:
+	var td: Dictionary = front_tire_data if is_front else rear_tire_data
+	return float(td.get("width_mm", 24.0)) * 0.001
+
+
+func get_cg_height_m() -> float:
+	var avg_ride_mm: float = 0.5 * (ride_height_front_mm + ride_height_rear_mm)
+	var front_off: float = float(front_tire_data.get("cg_offset_mm", 0.0))
+	var rear_off: float = float(rear_tire_data.get("cg_offset_mm", 0.0))
+	var tire_cg_mm: float = 0.5 * (front_off + rear_off)
+	return (cg_height_mm + (avg_ride_mm - 5.0) + tire_cg_mm) * 0.001
+
+
+func get_wheel_rate_n_per_m(is_front: bool) -> float:
+	var sp_key: String = front_spring if is_front else rear_spring
+	var k_n_mm: float = float(SPRING_RATES_N_PER_MM.get(sp_key, 2.43))
+	var mr: float = motion_ratio_front if is_front else motion_ratio_rear
+	return k_n_mm * 1000.0 * mr * mr
+
+
+func get_damping_ns_per_m(is_front: bool, is_rebound: bool) -> float:
+	# Maps silicone oil cSt (200..600) to physically realistic RC wheel damping (N*s/m)
+	# Critical damping for ~0.325 kg corner & ~1100 N/m is ~37.8 N*s/m; target zeta ~0.38..0.82
+	var oil_cst: float = shock_oil_front_cst if is_front else shock_oil_rear_cst
+	var mr: float = motion_ratio_front if is_front else motion_ratio_rear
+	var base_c: float = (11.0 + (oil_cst - 200.0) * 0.042) * mr * mr * 2.04
+	return base_c * (1.12 if is_rebound else 0.92)
+
+
+func get_arb_stiffness_n_per_m(is_front: bool) -> float:
+	var lvl: float = swaybar_front if is_front else swaybar_rear
+	# Max swaybar adds ~480 N/m roll stiffness difference between left and right
+	return clamp(lvl, 0.0, 1.0) * 480.0
+
+
+func get_inertia_tensor() -> Vector3:
+	# Rectangular prism approximation adjusted for component layout
+	var L: float = get_wheelbase_m() * 1.18
+	var W: float = get_track_width_m() * 0.92
+	var H: float = 0.065
+	var ix: float = (1.0 / 12.0) * mass_kg * (L * L + H * H) * inertia_scale.x
+	var iy: float = (1.0 / 12.0) * mass_kg * (L * L + W * W) * inertia_scale.y
+	var iz: float = (1.0 / 12.0) * mass_kg * (W * W + H * H) * inertia_scale.z
+	return Vector3(ix, iy, iz)
+
+
+func get_theoretical_top_speed_kmh() -> float:
+	var no_load_rpm: float = float(motor_data.get("no_load_rpm", 17200.0))
+	var wheel_rpm: float = no_load_rpm / get_fdr()
+	var circ_m: float = TAU * get_tire_radius_m(true)
+	var mps: float = (wheel_rpm / 60.0) * circ_m
+	return mps * 3.6
+
+
+func to_setup_dict() -> Dictionary:
+	return {
+		"chassis_id": chassis_id,
+		"motor_id": motor_id,
+		"front_tire_id": front_tire_id,
+		"rear_tire_id": rear_tire_id,
+		"surface_id": surface_id,
+		"wheelbase_mm": wheelbase_mm,
+		"pinion_teeth": pinion_teeth,
+		"front_spring": front_spring,
+		"rear_spring": rear_spring,
+		"shock_oil_front_cst": shock_oil_front_cst,
+		"shock_oil_rear_cst": shock_oil_rear_cst,
+		"ride_height_front_mm": ride_height_front_mm,
+		"ride_height_rear_mm": ride_height_rear_mm,
+		"droop_front_mm": droop_front_mm,
+		"droop_rear_mm": droop_rear_mm,
+		"camber_front_deg": camber_front_deg,
+		"camber_rear_deg": camber_rear_deg,
+		"toe_front_deg": toe_front_deg,
+		"toe_rear_deg": toe_rear_deg,
+		"swaybar_front": swaybar_front,
+		"swaybar_rear": swaybar_rear,
+		"diff_oil_cst": diff_oil_cst,
+		"diff_spool": diff_spool,
+		"diff_preload_nm": diff_preload_nm,
+		"esc_drag_brake": esc_drag_brake,
+		"esc_punch": esc_punch,
+		"esc_reverse_enabled": esc_reverse_enabled,
+		"servo_speed_s60": servo_speed_s60,
+		"front_sidewall_glue": front_sidewall_glue,
+		"body_style": body_style,
+		"body_color_id": body_color_id
+	}
+
+
+func from_setup_dict(d: Dictionary) -> void:
+	if d.has("chassis_id"):
+		apply_chassis_preset(str(d["chassis_id"]))
+	if d.has("motor_id"):
+		apply_motor_preset(str(d["motor_id"]))
+	if d.has("front_tire_id"):
+		apply_front_tire_preset(str(d["front_tire_id"]))
+	if d.has("rear_tire_id"):
+		apply_rear_tire_preset(str(d["rear_tire_id"]))
+	if d.has("surface_id"):
+		apply_surface_preset(str(d["surface_id"]))
+	wheelbase_mm = float(d.get("wheelbase_mm", wheelbase_mm))
+	pinion_teeth = int(d.get("pinion_teeth", pinion_teeth))
+	front_spring = str(d.get("front_spring", front_spring))
+	rear_spring = str(d.get("rear_spring", rear_spring))
+	shock_oil_front_cst = float(d.get("shock_oil_front_cst", shock_oil_front_cst))
+	shock_oil_rear_cst = float(d.get("shock_oil_rear_cst", shock_oil_rear_cst))
+	ride_height_front_mm = float(d.get("ride_height_front_mm", ride_height_front_mm))
+	ride_height_rear_mm = float(d.get("ride_height_rear_mm", ride_height_rear_mm))
+	droop_front_mm = float(d.get("droop_front_mm", droop_front_mm))
+	droop_rear_mm = float(d.get("droop_rear_mm", droop_rear_mm))
+	camber_front_deg = float(d.get("camber_front_deg", camber_front_deg))
+	camber_rear_deg = float(d.get("camber_rear_deg", camber_rear_deg))
+	toe_front_deg = float(d.get("toe_front_deg", toe_front_deg))
+	toe_rear_deg = float(d.get("toe_rear_deg", toe_rear_deg))
+	swaybar_front = float(d.get("swaybar_front", swaybar_front))
+	swaybar_rear = float(d.get("swaybar_rear", swaybar_rear))
+	diff_oil_cst = float(d.get("diff_oil_cst", diff_oil_cst))
+	diff_spool = bool(d.get("diff_spool", diff_spool))
+	diff_preload_nm = float(d.get("diff_preload_nm", diff_preload_nm))
+	esc_drag_brake = float(d.get("esc_drag_brake", esc_drag_brake))
+	esc_punch = float(d.get("esc_punch", esc_punch))
+	esc_reverse_enabled = bool(d.get("esc_reverse_enabled", esc_reverse_enabled))
+	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
+	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
+	body_style = str(d.get("body_style", body_style))
+	body_color_id = str(d.get("body_color_id", body_color_id))

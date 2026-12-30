@@ -1,0 +1,42 @@
+# M-Chassis & FWD RC Simulator (Godot 4)
+
+A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GDScript)** for **Windows** and **Android**, engineered around the **Tamiya M-05**, **Tamiya M-07**, and **1:10 FWD Touring ("Frontie")**.
+
+## Included in Phase 1
+- **500 Hz Custom FWD Physics Solver (`dt = 0.002 s`)**:
+  - Real static front/rear weight bias, dynamic pitch/roll weight transfer, droop/downstops, ride height, anti-roll bars, and camber gain.
+  - Combined-slip Pacejka Magic Formula tires with load sensitivity, **60D** (S-Grip / M-Grip / Hard) and **55D** low-profile slicks (plus 63 mm touring slicks), and **Front Sidewall CA Glue** toggle to tame black-carpet traction roll.
+  - Unconditionally-stable viscous + preload front differential (`1k` → `1M cSt` putty / `Spool`) + 2S LiPo motor curve + ESC punch & drag brake.
+- **Chassis Presets**:
+  - **Tamiya M-05 v2 Pro** (`S 210 / M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T/18T/20T` pinions)
+  - **Tamiya M-07 Concept / R** (`M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T–24T` pinions)
+  - **1:10 FWD Touring ("Frontie")** (`257 mm` wheelbase, `188 mm` track, `63 mm` slicks)
+- **Motor Classes**: Silver Can / Torque-Tuned, 21.5T Blinky (TCS), and 17.5T Blinky (Open).
+- **Body Shells & Paints**: 5 sculpted polycarbonate shells (**Classic Mini Cooper**, **Hot Hatch Sport**, **90s FWD Fastback / CR-X**, **Classic Roadster Coupe**, **1:10 FWD Touring TCR**) with 8 Tamiya PS-style Lexan colors, switchable live in the Pit Setup Sheet.
+- **3 Circuits & 3 Surfaces**:
+  - **CARCAR Calgary (19×10.4 m indoor CRC black carpet, default)** inside the Calgary Horseshoe Club hall, plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.
+  - Switchable surfaces: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.
+- **Controls & Cameras**:
+  - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and Android touch fallback.
+  - **Driver's Stand (Rostrum)** with auto-zoom tracking, **Chase Cam**, and **Overhead Cam**.
+
+## How to Run (Windows)
+1. Download **Godot 4.3+ Standard** (non-.NET, free & open source) from [godotengine.org](https://godotengine.org/download).
+2. Open Godot → click **Import** → select `project.godot` in this folder.
+3. Press **F5** (Play) to drive immediately.
+4. Plug in your USB RC radio adapter and click **Radio Cal** in the top-right bar to map steering & throttle.
+
+## Shortcuts & Controls
+- **Xbox / PlayStation / Bluetooth Gamepad (Windows & Android, plug-and-play):**
+  - `Left Stick`: Steering (supports Dual Rate, Expo & Trim in **Radio Cal**)
+  - `RT` (Right Trigger): Proportional Throttle
+  - `LT` (Left Trigger): Proportional Brake (Race Mode: Forward / Brake only by default; optional Reverse toggle in Pit Setup)
+  - `Y`: Cycle camera · `B`: Reset car to grid · `Start / Menu`: Pit Setup Sheet
+- **USB RC Transmitter:** Plug in your USB adapter, open **Radio Cal**, and map wheel & trigger endpoints.
+- **Keyboard:** `W/A/S/D` or Arrow Keys + `Space` · `Tab` / `Esc`: Pit Setup · `C`: Camera · `R`: Reset · `M`: Sound
+
+## Exporting to Android
+1. In Godot: **Editor → Manage Export Templates → Download and Install**.
+2. Install **JDK 17** and **Android SDK Command-Line Tools** (or Android Studio), and set their paths in **Editor → Editor Settings → Export → Android**.
+3. Go to **Project → Export → Add → Android** (enable `arm64-v8a`), then click **Export Project** to build an `.apk` for your Android device.
+4. Connect your RC USB adapter via a USB-C OTG dongle (or use the automatic on-screen touch sliders).
