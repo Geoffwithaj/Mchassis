@@ -75,6 +75,11 @@ func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: flo
 	_jacking_gain = 0.072 * sidewall_bite * float(surface_data.get("traction_roll_bite", 1.0)) * (1.25 if is_front else 0.70)
 
 
+## Side force per radian of slip angle at a given load, before the tire starts to slide.
+func side_stiffness(fz: float) -> float:
+	return _mu * pow(clamp(fz / REF_CORNER_LOAD, 0.25, 3.0), -_load_sens) * fz * _b * _c * _lat_scale / _tan_alpha_ref
+
+
 func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, camber_deg: float, grip_zone_scale: float, is_left: bool = true) -> void:
 	# Tire load sensitivity: heavier vertical load slightly lowers peak friction coefficient
 	var load_ratio: float = clamp(fz / REF_CORNER_LOAD, 0.25, 3.0)
