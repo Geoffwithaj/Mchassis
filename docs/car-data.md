@@ -1,0 +1,93 @@
+# Car data guide
+
+What the car numbers are based on, how the cars should behave, and how to check a change. For anyone editing chassis, motors, tires, classes or bodies.
+
+## Where things live
+
+| What | File |
+|---|---|
+| Chassis specs, gearing, default setups | `data/chassis_presets.json` |
+| Motors / tires | `data/motor_presets.json`, `data/tire_presets.json` |
+| Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4) |
+| Loading, saving and enforcing setups | `src/physics/chassis_config.gd` |
+| Setup sheet | `src/ui/setup_sheet_ui.gd` |
+| Bodies | `src/car/body_catalog.gd` (compact form, 32 cars) and `body_specs.gd` (full form, 6 cars). The format is explained at the top of each. |
+
+Saved setups must keep loading: keep existing ids, and give new fields a default.
+
+## How the M-chassis cars should behave
+
+From the owner's experience at the club. This matters more than any single number.
+
+- The M-07 is much more drivable. The M-05 is harder to set up, slips more and traction rolls more.
+- The owner's M-05 either pushed a lot in corners or rolled. When the sauce worked well it rolled; when it didn't, it slid.
+- Everyone glues sidewalls and typically uses sauce, so glue is on by default and sauce starts at 50%.
+- Published reports on M-05 against M-07 lap times are split, so the M-05 is not slowed artificially. It should be harder to drive, not simply slower.
+
+## Where the numbers come from
+
+| Number | Value | Basis |
+|---|---|---|
+| M-chassis track width | 138 mm | Tamiya's published tread. The 165 mm figure is overall width; using it as track width made the cars impossible to roll. |
+| M-05 front weight | 57% | Owner builds at 55, 57 and 58% |
+| M-07 front weight | 55% | An owner's estimate |
+| M-06 front weight | 42% | **Estimate.** The only figure found was 31% on a modified long car |
+| Centre of gravity, M-05 / M-06 / M-07 | 30 / 29 / 26 mm | **Estimates** from part placement. A tilt test should tip an M-05 at about 65° and an M-07 at about 68° |
+| M-06 gearing | 5.8:1 on 20T | Tamiya |
+| 21.5T motor | 2050 Kv at 7.8 V | Hobbywing's fixed-timing 21.5T, 115 W |
+| 2200Kv 18R motor | 2200 Kv, about 5% more torque | Kv from the class rule; torque **estimated** from a similar 130 W motor |
+| Sauce | up to +19% grip | **Estimate**, set to match the behaviour above |
+| `fwd_tc` chassis, 17.5T, silver can, tire curves, springs | | **Never checked** against a source. The 17 mm centre of gravity on `fwd_tc` looks too low |
+
+- The owner once measured a car close to 50-50 front to rear; which car isn't known. The Front Weight slider covers it.
+- Bodies affect handling only through the wheelbase they fit. Their weight and shape are not modelled.
+- Body wheelbases come from the owner's list, except NSU TT and Fiat Abarth 1000 TCR, which shop and Tamiya listings put at 239 mm. The Abarth is sold on an MB-01 chassis, so it is less certain.
+- Body shapes are from general knowledge of the real cars, not drawings. The Porsche 911, Citroën DS and 2CV are the loosest likenesses.
+
+## CARCAR rules
+
+| Class | Motor | Min. weight | Min. ride height | Other |
+|---|---|---|---|---|
+| Vintage Mini | 2200 Kv (Blue Orca / Orange Leopard), blinky | 1200 g | | M-03, M-04, M-05, M-06, 3Racing MG EVO, Yeah Racing M-07 conversion. Max 20T pinion |
+| Modern Mini | 21.5T fixed timing, blinky | 1200 g | | M-07, M-08, 3Racing MG EVO, Yeah Racing M-07 conversion. Max 24T pinion |
+| Touring Stock | 21.5T blinky | 1300 g | 5 mm | Rubber tires |
+| Touring Modified | No limit, boost and turbo allowed | 1300 g | 5 mm | Rubber tires |
+| Touring Front Wheel Drive | 21.5T blinky | 1200 g | 5 mm | USGT tires, scale hatchback front-drive bodies only |
+| Scale Spec Grand Touring | 21.5T blinky | 1350 g | 5 mm | USGT tires, scale bodies only |
+| Formula 1 | 25.5T blinky | 1050 g | 4 mm | |
+| 1/12 Stock | 13.5T blinky | 730 g | 3 mm | Purple/blue stripe tires |
+| 1/12 Modified | No limit, blinky | 730 g | 3 mm | |
+
+Both Mini classes: open 55 or 60 series M-chassis tires, any body except touring cars, Tamiya gear sets only (no speed gears; 28/80 for the MG EVO), an idler-gear transmission (no direct drive), and 8.4 V maximum. The track is 84 x 36 ft of black CRC carpet.
+
+**Not in the sim yet:** M-03, M-04, M-08, MG EVO, the Yeah Racing conversion, and USGT tires (Touring Front Wheel Drive uses `tc_63_carpet` for now).
+
+## Checking a change
+
+    godot --headless --path . --import      # once, and after adding a class_name script
+    godot --headless --path . -s tools/lap_test.gd -- class=vintage_mini chassis=m05 pinion=20 sauce=1 speed=1.15
+    godot --path . --resolution 480x290 -s tools/body_sheet.gd -- out=bodies.png chassis=m05
+
+Godot 4.3. The body sheet needs a display or `xvfb-run`. Runs are repeatable: the same data gives the same lap.
+
+Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
+
+| Car | Lap |
+|---|---|
+| M-07, 24T, Modern | 15.79 s |
+| M-07, 20T, Modern | 15.99 s |
+| M-05, 20T, Vintage | 15.87 s |
+| FWD touring, 26T | 15.61 s |
+| M-06, 20T, Vintage, `speed=0.9` | 17.63 s |
+
+The driver is tuned for front-wheel drive, so the M-06 runs at a gentler pace.
+
+Reference when pushed. These lap times only compare one setup with another; the behaviour is what to keep:
+
+| Sauce | `speed` | M-05, 20T | M-07, 24T |
+|---|---|---|---|
+| 0% | 1.15 | 14.44 s, clean | 14.41 s, clean |
+| 0% | 1.4 | pushes 1.7 m wide, never rolls | pushes 1.9 m wide, never rolls |
+| 50% | 1.15 | 14.11 s, lifts onto two wheels | 13.99 s, stays flat |
+| 100% | 1.15 | **rolls** | 13.87 s, briefly on two wheels |
+| 100% | 1.22 | **rolls** | **rolls** |
