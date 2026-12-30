@@ -9,6 +9,7 @@ const STEP := 0.01
 const CELL := 0.1
 const CAR_ROOM := 0.15  # Half a car's width plus half a pipe: narrower gaps are closed to it
 const FREE_DISTANCE := 0.7
+const CLEAR_RUN := 0.45 # Driving this far on under power (m) without touching anything also counts as free
 const RUN_UP := 0.22
 const SPEEDS: Array[float] = [2.0, 6.0] # m/s, used in turn
 const ANGLES: Array[float] = [0.0, 35.0, -35.0, 70.0, -70.0]
@@ -149,9 +150,11 @@ func _list_dead_ends(ground: Dictionary, limit: float) -> void:
 
 
 func _drive(steer: float, drive: float, seconds: float, start: Vector3) -> bool:
+	var clear: float = 0.0 # Driven forwards since it last touched a wall
 	for _i in range(int(seconds / STEP)):
 		_solver.step(_car, _cfg, _track, steer, drive, 0.0, STEP)
-		if _car.position.distance_to(start) > FREE_DISTANCE or _car.is_flipped: # A marshal rights a flipped car
+		clear = 0.0 if _car.wall_contact or drive < 0.0 else clear + _car.speed_mps * STEP
+		if _car.position.distance_to(start) > FREE_DISTANCE or clear > CLEAR_RUN or _car.is_flipped: # A marshal rights a flipped car
 			return true
 	return false
 

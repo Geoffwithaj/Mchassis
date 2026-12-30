@@ -25,7 +25,7 @@ static var edge_tuck: bool = true
 # Results of the last compute_forces() call
 var fx: float = 0.0
 var fy: float = 0.0
-var fx_per_omega: float = 0.0      # Stiffness of fx to wheel speed (N per rad/s), for implicit wheel integration
+var fx_per_omega: float = 0.0      # fx per rad/s between the wheel speed and rolling speed
 var slip_ratio: float = 0.0
 var slip_angle: float = 0.0
 var sidewall_jacking: float = 0.0
@@ -75,6 +75,12 @@ func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: flo
 	_jacking_gain = 0.072 * sidewall_bite * float(surface_data.get("traction_roll_bite", 1.0)) * (1.25 if is_front else 0.70)
 
 
+## Force per m/s of slide at 1 m/s, before the tire starts to slip: x = along the wheel, y = sideways.
+func grip_stiffness(fz: float) -> Vector2:
+	var k: float = _mu * pow(clamp(fz / REF_CORNER_LOAD, 0.25, 3.0), -_load_sens) * fz * _b * _c
+	return Vector2(k / _kappa_ref, k * _lat_scale / _tan_alpha_ref)
+
+
 func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, camber_deg: float, grip_zone_scale: float, is_left: bool = true) -> void:
 	# Tire load sensitivity: heavier vertical load slightly lowers peak friction coefficient
 	var load_ratio: float = clamp(fz / REF_CORNER_LOAD, 0.25, 3.0)
@@ -119,14 +125,7 @@ func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, 
 	var f_total: float = mu_eff * fz * p_norm
 	fx = f_total * (sx / s_mag)
 
-	# Slope of fx along the slip ratio, from the derivative of the Magic Formula above. Past the peak
-	# (wheelspin / lock-up) it is zero or negative and needs no implicit treatment.
-	var u: float = bs - _e * (bs - atan(bs))
-	var du: float = _b * (1.0 - _e + _e / (1.0 + bs * bs))
-	var dp: float = cos(_c * atan(u)) * _c / (1.0 + u * u) * du
-	var along: float = (sx * sx) / (s_mag * s_mag)
-	var fx_per_sx: float = mu_eff * fz * (dp * along + p_norm / s_mag * (1.0 - along))
-	fx_per_omega = max(0.0, fx_per_sx) / _kappa_ref * _radius / denom
+	fx_per_omega = f_total / (s_mag * _kappa_ref) * _radius / denom
 	fy = f_total * (sy / s_mag) * camber_factor * _lat_scale
 
 	# Carpet sidewall tuck-under overturning moment (primary driver of RC black-carpet traction roll):
