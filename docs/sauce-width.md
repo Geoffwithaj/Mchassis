@@ -1,5 +1,7 @@
 # Sauce on part of the front tires (trial, December 30, 2026)
 
+Starting widths per car and the suggested retune: `docs/sauce-width-cars.md`.
+
 **Main finding: with nothing else changed, part-width front sauce stops the Minis rolling in a steady corner.** At the widths the owner uses, an M-05 doesn't roll even at 100% sauce. The real one does. The full-width setting was hiding a tire that is too weak, so tires need setting again before these widths become the defaults.
 
 `sauce_front_width` is the share of the front tires sauced, from the inside edge: 0 to 1. Rears are always full width. The default is 1, which reproduces the main version exactly (38 reference laps identical), as do setups saved without the field.

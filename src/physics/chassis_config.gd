@@ -359,6 +359,7 @@ func apply_chassis_preset(id: String) -> void:
 	ackermann = float(d.get("ackermann", 0.38))
 	camber_gain_deg_per_mm = float(d.get("camber_gain_deg_per_mm", 0.25))
 	front_sidewall_glue = true
+	sauce_front_width = float(d.get("default_sauce_front_width", 1.0))
 
 	var col: Array = d.get("body_color", [0.85, 0.2, 0.2])
 	body_color = Color(float(col[0]), float(col[1]), float(col[2]))
@@ -712,7 +713,7 @@ func from_setup_dict(d: Dictionary) -> void:
 	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
 	tire_sauce = clamp(float(d.get("tire_sauce", tire_sauce)), 0.0, 1.0)
-	sauce_front_width = clamp(float(d.get("sauce_front_width", 1.0)), 0.0, 1.0) # Older setups: full width
+	sauce_front_width = clamp(float(d.get("sauce_front_width", sauce_front_width)), 0.0, 1.0) # Older setups: the car's default
 	body_style = BodyBuilder.resolve_body(str(d.get("body_style", body_style)))
 	body_color_id = str(d.get("body_color_id", body_color_id))
 	_enforce_class()
