@@ -117,6 +117,9 @@ var droop_front_mm: float = 2.0
 var droop_rear_mm: float = 2.5
 var camber_front_deg: float = -1.5
 var camber_rear_deg: float = -2.0
+var torsion_nm_per_rad: float = 0.0 # Chassis twist stiffness, front to rear (trial). 0 = rigid
+var torsion_damping: float = 0.05
+var trial_roll_shift: float = 0.0 # N/m moved from the rear anti-roll bar to the front (trial)
 var caster_deg: float = 0.0           # Only set for pan cars; leans the front tires into the corner as they steer
 var toe_front_deg: float = -0.5       # negative = toe-out, positive = toe-in
 var toe_rear_deg: float = 2.5         # positive = toe-in

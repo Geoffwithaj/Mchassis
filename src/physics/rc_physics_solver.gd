@@ -55,6 +55,15 @@ var _pod_roll_axis: float
 var _pod_mass_roll: float    # Overturning torque per m/s^2 of sideways acceleration, from the pod's own mass
 var _pod_tuck: float         # Overturning torque from the rear sidewalls digging in, previous substep
 var _caster_tan: float
+# Chassis twist (trial). _twist is how far the front end is rolled relative to the rear end, in radians.
+var _flex: bool = false
+var _flex_k: float
+var _flex_c: float
+var _flex_inertia: float
+var _flex_share: Array[float] = [0.0, 0.0] # Part of the twist each end takes, so the car as a whole does not roll
+var _twist: float = 0.0
+var _twist_rate: float = 0.0
+var _twist_moment: Array[float] = [0.0, 0.0]
 var _tires: Array[TireModel] = [TireModel.new(), TireModel.new()]
 
 # Substep scratch buffers, reused to avoid allocating at 500 Hz
@@ -125,7 +134,7 @@ func _prepare(cfg: ChassisConfig) -> void:
 		_radius[ax] = cfg.get_tire_radius_m(is_front)
 		_damp_bump[ax] = cfg.get_damping_ns_per_m(is_front, false)
 		_damp_rebound[ax] = cfg.get_damping_ns_per_m(is_front, true)
-		_arb[ax] = cfg.get_arb_stiffness_n_per_m(is_front)
+		_arb[ax] = cfg.get_arb_stiffness_n_per_m(is_front) + (cfg.trial_roll_shift if is_front else -cfg.trial_roll_shift)
 		_camber[ax] = cfg.camber_front_deg if is_front else cfg.camber_rear_deg
 		_roll_center[ax] = (cfg.roll_center_front_mm if is_front else cfg.roll_center_rear_mm) * 0.001
 		_tires[ax].configure(
@@ -136,6 +145,18 @@ func _prepare(cfg: ChassisConfig) -> void:
 	_drag_area = aero[0]
 	_downforce_area = aero[1]
 	_caster_tan = tan(deg_to_rad(cfg.caster_deg))
+	_flex = cfg.torsion_nm_per_rad > 0.0
+	if _flex:
+		var front: float = _inertia.z * cfg.front_weight_bias
+		var rear: float = _inertia.z - front
+		_flex_inertia = front * rear / _inertia.z
+		_flex_k = cfg.torsion_nm_per_rad
+		_flex_c = 2.0 * cfg.torsion_damping * sqrt(_flex_k * _flex_inertia)
+		_flex_share[0] = rear / _inertia.z
+		_flex_share[1] = -front / _inertia.z
+	else:
+		_twist = 0.0
+		_twist_rate = 0.0
 	_pod = not cfg.pod.is_empty()
 	if _pod:
 		var p: Dictionary = cfg.get_pod_constants()
@@ -242,6 +263,8 @@ func _substep(
 
 		var dist_to_ground: float = (world_attach.y - gh) / up_cos
 		var max_ext: float = _cg_h + _droop[ax]
+		if _flex:
+			dist_to_ground += _corner_local[i].x * _flex_share[ax] * _twist
 		_dists[i] = dist_to_ground
 		if _pod and ax == 1:
 			continue
@@ -279,7 +302,7 @@ func _substep(
 	# Anti-roll bars (sway bars): transfer vertical load between Left and Right on each axle
 	for ax in range(2):
 		var l: int = ax * 2
-		if state.wheel_grounded[l] and state.wheel_grounded[l + 1] and _arb[ax] > 0.0 and not (_pod and ax == 1):
+		if state.wheel_grounded[l] and state.wheel_grounded[l + 1] and _arb[ax] != 0.0 and not (_pod and ax == 1):
 			var f_arb: float = _arb[ax] * (state.wheel_compression[l] - state.wheel_compression[l + 1])
 			_susp[l] = max(0.0, _susp[l] + f_arb)
 			_susp[l + 1] = max(0.0, _susp[l + 1] - f_arb)
@@ -290,6 +313,8 @@ func _substep(
 
 	var sidewall_roll_torque_local_z: float = 0.0
 	var rear_tuck: float = 0.0
+	_twist_moment[0] = 0.0
+	_twist_moment[1] = 0.0
 
 	for i in range(4):
 		var ax: int = i >> 1
@@ -338,7 +363,8 @@ func _substep(
 		var bump_mm: float = (_cg_h - _dists[i]) * 1000.0
 		# Positive roll_rad = car rolling left (right turn) -> left (outside) wheel tilts more positive
 		var roll_sign: float = 1.0 if is_left else -1.0
-		var eff_camber_deg: float = _camber[ax] + roll_sign * rad_to_deg(roll_rad) - cfg.camber_gain_deg_per_mm * bump_mm
+		var axle_roll: float = roll_rad + _flex_share[ax] * _twist if _flex else roll_rad
+		var eff_camber_deg: float = _camber[ax] + roll_sign * rad_to_deg(axle_roll) - cfg.camber_gain_deg_per_mm * bump_mm
 		if _pod and ax == 1:
 			eff_camber_deg = _camber[ax] # The axle stays square to the ground
 		elif _caster_tan > 0.0 and ax == 0:
@@ -376,8 +402,15 @@ func _substep(
 		sidewall_roll_torque_local_z += tire.sidewall_jacking
 		if ax == 1:
 			rear_tuck += tire.sidewall_jacking
+		if _flex:
+			_twist_moment[ax] += _corner_local[i].x * fz + (_dists[i] - rc_h * 0.25) * fy * cos(steer_r) + _dists[i] * fx * sin(steer_r) + tire.sidewall_jacking
 
 	_pod_tuck = rear_tuck
+	if _flex:
+		# Implicit in the chassis's own stiffness and damping, so a very stiff chassis stays stable
+		var drive_torque: float = _flex_share[0] * _twist_moment[0] + _flex_share[1] * _twist_moment[1]
+		_twist_rate = (_twist_rate + dt / _flex_inertia * (drive_torque - _flex_k * _twist)) / (1.0 + dt / _flex_inertia * (_flex_c + dt * _flex_k))
+		_twist += _twist_rate * dt
 	if abs(sidewall_roll_torque_local_z) > 0.0:
 		total_torque_w += back_w * sidewall_roll_torque_local_z
 

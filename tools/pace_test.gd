@@ -4,6 +4,7 @@ extends SceneTree
 ##   godot --headless --path . -s tools/pace_test.gd -- class=touring_stock chassis=x4
 ## Options: pinion=<teeth>  sauce=0.5  body, motor, front_tire, rear_tire=<id>  show=1 (every attempt)
 ##          grip=1.1 (what if the tires had 10% more grip?)  tuck=0.5 (half the sidewall roll-over effect)  diff=<cSt>
+##          flex=60 (chassis twist stiffness in N·m per radian; left out = rigid)
 ##          front=1.1 (10% more grip at the front only, on top of grip=)
 ## Every car follows the same line with the same driver, so compare cars with each other, not with real seconds.
 ## The line is for carcar_a at 84 x 36 ft (see lap_test.gd). Takes about half a minute a car.
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	if o.has("pinion"): cfg.pinion_teeth = int(o["pinion"])
 	cfg._enforce_class()
 	cfg.tire_sauce = float(o["sauce"])
+	if o.has("flex"): cfg.torsion_nm_per_rad = float(o["flex"])
 	if o.has("diff"): cfg.diff_oil_cst = float(o["diff"])
 	if o.has("grip") or o.has("tuck") or o.has("front"):
 		cfg.front_tire_data = cfg.front_tire_data.duplicate()
