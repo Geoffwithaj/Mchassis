@@ -16,6 +16,12 @@ static func smooth_line(track: TrackData, clearance: float = CLEARANCE) -> Array
 				var gap: float = p.distance_to(near)
 				if gap < clearance and gap > 0.001:
 					p = near + (p - near) / gap * clearance
+			if track.has_grass:
+				var on: Vector2 = Vector2.INF
+				for q in track.centre_line:
+					if p.distance_squared_to(q) < p.distance_squared_to(on):
+						on = q
+				p = on + (p - on).limit_length(track.lane_half_width - 0.15)
 			pts[i] = p
 		if pass_no % 40 == 39:
 			pts = _resample(pts)

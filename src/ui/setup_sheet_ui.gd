@@ -214,6 +214,12 @@ func _rebuild_controls() -> void:
 		_current_track_id = _tracks[idx]["id"]
 		setup_changed.emit(false, true)
 	)
+	var credit := Label.new() # The map data's license asks for this
+	credit.text = "Flowing Carpet and Flowing Asphalt lines: © OpenStreetMap contributors (openstreetmap.org/copyright)"
+	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	credit.add_theme_font_size_override("font_size", 12)
+	credit.add_theme_color_override("font_color", Color(0.65, 0.72, 0.80))
+	_content_vb.add_child(credit)
 
 	var surf_ids: Array[String] = ["crc_black_carpet", "grey_carpet", "outdoor_asphalt"]
 	var surf_labels: Array[String] = []

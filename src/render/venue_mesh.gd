@@ -131,6 +131,30 @@ func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: floa
 			_tri(first, first + i, first + i + 1, e != 0)
 
 
+## Flat strip along a closed line, between two sideways offsets, with uv in metres. strength (0..1 at each point) narrows it.
+func ribbon(points: Array, from: float, to: float, y: float, color: Color, strength := PackedFloat32Array(), stripe := Color.TRANSPARENT) -> void:
+	var sides: PackedVector2Array = mitres(points, true)
+	var n: int = points.size()
+	for i in range(n):
+		var j: int = (i + 1) % n
+		var wide := [1.0, 1.0] if strength.is_empty() else [strength[i], strength[j]]
+		if wide[0] + wide[1] <= 0.0:
+			continue
+		var pieces: int = 1 if stripe.a == 0.0 else 2
+		for k in range(pieces):
+			var first: int = _verts.size()
+			for e in range(2):
+				var t: float = float(k + e) / pieces
+				var c: Vector2 = points[i].lerp(points[j], t)
+				var side: Vector2 = sides[i].lerp(sides[j], t)
+				for off in [from, lerp(from, to, lerp(wide[0], wide[1], t))]:
+					var at: Vector2 = c + side * off
+					_point(Vector3(at.x, y, at.y), Vector3.UP, stripe if k == 1 else color, at, 0.0)
+			var flip: bool = to < from
+			_tri(first, first + 1, first + 3, flip)
+			_tri(first, first + 3, first + 2, flip)
+
+
 ## Flat polygon facing up, with uv in metres.
 func polygon(outline: PackedVector2Array, y: float, color: Color, tile: float) -> void:
 	var first: int = _verts.size()
