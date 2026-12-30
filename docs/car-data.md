@@ -68,7 +68,7 @@ From the owner's experience at the club. This matters more than any single numbe
 | 1/12 Stock | 13.5T blinky | 730 g | 3 mm | Purple/blue stripe tires |
 | 1/12 Modified | No limit, blinky | 730 g | 3 mm | |
 
-Touring Stock and Modified use the 1300 g in the rules the owner pasted. Search results for the club's class page (December 2026) say 1320 g for both; the owner has been asked which is current.
+The owner confirmed 1300 g for Touring Stock and 1350 g for Scale Spec GT in December 2026. Touring Modified uses the 1300 g in the rules the owner pasted.
 
 Both Mini classes: open 55 or 60 series M-chassis tires, any body except touring cars, Tamiya gear sets only (no speed gears; 28/80 for the MG EVO), an idler-gear transmission (no direct drive), and 8.4 V maximum. The track is 84 x 36 ft of black CRC carpet.
 
