@@ -25,6 +25,8 @@ From the owner's experience at the club. This matters more than any single numbe
 - Everyone glues sidewalls and typically uses sauce, so glue is on by default and sauce starts at 50%.
 - Published reports on M-05 against M-07 lap times are split, so the M-05 is not slowed artificially. It should be harder to drive, not simply slower.
 
+**Touring, USGT and Formula 1** should not traction roll in normal hard driving. In the owner's words: "Traction roll should be a thing on the m chassis, but doesn't seem as common on the others." At the limit they should mostly push or slide; rolling should be rare, not impossible.
+
 ## Where the numbers come from
 
 | Number | Value | Basis |
