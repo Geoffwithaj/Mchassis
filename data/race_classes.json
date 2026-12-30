@@ -30,7 +30,7 @@
   },
   "touring_stock": {
     "name": "CARCAR Touring Stock (21.5T, 1300 g, 5 mm ride height)",
-    "chassis": ["a800r", "a800mmx", "x4", "t4", "mtc3", "mtc2r", "mi9", "mi8", "bd12", "bd11", "ms1", "rs1", "sp1", "sp2", "xq11", "xq10", "xq3s", "xq2s", "cero_ultra", "cero_sport", "s64", "tc8", "tc7_2", "trf421", "trf420x", "ta08", "tt02sr"],
+    "chassis": ["a800r", "x4", "mtc3", "mi9", "bd12", "tt02sr"],
     "motors": ["bl_21_5t"],
     "tires": ["tc_63_carpet"],
     "body_kinds": ["touring"],
@@ -41,7 +41,7 @@
   },
   "usgt": {
     "name": "CARCAR Scale Spec GT / USGT (21.5T, 1350 g, 5 mm ride height)",
-    "chassis": ["x4", "t4", "a800r", "a800mmx", "mtc2r", "mtc3", "mi8", "mi9", "bd11", "bd12", "xq2s", "xq10", "xq11", "xq3s", "cero_sport", "cero_ultra", "tt02sr", "ta08", "ms1", "rs1", "trf420x", "trf421", "sp1", "sp2", "s64", "tc7_2", "tc8"],
+    "chassis": ["x4", "a800r", "mtc3", "mi9", "bd12", "tt02sr"],
     "motors": ["bl_21_5t"],
     "tires": ["usgt_spec"],
     "body_kinds": ["gt"],
@@ -52,7 +52,7 @@
   },
   "formula1": {
     "name": "CARCAR Formula 1 (25.5T, 1050 g, 4 mm ride height)",
-    "chassis": ["x1", "a12f", "exotek_f1", "exotek_f1_cw", "rapide_evo3", "rapide_evo2", "icon2", "f104", "trf103", "yr10f", "rsf1"],
+    "chassis": ["x1", "icon2", "f104"],
     "motors": ["bl_25_5t"],
     "tires": ["f1_front_rubber", "f1_front_hard", "f1_rear_rubber", "f1_rear_soft"],
     "body_kinds": ["formula"],
@@ -63,7 +63,7 @@
   },
   "open": {
     "name": "Open (no rules)",
-    "chassis": ["m05", "m06", "m07", "m08", "mg_evo", "m07_yr", "fwd_tc", "a800r", "a800mmx", "x4", "t4", "mtc3", "mtc2r", "mi9", "mi8", "bd12", "bd11", "ms1", "rs1", "sp1", "sp2", "xq11", "xq10", "xq3s", "xq2s", "cero_ultra", "cero_sport", "s64", "tc8", "tc7_2", "trf421", "trf420x", "ta08", "tt02sr", "x1", "a12f", "exotek_f1", "exotek_f1_cw", "rapide_evo3", "rapide_evo2", "icon2", "f104", "trf103", "yr10f", "rsf1"],
+    "chassis": ["m05", "m06", "m07", "m08", "mg_evo", "m07_yr", "fwd_tc", "a800r", "x4", "mtc3", "mi9", "bd12", "tt02sr", "x1", "icon2", "f104"],
     "motors": ["silver_can", "bl_2200kv", "bl_25_5t", "bl_21_5t", "bl_17_5t"],
     "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med", "tc_63_carpet", "usgt_spec", "f1_front_rubber", "f1_front_hard", "f1_rear_rubber", "f1_rear_soft"],
     "banned_bodies": [],
