@@ -7,6 +7,7 @@ extends RefCounted
 ##   bow      [nose, tail, windscreen] curvature seen from above
 ##   round    [nose, tail] edge radius              scale  real mm per model mm (the wheelbase is stretched to fit)
 ##   fits_mm  chassis wheelbase the RC body is sold for
+##   parts    pieces standing proud of the shell, see BodyBuilder._add_parts()
 ##   decals   [face, x or z, y or z, half w, half h, corner radius, kind, outline width]
 
 const FRONT := 0
@@ -47,7 +48,8 @@ const ALL := {
 			[REAR, 520, 650, 50, 100, 25, TAIL, 0], [REAR, 520, 725, 50, 28, 20, AMBER, 0],
 			[REAR, 0, 610, 210, 52, 8, WHITE, 0], [REAR, 0, 800, 60, 12, 10, CHROME, 0],
 			[SIDE, 1190, 790, 45, 9, 9, CHROME, 0], [TOP, 0, -100, 560, 400, 60, GAP, 3]
-		]
+		],
+		"name": "Classic Mini", "rim": "minilite", "parts": [["mirrors", 620, 930, "chrome"]]
 	},
 	"honda_crx": {
 		"wheelbase": 2300.0, "fits_mm": 225.0, "scale": 10.3, "sill": 165.0, "tumble": 0.36, "inset": 20.0, "crown": 26.0, "corner": 55.0,
@@ -67,7 +69,8 @@ const ALL := {
 			[REAR, 520, 730, 165, 66, 12, TAIL, 0], [REAR, 415, 730, 45, 66, 8, WHITE, 0], [REAR, 620, 700, 62, 30, 8, AMBER, 0],
 			[REAR, 0, 725, 210, 52, 8, WHITE, 0], [REAR, 0, 590, 720, 3, 2, GAP, 0],
 			[TOP, 0, -140, 640, 570, 60, GAP, 3], [SIDE, 1410, 800, 55, 16, 8, BLACK, 0], [TOP, 0, 1290, 300, 160, 40, GAP, 3]
-		]
+		],
+		"name": "Honda CR-X", "rim": "tri", "parts": [["mirrors", 760, 930, "paint"], ["blade", 2890, 1000, 660, 150, 4, "paint"]]
 	},
 	"mazda_miata": {
 		"wheelbase": 2266.0, "fits_mm": 225.0, "scale": 10.2, "sill": 165.0, "tumble": 0.5, "inset": 0.0, "crown": 34.0, "corner": 70.0,
@@ -82,9 +85,10 @@ const ALL := {
 			[FRONT, 0, 355, 330, 62, 60, BLACK, 0], [FRONT, 545, 480, 105, 27, 26, WHITE, 0], [FRONT, 610, 480, 45, 27, 26, AMBER, 0],
 			[REAR, 505, 640, 135, 58, 56, TAIL, 0], [REAR, 425, 640, 40, 40, 38, WHITE, 0], [REAR, 580, 640, 34, 40, 34, AMBER, 0],
 			[REAR, 0, 590, 230, 62, 25, BLACK, 0], [REAR, 0, 590, 205, 50, 8, WHITE, 0],
-			[TOP, 0, 1270, 560, 520, 150, BLACK, 0], [TOP, 530, -490, 135, 115, 30, GAP, 3],
+			[TOP, 530, -490, 135, 115, 30, GAP, 3],
 			[TOP, 0, 50, 430, 500, 80, GAP, 3], [TOP, 0, 2480, 500, 320, 80, GAP, 3], [SIDE, 1440, 745, 50, 13, 12, BLACK, 0]
-		]
+		],
+		"name": "Mazda Eunos Roadster / Miata", "rim": "seven", "open": [620, 940, 850, 1185], "parts": [["mirrors", 800, 920, "paint"]]
 	},
 	"vw_golf": {
 		"wheelbase": 2475.0, "fits_mm": 239.0, "scale": 10.5, "sill": 170.0, "tumble": 0.27, "inset": 24.0, "crown": 26.0, "corner": 55.0,
@@ -107,7 +111,8 @@ const ALL := {
 			[REAR, 0, 700, 215, 52, 8, WHITE, 0], [REAR, 0, 830, 45, 45, 45, CHROME, 7],
 			[SIDE, 1237, 455, 2100, 46, 6, BLACK, 0], [SIDE, 1237, 505, 2100, 6, 2, RED, 0],
 			[SIDE, 1460, 850, 55, 14, 8, BLACK, 0], [TOP, 0, -230, 620, 530, 40, GAP, 3]
-		]
+		],
+		"name": "VW Golf GTI Mk2", "rim": "mesh", "parts": [["mirrors", 720, 990, "trim"], ["blade", 2800, 1352, 540, 130, 10, "trim"]]
 	},
 	"ford_rs200": {
 		"wheelbase": 2530.0, "fits_mm": 225.0, "scale": 11.0, "sill": 160.0, "tumble": 0.38, "inset": 50.0, "crown": 30.0, "corner": 60.0,
@@ -128,7 +133,11 @@ const ALL := {
 			[REAR, 0, 740, 720, 95, 20, BLACK, 0], [REAR, 580, 740, 115, 72, 12, TAIL, 0], [REAR, 430, 740, 30, 72, 8, AMBER, 0],
 			[REAR, 0, 740, 215, 54, 8, WHITE, 0], [REAR, 0, 340, 560, 90, 20, GRILLE, 0],
 			[TOP, 0, 2790, 460, 210, 30, GRILLE, 0]
-		]
+		],
+		"name": "Ford RS200", "rim": "cross", "parts": [["mirrors", 640, 960, "trim"],
+			["wedge", 300, 1290, 1230, 270, 1395, 1290, 230, 1190, 1840, "paint"], ["ends", 0, 1352, 1262, 45, 5.7, 1.5, "trim"],
+			["blade", 3080, 1210, 770, 250, 9, "paint"], ["ends", 740, 1100, 3070, 3.5, 26, 26, "paint"],
+			["lamp", 330, 765, -700, 100, "trim"], ["lamp", 115, 765, -700, 100, "trim"]]
 	},
 	"touring_fwd": {
 		"wheelbase": 2650.0, "fits_mm": 257.0, "scale": 10.3, "sill": 120.0, "tumble": 0.42, "inset": 24.0, "crown": 30.0, "corner": 65.0,
@@ -145,6 +154,130 @@ const ALL := {
 			[FRONT, 560, 655, 180, 40, 28, LAMP, 0], [FRONT, 0, 610, 330, 40, 25, BLACK, 0], [FRONT, 0, 330, 620, 130, 50, GRILLE, 0],
 			[REAR, 590, 800, 170, 48, 26, TAIL, 0], [REAR, 0, 280, 620, 100, 30, BLACK, 0], [REAR, 0, 640, 215, 54, 8, WHITE, 0],
 			[TOP, 0, -230, 640, 560, 80, GAP, 3]
-		]
+		],
+		"name": "1:10 FWD Touring Hatch", "rim": "ten", "parts": [["mirrors", 780, 960, "trim"], ["blade", 3290, 1240, 830, 240, 9, "trim"],
+			["ends", 830, 1230, 3290, 2, 20, 28, "accent"], ["ends", 420, 1100, 3270, 3, 28, 12, "trim"]]
 	}
 }
+
+
+static var _expanded: Dictionary = {}
+
+
+## Every body id, shortest wheelbase first, then by name.
+static func get_ids() -> Array:
+	var ids: Array = ALL.keys() + BodyCatalog.ALL.keys()
+	ids.sort_custom(func(a, b):
+		if get_fit_mm(a) != get_fit_mm(b):
+			return get_fit_mm(a) < get_fit_mm(b)
+		return get_display_name(a) < get_display_name(b))
+	return ids
+
+
+static func has(id: String) -> bool:
+	return ALL.has(id) or BodyCatalog.ALL.has(id)
+
+
+static func get_display_name(id: String) -> String:
+	return ALL[id]["name"] if ALL.has(id) else BodyCatalog.ALL[id]["name"]
+
+
+## Chassis wheelbase in mm the body is made for.
+static func get_fit_mm(id: String) -> float:
+	return ALL[id]["fits_mm"] if ALL.has(id) else float(BodyCatalog.ALL[id]["fits"])
+
+
+static func get_spec(id: String) -> Dictionary:
+	if not _expanded.has(id):
+		var spec: Dictionary = ALL[id].duplicate() if ALL.has(id) else _expand(BodyCatalog.ALL[id])
+		if spec.has("open"): # Cockpit opening
+			spec["decals"] = spec["decals"] + [[TOP, 0, float(spec["open"][0]) + 650.0, 560, 520, 150, BLACK, 0]]
+		_expanded[id] = spec
+	return _expanded[id]
+
+
+static func _expand(c: Dictionary) -> Dictionary:
+	var spec := {
+		"sill": 180.0, "tumble": 0.3, "inset": 22.0, "crown": 28.0, "corner": 58.0, "bow": [90, 60, 80], "round": [60.0, 60.0],
+		"flare": 0.0045, "arch_trim": 0.0, "stripes": [0, 0, 0, 0], "roof_zone": [0, 0], "side_band": [0, 0, 0, 0],
+		"window_a": [], "window_b": [], "front_glass": [0, 0], "rear_glass": [0, 0], "parts": []
+	}
+	spec.merge(c, true)
+	var top: Array = c["top"]
+	var wb: float = c["wb"]
+	var nose: float = top[0][0]
+	var tail: float = top[-1][0]
+	spec["wheelbase"] = wb
+	spec["fits_mm"] = float(c["fits"])
+	spec["scale"] = wb / float(c["fits"])
+	if c.has("stripes"): # Stripes end at the edges of the nose and tail
+		spec["stripes"] = [c["stripes"][0], c["stripes"][1], max(c["stripes"][2], nose + 25.0), min(c["stripes"][3], tail - 25.0)]
+	spec["front_glass"] = c.get("fg", [0, 0])
+	spec["rear_glass"] = c.get("rg", [0, 0])
+
+	var w: Array = c["w"]
+	spec["width"] = [[nose, w[0]], [nose + 220.0, lerp(float(w[0]), float(w[1]), 0.72)], [0, w[1]], [wb, w[1]], [tail - 260.0, lerp(float(w[2]), float(w[1]), 0.75)], [tail, w[2]]]
+
+	# The shoulder runs just below the hood and deck, straight along the cabin
+	var cowl: float = c["fg"][0] if c.has("fg") else float(c["open"][0]) - 40.0
+	var deck: float = c["rg"][0] if c.has("rg") else wb
+	var belt: Array = [[nose, height(top, nose) - 70.0], [nose + 140.0, height(top, nose + 140.0) - 75.0]]
+	belt.append([cowl, height(top, cowl) - 78.0])
+	belt.append([deck, height(top, deck) - 55.0])
+	if tail - deck > 200.0:
+		belt.append([tail - 130.0, height(top, tail - 130.0) - 65.0])
+	belt.append([tail, height(top, tail) - 65.0])
+	spec["belt"] = belt
+
+	if c.has("win"):
+		var g: Array = c["win"]
+		var low := func(z: float) -> Array: return [z, height(belt, z) + 34.0]
+		var high := func(z: float) -> Array: return [z, height(top, z) - float(spec["crown"]) - 48.0]
+		if g[2] > 0:
+			spec["window_a"] = [low.call(g[0]), high.call(g[1]), high.call(g[2] - 38.0), low.call(g[2] - 38.0)]
+			spec["window_b"] = [low.call(g[2] + 38.0), high.call(g[2] + 38.0), high.call(g[3]), low.call(g[4])]
+		else:
+			spec["window_a"] = [low.call(g[0]), high.call(g[1]), high.call(g[3]), low.call(g[4])]
+
+	var sill: float = float(spec["sill"]) + 90.0
+	var d: Array = c["door"]
+	spec["lines"] = [[d[0], sill, d[0], height(belt, d[0]) + 15.0], [d[1], sill, d[1], height(belt, d[1]) + 15.0], [d[0], sill, d[1], sill]]
+
+	var decals: Array = []
+	for key in ["hood", "deck"]:
+		if c.has(key):
+			var h: Array = c[key]
+			decals.append([TOP, 0, 0.5 * (h[0] + h[1]), h[2], 0.5 * (h[1] - h[0]), 60, GAP, 3])
+	var bright: bool = c.get("chrome", false)
+	if c.get("bumper", 0) > 0:
+		for face in [FRONT, REAR]:
+			decals.append([face, 0, c["bumper"], 900, 34 if bright else 52, 12, CHROME if bright else BLACK, 0])
+	if c.has("grille"):
+		var r: Array = c["grille"]
+		if bright:
+			decals.append([FRONT, r[0], r[1], r[2] + 12.0, r[3] + 12.0, 30, CHROME, 0])
+		decals.append([FRONT, r[0], r[1], r[2], r[3], 20, GRILLE, 0])
+	for l in c["lamps"]:
+		var is_round: bool = l[2] == l[3]
+		decals.append([FRONT, l[0], l[1], l[2] + 10.0, l[3] + 10.0, l[3] + 10.0 if is_round else 30.0, CHROME if is_round else BLACK, 0])
+		decals.append([FRONT, l[0], l[1], l[2], l[3], l[3] if is_round else 24.0, LAMP, 0])
+	for l in c["tails"]:
+		var is_round: bool = l[2] == l[3]
+		decals.append([REAR, l[0], l[1], l[2] + 8.0, l[3] + 8.0, l[3] + 8.0 if is_round else 20.0, BLACK, 0])
+		decals.append([REAR, l[0], l[1], l[2], l[3], l[3] if is_round else 14.0, TAIL, 0])
+		if l[2] > 100: # Wide lamps carry an indicator at the outer end
+			decals.append([REAR, l[0] + l[2] * 0.72, l[1], l[2] * 0.28, l[3], 10, AMBER, 0])
+	decals.append([REAR, 0, c["plate"], 205, 50, 8, WHITE, 0])
+	decals.append([SIDE, d[1] - 95.0, height(belt, d[1]) - 45.0, 48, 11, 8, CHROME if bright else BLACK, 0])
+	spec["decals"] = decals + c.get("extra", [])
+	return spec
+
+
+## Height of a [z, y] curve at z.
+static func height(pts: Array, z: float) -> float:
+	if z <= pts[0][0]:
+		return pts[0][1]
+	for i in range(1, pts.size()):
+		if z <= pts[i][0]:
+			return lerp(float(pts[i - 1][1]), float(pts[i][1]), (z - pts[i - 1][0]) / float(pts[i][0] - pts[i - 1][0]))
+	return pts[-1][1]

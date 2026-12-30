@@ -148,15 +148,17 @@ func get_legal_pinions() -> Array:
 	return pinion_options.filter(func(p): return int(p) <= max_pinion)
 
 
+## Bodies the class allows that are made for one of this chassis's wheelbases.
 func get_legal_bodies() -> Array:
 	var banned: Array = get_class_rules().get("banned_bodies", [])
-	return BodyBuilder.BODY_ORDER.filter(func(b): return not b in banned)
+	return BodySpecs.get_ids().filter(func(b):
+		return not b in banned and wheelbase_options_mm.any(func(w): return abs(float(w) - BodySpecs.get_fit_mm(b)) < 1.0))
 
 
 ## Fits a body, setting the wheelbase it is made for (or the nearest the chassis has).
 func apply_body(id: String) -> void:
 	body_style = BodyBuilder.resolve_body(id)
-	var fits: float = BodySpecs.ALL[body_style]["fits_mm"]
+	var fits: float = BodySpecs.get_fit_mm(body_style)
 	for option in wheelbase_options_mm:
 		if abs(float(option) - fits) < abs(wheelbase_mm - fits):
 			wheelbase_mm = float(option)
@@ -176,7 +178,8 @@ func _enforce_class() -> void:
 	if not pinion_teeth in pinions.map(func(p): return int(p)):
 		pinion_teeth = int(pinions.back())
 	if not body_style in get_legal_bodies():
-		body_style = get_legal_bodies()[0]
+		var usual: String = str(chassis_catalog.get(chassis_id, {}).get("body_style", ""))
+		apply_body(usual if usual in get_legal_bodies() else get_legal_bodies()[0])
 	if not front_tire_id in rules["tires"]:
 		apply_front_tire_preset(rules["tires"][0])
 	if not rear_tire_id in rules["tires"]:

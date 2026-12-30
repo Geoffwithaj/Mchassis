@@ -5,17 +5,6 @@ extends RefCounted
 ## Shell shapes come from BodySpecs (real-car dimensions). One smooth mesh is lofted per body with flared
 ## wheel arches at the active wheelbase; body_shell.gdshader paints glass, lamps and panel gaps onto it.
 
-const BODY_ORDER: Array[String] = ["mini_cooper", "honda_crx", "mazda_miata", "vw_golf", "ford_rs200", "touring_fwd"]
-
-const BODY_LABELS := {
-	"mini_cooper": "Classic Mini",
-	"honda_crx": "Honda CR-X",
-	"mazda_miata": "Mazda Miata (MX-5)",
-	"vw_golf": "VW Golf GTI Mk2",
-	"ford_rs200": "Ford RS200",
-	"touring_fwd": "1:10 FWD Touring Hatch"
-}
-
 # Bodies replaced by the ones above, for setups saved earlier
 const BODY_ALIASES := {"swift_hatch": "vw_golf", "roadster_coupe": "mazda_miata", "civic_fastback": "honda_crx"}
 
@@ -53,10 +42,10 @@ const N_CAP := 9
 static var _mesh_cache: Dictionary = {} # Last shell built, so setup changes that keep its shape are free
 
 
-## Current id for a body, or the first body if it is unknown.
+## Current id for a body, or the default if it is unknown.
 static func resolve_body(id: String) -> String:
 	id = BODY_ALIASES.get(id, id)
-	return id if BODY_LABELS.has(id) else BODY_ORDER[0]
+	return id if BodySpecs.has(id) else "ford_rs200"
 
 
 ## Paint colours for a PAINT_COLORS id, or for any custom colour given as "#rrggbb".
@@ -70,13 +59,13 @@ static func get_paint(id: String) -> Dictionary:
 
 ## Name with the chassis wheelbase the body is sold for, e.g. "Ford RS200 (225mm)".
 static func get_body_label(id: String) -> String:
-	return "%s (%dmm)" % [BODY_LABELS[id], int(BodySpecs.ALL[id]["fits_mm"])]
+	return "%s (%dmm)" % [BodySpecs.get_display_name(id), int(BodySpecs.get_fit_mm(id))]
 
 
 ## Builds the shell into `parent`. Returns {shell: MeshInstance3D, material: ShaderMaterial}.
 static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 	var style: String = resolve_body(cfg.body_style)
-	var spec: Dictionary = BodySpecs.ALL[style]
+	var spec: Dictionary = BodySpecs.get_spec(style)
 	var map := ShellMap.new(spec, cfg)
 	var paint: Dictionary = get_paint(cfg.body_color_id)
 
@@ -95,7 +84,7 @@ static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 	shell.material_override = mat
 	body.add_child(shell)
 
-	_add_parts(body, style, map, paint)
+	_add_parts(body, spec, map, paint)
 	return {"shell": shell, "material": mat}
 
 
@@ -150,16 +139,8 @@ class ShellMap:
 		var pts: Array = spec[name]
 		var sum: float = 0.0
 		for i in range(-2, 3):
-			sum += _linear(pts, zr + float(i) * 0.5 * soft)
+			sum += BodySpecs.height(pts, zr + float(i) * 0.5 * soft)
 		return sum * 0.2
-
-	static func _linear(pts: Array, zr: float) -> float:
-		if zr <= pts[0][0]:
-			return pts[0][1]
-		for i in range(1, pts.size()):
-			if zr <= pts[i][0]:
-				return lerp(float(pts[i - 1][1]), float(pts[i][1]), (zr - pts[i - 1][0]) / float(pts[i][0] - pts[i - 1][0]))
-		return pts[-1][1]
 
 
 ## Half cross-section at z as [x, y, section position], from sill to centreline.
@@ -364,7 +345,7 @@ static func _vec4(a: Array) -> Vector4:
 
 
 ## Everything standing proud of the shell: mirrors, wings, lamp pods, cockpit, body posts.
-static func _add_parts(parent: Node3D, style: String, map: ShellMap, paint: Dictionary) -> void:
+static func _add_parts(parent: Node3D, spec: Dictionary, map: ShellMap, paint: Dictionary) -> void:
 	var paint_mat := _make_material(paint["main"], 0.22, 0.12)
 	paint_mat.clearcoat_enabled = true
 	paint_mat.clearcoat = 1.0
@@ -379,35 +360,24 @@ static func _add_parts(parent: Node3D, style: String, map: ShellMap, paint: Dict
 	# Chassis tub, seen through the wheel openings
 	parent.add_child(_make_box(Vector3(0.088, 0.018, map.wb + 0.030), Vector3(0.0, 0.017, map.wb * 0.5), trim_mat))
 
-	match style:
-		"mini_cooper":
-			_add_mirrors(parent, map, 620.0, 930.0, chrome_mat)
-		"honda_crx":
-			_add_mirrors(parent, map, 760.0, 930.0, paint_mat)
-			_add_blade(parent, map, 2890.0, 1000.0, 660.0, 150.0, 4.0, paint_mat)
-		"mazda_miata":
-			_add_mirrors(parent, map, 800.0, 920.0, paint_mat)
-			_add_cockpit(parent, map, trim_mat, paint_mat, chrome_mat, accent_mat)
-		"vw_golf":
-			_add_mirrors(parent, map, 720.0, 990.0, trim_mat)
-			_add_blade(parent, map, 2800.0, 1352.0, 540.0, 130.0, 10.0, trim_mat)
-		"ford_rs200":
-			_add_mirrors(parent, map, 640.0, 960.0, trim_mat)
-			# Roof scoop feeding the intercooler
-			_add_wedge(parent, map, Vector3(300.0, 1290.0, 1230.0), Vector3(270.0, 1395.0, 1290.0), Vector3(230.0, 1190.0, 1840.0), paint_mat)
-			parent.add_child(_make_box(Vector3(500.0 * map.kx, 62.0 * map.k, 0.0015), map.at(0.0, 1352.0, 1262.0), trim_mat))
-			_add_blade(parent, map, 3080.0, 1210.0, 770.0, 250.0, 9.0, paint_mat)
-			for side in [-1.0, 1.0]:
-				parent.add_child(_make_box(Vector3(0.0035, 0.026, 0.026), map.at(side * 740.0, 1100.0, 3070.0), paint_mat))
-			# Night-stage lamp pod
-			for x in [-330.0, -115.0, 115.0, 330.0]:
-				_add_lamp(parent, map.at(x, 765.0, -700.0), 0.0092, trim_mat, lamp_mat)
-		"touring_fwd":
-			_add_mirrors(parent, map, 780.0, 960.0, trim_mat)
-			_add_blade(parent, map, 3290.0, 1240.0, 830.0, 240.0, 9.0, trim_mat)
-			for side in [-1.0, 1.0]:
-				parent.add_child(_make_box(Vector3(0.002, 0.020, 0.028), map.at(side * 830.0, 1230.0, 3290.0), accent_mat))
-				parent.add_child(_make_box(Vector3(0.003, 0.028, 0.012), map.at(side * 420.0, 1100.0, 3270.0), trim_mat))
+	var mats := {"paint": paint_mat, "accent": accent_mat, "trim": trim_mat, "chrome": chrome_mat}
+	for p in spec["parts"]:
+		var mat: Material = mats[p[-1]]
+		match p[0]:
+			"mirrors": # z, y
+				_add_mirrors(parent, map, p[1], p[2], mat)
+			"blade": # z, y, half width, chord, tilt in degrees
+				_add_blade(parent, map, p[1], p[2], p[3], p[4], p[5], mat)
+			"ends": # x, y, z of a box on each side, then its size in model mm
+				for side in ([-1.0, 1.0] if p[1] > 0 else [0.0]):
+					parent.add_child(_make_box(Vector3(p[4], p[5], p[6]) * 0.001, map.at(side * p[1], p[2], p[3]), mat))
+			"lamp": # x, y, z, radius
+				for side in ([-1.0, 1.0] if p[1] > 0 else [0.0]):
+					_add_lamp(parent, map.at(side * p[1], p[2], p[3]), p[4] * map.k, mat, lamp_mat)
+			"wedge": # half width, y, z of the front foot, front lip and rear end
+				_add_wedge(parent, map, Vector3(p[1], p[2], p[3]), Vector3(p[4], p[5], p[6]), Vector3(p[7], p[8], p[9]), mat)
+	if spec.has("open"):
+		_add_cockpit(parent, map, spec["open"], trim_mat, paint_mat, chrome_mat, accent_mat)
 
 	# Body posts with clips
 	for zr in [-30.0, map.wheelbase + 60.0]:
@@ -501,9 +471,11 @@ static func _add_wedge(parent: Node3D, map: ShellMap, foot: Vector3, lip: Vector
 
 
 ## Open two-seater cabin: windscreen, seats, driver and roll hoop.
-static func _add_cockpit(parent: Node3D, map: ShellMap, trim_mat: Material, paint_mat: Material, chrome_mat: Material, helmet_mat: Material) -> void:
+static func _add_cockpit(parent: Node3D, map: ShellMap, screen_line: Array, trim_mat: Material, paint_mat: Material, chrome_mat: Material, helmet_mat: Material) -> void:
 	var screen_mat := _make_material(Color(0.10, 0.14, 0.17, 0.45), 0.05, 0.2)
 	screen_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var z0: float = screen_line[0]
+	var y0: float = screen_line[2]
 	var visor_mat := _make_material(Color(0.02, 0.03, 0.04), 0.05, 0.35)
 
 	# Curved windscreen: [from, to] across the car and up the screen for the glass and its frame
@@ -515,8 +487,8 @@ static func _add_cockpit(parent: Node3D, map: ShellMap, trim_mat: Material, pain
 		var prev_high := Vector3.ZERO
 		for i in range(n + 1):
 			var u: float = lerp(float(part[0]), float(part[1]), float(i) / float(n))
-			var low: Vector3 = map.at(u * 700.0, 850.0, 620.0 + 150.0 * u * u)
-			var high: Vector3 = map.at(u * 570.0, 1185.0, 940.0 + 110.0 * u * u)
+			var low: Vector3 = map.at(u * 700.0, y0, z0 + 150.0 * u * u)
+			var high: Vector3 = map.at(u * 570.0, screen_line[3], screen_line[1] + 110.0 * u * u)
 			var p_low: Vector3 = low.lerp(high, part[2])
 			var p_high: Vector3 = low.lerp(high, part[3])
 			if i > 0:
@@ -530,7 +502,7 @@ static func _add_cockpit(parent: Node3D, map: ShellMap, trim_mat: Material, pain
 		parent.add_child(screen)
 
 	for side in [-1.0, 1.0]:
-		var seat := _make_box(Vector3(0.036, 0.022, 0.009), map.at(side * 300.0, 930.0, 1640.0), trim_mat)
+		var seat := _make_box(Vector3(0.036, 0.022, 0.009), map.at(side * 300.0, y0 + 80.0, z0 + 1020.0), trim_mat)
 		seat.rotation.x = 0.2
 		parent.add_child(seat)
 		var hoop := MeshInstance3D.new()
@@ -541,7 +513,7 @@ static func _add_cockpit(parent: Node3D, map: ShellMap, trim_mat: Material, pain
 		tm.ring_segments = 8
 		hoop.mesh = tm
 		hoop.rotation.x = PI * 0.5
-		hoop.position = map.at(side * 300.0, 980.0, 1770.0)
+		hoop.position = map.at(side * 300.0, y0 + 130.0, z0 + 1150.0)
 		hoop.material_override = chrome_mat
 		parent.add_child(hoop)
 
@@ -553,11 +525,11 @@ static func _add_cockpit(parent: Node3D, map: ShellMap, trim_mat: Material, pain
 	hm.radial_segments = 20
 	hm.rings = 10
 	helmet.mesh = hm
-	helmet.position = map.at(-300.0, 1060.0, 1500.0)
+	helmet.position = map.at(-300.0, y0 + 210.0, z0 + 880.0)
 	helmet.material_override = helmet_mat
 	parent.add_child(helmet)
 	parent.add_child(_make_box(Vector3(0.019, 0.007, 0.006), helmet.position + Vector3(0.0, 0.001, -0.0105), visor_mat))
-	parent.add_child(_make_box(Vector3(0.034, 0.014, 0.016), map.at(-300.0, 900.0, 1530.0), trim_mat))
+	parent.add_child(_make_box(Vector3(0.034, 0.014, 0.016), map.at(-300.0, y0 + 50.0, z0 + 910.0), trim_mat))
 	var wheel := MeshInstance3D.new()
 	var wm := TorusMesh.new()
 	wm.inner_radius = 0.0115
@@ -566,19 +538,21 @@ static func _add_cockpit(parent: Node3D, map: ShellMap, trim_mat: Material, pain
 	wm.ring_segments = 6
 	wheel.mesh = wm
 	wheel.rotation.x = deg_to_rad(65.0)
-	wheel.position = map.at(-300.0, 930.0, 1130.0)
+	wheel.position = map.at(-300.0, y0 + 80.0, z0 + 510.0)
 	wheel.material_override = trim_mat
 	parent.add_child(wheel)
 
 
-## Rim design per body: spokes, half width at the hub, half width at the rim (fractions of the rim radius)
+## Rim designs: spokes, half width at the hub, half width at the rim (fractions of the rim radius)
 const RIMS := {
-	"mini_cooper": [8, 0.13, 0.10],
-	"honda_crx": [3, 0.30, 0.20],
-	"mazda_miata": [7, 0.13, 0.13],
-	"vw_golf": [16, 0.05, 0.045],
-	"ford_rs200": [4, 0.26, 0.22],
-	"touring_fwd": [10, 0.06, 0.05]
+	"minilite": [8, 0.13, 0.10],
+	"tri": [3, 0.30, 0.20],
+	"five": [5, 0.20, 0.15],
+	"seven": [7, 0.13, 0.13],
+	"mesh": [16, 0.05, 0.045],
+	"cross": [4, 0.26, 0.22],
+	"ten": [10, 0.06, 0.05],
+	"steel": [14, 0.10, 0.20]
 }
 
 
@@ -599,7 +573,7 @@ static func build_wheel_mesh(parent: Node3D, cfg: ChassisConfig, is_front: bool)
 	_add_lathe(parent, [[-half_w * 0.35, 0.0], [-half_w * 0.35, rim]], dark_mat)
 	_add_lathe(parent, [[half_w * 0.35, 0.0], [half_w * 0.35, rim]], dark_mat)
 
-	var design: Array = RIMS[resolve_body(cfg.body_style)]
+	var design: Array = RIMS[BodySpecs.get_spec(resolve_body(cfg.body_style))["rim"]]
 	for side in [-1.0, 1.0]:
 		# Rolled lip and barrel
 		_add_lathe(parent, [[side * half_w * 0.86, rim * 1.01], [side * half_w * 0.95, rim * 0.985], [side * half_w * 0.93, rim * 0.92], [side * half_w * 0.35, rim * 0.88]], rim_mat)
