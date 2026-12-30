@@ -62,10 +62,10 @@ var _dists: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _susp: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _grip: Array[float] = [1.0, 1.0, 1.0, 1.0]
 var _tire_fx: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _tire_fx_per_omega: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _rolling_omega: Array[float] = [0.0, 0.0, 0.0, 0.0] # Wheel speed at which each tire would have zero slip
-var _rolling_step: Array[float] = [0.0, 0.0, 0.0, 0.0]  # Change of _rolling_omega over this substep as the car accelerates
+var _tire_slope: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _settle_speed: float # Below this (m/s) tire force builds up over several substeps. See _prepare()
 var _wheel_fwd: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _contact: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _last_force_w: Vector3
 
 
@@ -117,6 +117,7 @@ func _prepare(cfg: ChassisConfig) -> void:
 	_bumper_local[2] = Vector3(-half_w, 0.0, half_l)
 	_bumper_local[3] = Vector3(half_w, 0.0, half_l)
 
+	var settle := Vector2.ZERO
 	for ax in range(2):
 		var is_front: bool = ax == 0
 		_k_wheel[ax] = cfg.get_wheel_rate_n_per_m(is_front)
@@ -134,6 +135,13 @@ func _prepare(cfg: ChassisConfig) -> void:
 			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip(),
 			cfg.sauce_front_width if is_front else 1.0
 		)
+		# The slower the car, the stiffer a tire is against sliding. Below this speed (about walking pace) its force would
+		# throw the car back past standing still within one substep, which left coasting cars buzzing and creeping.
+		# There the force builds up over the first few millimetres rolled, as on a real tire, only sooner.
+		var arm: float = a_front if is_front else b_rear
+		var give: float = 1.0 / _mass + arm * arm * _inv_inertia.y + _cg_h * _cg_h * _inv_inertia.z
+		settle += 2.0 * SUBSTEP_DT * _tires[ax].grip_stiffness(_static_fz[ax]) * Vector2(1.0 / _mass, give)
+	_settle_speed = max(settle.x, settle.y)
 	var aero: Array = cfg.get_aero()
 	_drag_area = aero[0]
 	_downforce_area = aero[1]
@@ -298,7 +306,7 @@ func _substep(
 		var is_left: bool = (i & 1) == 0
 		var fz: float = _susp[i]
 		_tire_fx[i] = 0.0
-		_tire_fx_per_omega[i] = 0.0
+		_tire_slope[i] = 0.0
 		state.wheel_load_n[i] = fz
 
 		if not state.wheel_grounded[i] or fz <= 0.001:
@@ -351,27 +359,31 @@ func _substep(
 		tire.compute_forces(fz, v_long, v_lat, state.wheel_omega[i], eff_camber_deg, _grip[i], is_left)
 		var fx: float = tire.fx
 		var fy: float = tire.fy
+		var slope: float = tire.fx_per_omega
+		# Slip is against the ground speed at the end of the substep, going by the car's last acceleration
+		fx -= slope * _last_force_w.dot(w_fwd_w) * inv_mass * dt / _radius[ax]
+		var rolling: float = max(abs(v_long), TireModel.V_MIN_SLIP)
+		if rolling < _settle_speed:
+			var share: float = rolling / _settle_speed
+			fx = lerp(state.wheel_fx[i], fx, share)
+			fy = lerp(state.wheel_fy[i], fy, share)
+			slope *= share
 
-		state.wheel_fx[i] = fx
 		state.wheel_fy[i] = fy
 		state.wheel_slip_angle[i] = tire.slip_angle
 		state.wheel_slip_ratio[i] = tire.slip_ratio
 		_tire_fx[i] = fx
-		_tire_fx_per_omega[i] = tire.fx_per_omega
-		_rolling_omega[i] = v_long / _radius[ax]
+		_tire_slope[i] = slope
 		_wheel_fwd[i] = w_fwd_w
 
 		# Apply horizontal tire force at contact patch
 		# Roll center subtly modifies effective lateral moment arm on sprung body
 		var rc_h: float = 0.0 if _pod and ax == 1 else _roll_center[ax] # _pod_loads() has the pod's roll axis
-		var f_tire_w: Vector3 = w_fwd_w * fx + w_right_w * fy
-		total_force_w += f_tire_w
+		total_force_w += w_right_w * fy
 
-		# Apply longitudinal force at ground height (full pitch transfer),
-		# and lateral force at contact patch adjusted slightly by roll center geometry
+		# Lateral force at contact patch adjusted slightly by roll center geometry. Longitudinal force follows below
 		var r_lat_local := Vector3(_corner_local[i].x, -(_dists[i] - rc_h * 0.25), _corner_local[i].z)
-		var r_long_local := Vector3(_corner_local[i].x, -_dists[i], _corner_local[i].z)
-		total_torque_w += (basis * r_long_local).cross(w_fwd_w * fx)
+		_contact[i] = r_cp_world
 		total_torque_w += (basis * r_lat_local).cross(w_right_w * fy)
 
 		# Sidewall carpet tuck-under overturning torque around chassis +Z (roll axis)
@@ -401,9 +413,14 @@ func _substep(
 	total_torque_w -= state.angular_velocity * 0.00045
 
 	# 7. Step drivetrain (Motor + ESC + Front Diff)
+	# The car is pushed by the same tire forces that the wheels felt, at ground height (full pitch transfer)
+	Drivetrain.step_drivetrain(state, cfg, throttle_cmd, brake_cmd, _tire_fx, _tire_slope, _roll_res_coeff, dt)
 	for i in range(4):
-		_rolling_step[i] = total_force_w.dot(_wheel_fwd[i]) * inv_mass * dt / _radius[i >> 1]
-	Drivetrain.step_drivetrain(state, cfg, throttle_cmd, brake_cmd, _tire_fx, _tire_fx_per_omega, _rolling_omega, _rolling_step, _roll_res_coeff, dt)
+		var fx: float = _tire_fx[i]
+		state.wheel_fx[i] = fx
+		if fx != 0.0:
+			total_force_w += _wheel_fwd[i] * fx
+			total_torque_w += _contact[i].cross(_wheel_fwd[i] * fx)
 
 	# 8. Integrate 6-DOF rigid body
 	_integrate_body(state, basis, total_force_w, total_torque_w, inv_mass, dt)
