@@ -51,6 +51,8 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 	var shell_info: Dictionary = BodyBuilder.build_body_shell(_body_root, cfg)
 	_brake_mat = shell_info["brake_mat"] as StandardMaterial3D
 
+	MeshBatcher.merge_children(_body_root)
+
 	# 2. Build the 4 Detailed 5-Spoke Wheels (accurately sized to 60D / 55D / 63mm!)
 	var tw: float = cfg.get_track_width_m()
 	var a_front: float = cfg.get_front_axle_dist_m()
@@ -74,11 +76,12 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 		_wheel_spinners.append(spinner)
 
 		BodyBuilder.build_wheel_mesh(spinner, cfg, i < 2)
+		MeshBatcher.merge_children(spinner)
 
 
 func sync_from_state(state: VehicleState, cfg: ChassisConfig) -> void:
-	global_position = state.position
-	global_basis = Basis(state.orientation)
+	global_position = state.render_position
+	global_basis = Basis(state.render_orientation)
 
 	if _wheel_pivots.size() == 4:
 		var a_front: float = cfg.get_front_axle_dist_m()
@@ -91,7 +94,7 @@ func sync_from_state(state: VehicleState, cfg: ChassisConfig) -> void:
 			var is_front: bool = i < 2
 			var is_left: bool = (i == 0 or i == 2)
 			var cam_deg: float = cfg.camber_front_deg if is_front else cfg.camber_rear_deg
-			var cam_rad: float = deg_to_rad(cam_deg) * (-1.0 if is_left else 1.0)
+			var cam_rad: float = deg_to_rad(cam_deg) * (1.0 if is_left else -1.0) # Negative camber leans the wheel tops inward
 
 			_wheel_pivots[i].position = Vector3(xs[i], state.wheel_hub_local_y[i], zs[i])
 			# Positive steer_rad turns Right -> negative Godot Y rotation

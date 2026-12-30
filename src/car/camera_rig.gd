@@ -44,7 +44,7 @@ func get_mode_name() -> String:
 
 
 func update_camera(state: VehicleState, dt: float) -> void:
-	var car_pos: Vector3 = state.position
+	var car_pos: Vector3 = state.render_position
 	if not _initialized:
 		_smooth_target = car_pos
 		_initialized = true
@@ -55,7 +55,7 @@ func update_camera(state: VehicleState, dt: float) -> void:
 			var lead_target: Vector3 = car_pos + Vector3(state.velocity.x, 0.0, state.velocity.z) * 0.14
 			# Blend slightly toward track center so the view doesn't whip wildly right in front of the stand
 			var desired_look: Vector3 = lead_target.lerp(_rostrum_center, 0.12)
-			_smooth_target = _smooth_target.lerp(desired_look, clamp(10.0 * dt, 0.0, 1.0))
+			_smooth_target = _smooth_target.lerp(desired_look, 1.0 - exp(-10.0 * dt))
 
 			global_position = _rostrum_pos
 			look_at(_smooth_target, Vector3.UP)
@@ -64,26 +64,26 @@ func update_camera(state: VehicleState, dt: float) -> void:
 				var dist: float = _rostrum_pos.distance_to(car_pos)
 				# VRC-Pro style auto-zoom calibrated to real stand proximity (~3.5m near -> ~14m far corner):
 				var target_fov: float = clamp(lerp(38.0, 18.0, clamp((dist - 3.5) / 11.5, 0.0, 1.0)), 17.0, 44.0)
-				fov = lerp(fov, target_fov, clamp(6.0 * dt, 0.0, 1.0))
+				fov = lerp(fov, target_fov, 1.0 - exp(-6.0 * dt))
 			else:
-				fov = lerp(fov, 32.0, clamp(6.0 * dt, 0.0, 1.0))
+				fov = lerp(fov, 32.0, 1.0 - exp(-6.0 * dt))
 
 		Mode.CHASE:
-			var basis := Basis(state.orientation)
+			var basis := Basis(state.render_orientation)
 			var back_flat: Vector3 = Vector3(basis.z.x, 0.0, basis.z.z)
 			if back_flat.length_squared() < 0.01:
 				back_flat = Vector3(0.0, 0.0, 1.0)
 			else:
 				back_flat = back_flat.normalized()
 			var desired_pos: Vector3 = car_pos + back_flat * 0.68 + Vector3(0.0, 0.30, 0.0)
-			global_position = global_position.lerp(desired_pos, clamp(12.0 * dt, 0.0, 1.0))
-			_smooth_target = _smooth_target.lerp(car_pos + Vector3(0.0, 0.055, 0.0), clamp(16.0 * dt, 0.0, 1.0))
+			global_position = global_position.lerp(desired_pos, 1.0 - exp(-12.0 * dt))
+			_smooth_target = _smooth_target.lerp(car_pos + Vector3(0.0, 0.055, 0.0), 1.0 - exp(-16.0 * dt))
 			look_at(_smooth_target, Vector3.UP)
-			fov = lerp(fov, 48.0, clamp(8.0 * dt, 0.0, 1.0))
+			fov = lerp(fov, 48.0, 1.0 - exp(-8.0 * dt))
 
 		Mode.OVERHEAD:
 			var desired_pos := Vector3(car_pos.x * 0.35, 16.5, car_pos.z * 0.35 + 1.5)
-			global_position = global_position.lerp(desired_pos, clamp(6.0 * dt, 0.0, 1.0))
-			_smooth_target = _smooth_target.lerp(Vector3(car_pos.x * 0.35, 0.0, car_pos.z * 0.35), clamp(6.0 * dt, 0.0, 1.0))
+			global_position = global_position.lerp(desired_pos, 1.0 - exp(-6.0 * dt))
+			_smooth_target = _smooth_target.lerp(Vector3(car_pos.x * 0.35, 0.0, car_pos.z * 0.35), 1.0 - exp(-6.0 * dt))
 			look_at(_smooth_target, Vector3.UP)
-			fov = lerp(fov, 52.0, clamp(8.0 * dt, 0.0, 1.0))
+			fov = lerp(fov, 52.0, 1.0 - exp(-8.0 * dt))

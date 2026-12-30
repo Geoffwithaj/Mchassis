@@ -110,6 +110,10 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	else:
 		_add_drivers_stand(track.rostrum_pos)
 
+	MeshBatcher.merge_children(_track_root, _ceiling_node)
+	if _ceiling_node != null:
+		MeshBatcher.merge_children(_ceiling_node)
+
 
 func _add_carcar_building(track: TrackData) -> void:
 	## True-to-scale CARCAR Calgary / Calgary Horseshoe Club indoor hall (~19x10.4m carpet):
@@ -536,6 +540,7 @@ func _create_surface_texture(base_col: Color, surface_id: String) -> ImageTextur
 				clamp(base_col.b + delta, 0.02, 1.0)
 			)
 			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
@@ -545,4 +550,5 @@ func _create_checker_texture() -> ImageTexture:
 		for x in range(16):
 			var dark: bool = ((x / 8) + (y / 8)) % 2 == 0
 			img.set_pixel(x, y, Color(0.08, 0.08, 0.09) if dark else Color(0.95, 0.95, 0.96))
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)

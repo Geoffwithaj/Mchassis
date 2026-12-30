@@ -13,14 +13,50 @@ extends RefCounted
 
 const SUBSTEP_DT := 0.002        # 500 Hz
 const GRAVITY := 9.81
-const MAX_SUBSTEPS_PER_FRAME := 16
+const MAX_FRAME_DT := 0.1        # Longest frame simulated in full (10 fps); slower frames run in slow motion
 const AIR_DENSITY := 1.225
 const DRAG_AREA := 0.0115        # Cd*A for 1:10 M-chassis hatchback (~0.55 * 0.021 m^2)
 const DOWNFORCE_AREA := 0.0045   # Subtle body/rear-wing aero at high speed
 
 var _accumulator: float = 0.0
 
+# Setup-derived constants, refreshed once per step() because the setup cannot change mid-frame.
+# Reading them from the config dictionaries every substep dominated the solver's cost.
+var _mass: float
+var _inertia: Vector3
+var _inv_inertia: Vector3
+var _half_track: float
+var _cg_h: float
+var _corner_local: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _bumper_local: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+# Per-axle values, index 0 = front, 1 = rear
+var _k_wheel: Array[float] = [0.0, 0.0]
+var _static_fz: Array[float] = [0.0, 0.0]
+var _droop: Array[float] = [0.0, 0.0]
+var _ride: Array[float] = [0.0, 0.0]
+var _radius: Array[float] = [0.0, 0.0]
+var _damp_bump: Array[float] = [0.0, 0.0]
+var _damp_rebound: Array[float] = [0.0, 0.0]
+var _arb: Array[float] = [0.0, 0.0]
+var _camber: Array[float] = [0.0, 0.0]
+var _roll_center: Array[float] = [0.0, 0.0]
+var _bump_amp: float
+var _roll_res_coeff: float
+var _tires: Array[TireModel] = [TireModel.new(), TireModel.new()]
 
+# Substep scratch buffers, reused to avoid allocating at 500 Hz
+var _dists: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _susp: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _grip: Array[float] = [1.0, 1.0, 1.0, 1.0]
+var _tire_fx: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _tire_fx_per_omega: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _rolling_omega: Array[float] = [0.0, 0.0, 0.0, 0.0] # Wheel speed at which each tire would have zero slip
+var _rolling_step: Array[float] = [0.0, 0.0, 0.0, 0.0]  # Change of _rolling_omega over this substep as the car accelerates
+var _wheel_fwd: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _last_force_w: Vector3
+
+
+## Advances the car by frame_dt and returns the simulated time (s), which the lap clock should use.
 func step(
 	state: VehicleState,
 	cfg: ChassisConfig,
@@ -29,13 +65,61 @@ func step(
 	throttle_cmd: float,
 	brake_cmd: float,
 	frame_dt: float
-) -> void:
-	_accumulator += min(frame_dt, 0.05)
-	var substeps: int = 0
-	while _accumulator >= SUBSTEP_DT and substeps < MAX_SUBSTEPS_PER_FRAME:
-		_substep(state, cfg, track, steer_cmd, throttle_cmd, brake_cmd, SUBSTEP_DT)
-		_accumulator -= SUBSTEP_DT
-		substeps += 1
+) -> float:
+	_accumulator += min(frame_dt, MAX_FRAME_DT)
+	var substeps: int = int(_accumulator / SUBSTEP_DT)
+	if substeps > 0:
+		_prepare(cfg)
+		if track != null:
+			var reach: float = 0.4 + (state.velocity.length() + 3.0) * substeps * SUBSTEP_DT
+			track.set_active_region(state.position.x, state.position.z, reach)
+		for _i in range(substeps):
+			_substep(state, cfg, track, steer_cmd, throttle_cmd, brake_cmd, SUBSTEP_DT)
+		_accumulator -= substeps * SUBSTEP_DT
+		_update_telemetry(state, cfg, Basis(state.orientation), _last_force_w)
+	state.update_render_pose(_accumulator)
+	return substeps * SUBSTEP_DT
+
+
+func _prepare(cfg: ChassisConfig) -> void:
+	_mass = cfg.mass_kg
+	_inertia = cfg.get_inertia_tensor()
+	_inv_inertia = Vector3(1.0 / _inertia.x, 1.0 / _inertia.y, 1.0 / _inertia.z)
+	_half_track = cfg.get_track_width_m() * 0.5
+	_cg_h = cfg.get_cg_height_m()
+
+	var a_front: float = cfg.get_front_axle_dist_m()
+	var b_rear: float = cfg.get_rear_axle_dist_m()
+	_corner_local[0] = Vector3(-_half_track, 0.0, -a_front) # FL
+	_corner_local[1] = Vector3(_half_track, 0.0, -a_front)  # FR
+	_corner_local[2] = Vector3(-_half_track, 0.0, b_rear)   # RL
+	_corner_local[3] = Vector3(_half_track, 0.0, b_rear)    # RR
+
+	var half_w: float = cfg.get_track_width_m() * 0.52
+	var half_l: float = cfg.get_wheelbase_m() * 0.68
+	_bumper_local[0] = Vector3(-half_w, 0.0, -half_l)
+	_bumper_local[1] = Vector3(half_w, 0.0, -half_l)
+	_bumper_local[2] = Vector3(-half_w, 0.0, half_l)
+	_bumper_local[3] = Vector3(half_w, 0.0, half_l)
+
+	for ax in range(2):
+		var is_front: bool = ax == 0
+		_k_wheel[ax] = cfg.get_wheel_rate_n_per_m(is_front)
+		_static_fz[ax] = 0.5 * _mass * GRAVITY * (cfg.front_weight_bias if is_front else 1.0 - cfg.front_weight_bias)
+		_droop[ax] = (cfg.droop_front_mm if is_front else cfg.droop_rear_mm) * 0.001
+		_ride[ax] = (cfg.ride_height_front_mm if is_front else cfg.ride_height_rear_mm) * 0.001
+		_radius[ax] = cfg.get_tire_radius_m(is_front)
+		_damp_bump[ax] = cfg.get_damping_ns_per_m(is_front, false)
+		_damp_rebound[ax] = cfg.get_damping_ns_per_m(is_front, true)
+		_arb[ax] = cfg.get_arb_stiffness_n_per_m(is_front)
+		_camber[ax] = cfg.camber_front_deg if is_front else cfg.camber_rear_deg
+		_roll_center[ax] = (cfg.roll_center_front_mm if is_front else cfg.roll_center_rear_mm) * 0.001
+		_tires[ax].configure(
+			cfg.front_tire_data if is_front else cfg.rear_tire_data,
+			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue
+		)
+	_bump_amp = float(cfg.surface_data.get("bump_amplitude_mm", 0.2)) * 0.001
+	_roll_res_coeff = float(cfg.surface_data.get("rolling_resistance", 0.018))
 
 
 func _substep(
@@ -55,27 +139,11 @@ func _substep(
 
 	# 2. Basis & chassis geometry
 	var basis := Basis(state.orientation)
-	var right_w: Vector3 = basis.x
 	var up_w: Vector3 = basis.y
 	var back_w: Vector3 = basis.z
-	var fwd_w: Vector3 = -back_w
 
-	var mass: float = cfg.mass_kg
+	var mass: float = _mass
 	var inv_mass: float = 1.0 / mass
-	var inertia: Vector3 = cfg.get_inertia_tensor()
-	var inv_inertia := Vector3(1.0 / inertia.x, 1.0 / inertia.y, 1.0 / inertia.z)
-
-	var a_front: float = cfg.get_front_axle_dist_m()
-	var b_rear: float = cfg.get_rear_axle_dist_m()
-	var half_track: float = cfg.get_track_width_m() * 0.5
-	var cg_h: float = cfg.get_cg_height_m()
-
-	var corner_local: Array[Vector3] = [
-		Vector3(-half_track, 0.0, -a_front), # FL
-		Vector3(half_track, 0.0, -a_front),  # FR
-		Vector3(-half_track, 0.0, b_rear),   # RL
-		Vector3(half_track, 0.0, b_rear)     # RR
-	]
 
 	# Steering angles with Ackermann + static toe
 	var base_steer: float = state.steer_angle_norm * max_steer_rad
@@ -117,114 +185,82 @@ func _substep(
 			state.wheel_load_n[i] = 0.0
 			state.wheel_fx[i] = 0.0
 			state.wheel_fy[i] = 0.0
-		_integrate_body(state, basis, total_force_w, total_torque_w, inv_mass, inv_inertia, dt)
-		_resolve_track_walls(state, cfg, track, dt)
-		_update_telemetry(state, cfg, basis, total_force_w)
+		_integrate_body(state, basis, total_force_w, total_torque_w, inv_mass, dt)
+		_resolve_track_walls(state, track)
+		_last_force_w = total_force_w
 		return
 	else:
 		state.is_flipped = false
 		state.flipped_timer = 0.0
 
 	# 4. Per-corner suspension, droop stops, bump stops & anti-roll bars
-	var k_front: float = cfg.get_wheel_rate_n_per_m(true)
-	var k_rear: float = cfg.get_wheel_rate_n_per_m(false)
-	var static_fz_f: float = 0.5 * mass * GRAVITY * cfg.front_weight_bias
-	var static_fz_r: float = 0.5 * mass * GRAVITY * (1.0 - cfg.front_weight_bias)
-
-	var droop_f: float = cfg.droop_front_mm * 0.001
-	var droop_r: float = cfg.droop_rear_mm * 0.001
-	var ride_f: float = cfg.ride_height_front_mm * 0.001
-	var ride_r: float = cfg.ride_height_rear_mm * 0.001
-
-	var dists: Array[float] = [0.0, 0.0, 0.0, 0.0]
-	var compressions: Array[float] = [0.0, 0.0, 0.0, 0.0]
-	var susp_forces: Array[float] = [0.0, 0.0, 0.0, 0.0]
-	var ground_heights: Array[float] = [0.0, 0.0, 0.0, 0.0]
-	var grip_scales: Array[float] = [1.0, 1.0, 1.0, 1.0]
-
 	var up_cos: float = max(up_w.y, 0.35)
-	var bump_amp: float = float(cfg.surface_data.get("bump_amplitude_mm", 0.2)) * 0.001
 
 	for i in range(4):
-		var is_front: bool = i < 2
-		var droop_m: float = droop_f if is_front else droop_r
-		var ride_m: float = ride_f if is_front else ride_r
-		var k_w: float = k_front if is_front else k_rear
-		var fz0: float = static_fz_f if is_front else static_fz_r
+		var ax: int = i >> 1
+		var fz0: float = _static_fz[ax]
 
-		var world_attach: Vector3 = state.position + basis * corner_local[i]
+		var world_attach: Vector3 = state.position + basis * _corner_local[i]
 		var gh: float = 0.0
-		var gz: float = 1.0
-		if track != null:
+		_grip[i] = 1.0
+		if track != null and track.has_active_discs():
 			gh = track.get_ground_height(world_attach.x, world_attach.z)
-			gz = track.get_grip_scale(world_attach.x, world_attach.z)
+			_grip[i] = track.get_grip_scale(world_attach.x, world_attach.z)
 		# Micro surface texture variation (carpet seam / asphalt aggregate)
-		if bump_amp > 0.0:
-			gh += bump_amp * sin(world_attach.x * 13.7 + world_attach.z * 9.3) * 0.5
-		ground_heights[i] = gh
-		grip_scales[i] = gz
+		if _bump_amp > 0.0:
+			gh += _bump_amp * sin(world_attach.x * 13.7 + world_attach.z * 9.3) * 0.5
 
 		var dist_to_ground: float = (world_attach.y - gh) / up_cos
-		var max_ext: float = cg_h + droop_m
-		dists[i] = dist_to_ground
+		var max_ext: float = _cg_h + _droop[ax]
+		_dists[i] = dist_to_ground
 
 		if dist_to_ground >= max_ext:
 			state.wheel_grounded[i] = false
-			compressions[i] = 0.0
-			susp_forces[i] = 0.0
+			state.wheel_compression[i] = 0.0
+			_susp[i] = 0.0
 			state.wheel_prev_dist[i] = max_ext
-			state.wheel_hub_local_y[i] = -(max_ext - cfg.get_tire_radius_m(is_front))
+			state.wheel_hub_local_y[i] = -(max_ext - _radius[ax])
 		else:
 			state.wheel_grounded[i] = true
-			var comp: float = max_ext - dist_to_ground
-			compressions[i] = comp
+			state.wheel_compression[i] = max_ext - dist_to_ground
 			# Suspension velocity: positive = compressing (dist shrinking)
 			var comp_vel: float = (state.wheel_prev_dist[i] - dist_to_ground) / dt
 			state.wheel_prev_dist[i] = dist_to_ground
 
 			# Spring calibrated so at static ride height (dist == cg_h), F_spring == fz0
-			var f_spring: float = fz0 + k_w * (cg_h - dist_to_ground)
-			var c_damp: float = cfg.get_damping_ns_per_m(is_front, comp_vel < 0.0)
-			var f_damp: float = c_damp * comp_vel
+			var f_spring: float = fz0 + _k_wheel[ax] * (_cg_h - dist_to_ground)
+			var f_damp: float = (_damp_rebound[ax] if comp_vel < 0.0 else _damp_bump[ax]) * comp_vel
 			var f_total_susp: float = f_spring + f_damp
 
-			# Chassis bottom-out bump stop (when dist_to_ground < cg_h - ride_m)
-			var min_dist: float = cg_h - ride_m
+			# Chassis bottom-out bump stop (when dist_to_ground < cg_h - ride height)
+			var min_dist: float = _cg_h - _ride[ax]
 			if dist_to_ground < min_dist:
-				var pen_bottom: float = min_dist - dist_to_ground
-				f_total_susp += pen_bottom * 18000.0 + max(0.0, comp_vel) * 45.0
+				f_total_susp += (min_dist - dist_to_ground) * 18000.0 + max(0.0, comp_vel) * 45.0
 				state.chassis_bottomed = true
 
-			susp_forces[i] = max(0.0, f_total_susp)
-			state.wheel_hub_local_y[i] = -(dist_to_ground - cfg.get_tire_radius_m(is_front))
-
-		state.wheel_compression[i] = compressions[i]
+			_susp[i] = max(0.0, f_total_susp)
+			state.wheel_hub_local_y[i] = -(dist_to_ground - _radius[ax])
 
 	# Anti-roll bars (sway bars): transfer vertical load between Left and Right on each axle
-	var arb_f: float = cfg.get_arb_stiffness_n_per_m(true)
-	if state.wheel_grounded[0] and state.wheel_grounded[1] and arb_f > 0.0:
-		var f_arb_f: float = arb_f * (compressions[0] - compressions[1])
-		susp_forces[0] = max(0.0, susp_forces[0] + f_arb_f)
-		susp_forces[1] = max(0.0, susp_forces[1] - f_arb_f)
-
-	var arb_r: float = cfg.get_arb_stiffness_n_per_m(false)
-	if state.wheel_grounded[2] and state.wheel_grounded[3] and arb_r > 0.0:
-		var f_arb_r: float = arb_r * (compressions[2] - compressions[3])
-		susp_forces[2] = max(0.0, susp_forces[2] + f_arb_r)
-		susp_forces[3] = max(0.0, susp_forces[3] - f_arb_r)
+	for ax in range(2):
+		var l: int = ax * 2
+		if state.wheel_grounded[l] and state.wheel_grounded[l + 1] and _arb[ax] > 0.0:
+			var f_arb: float = _arb[ax] * (state.wheel_compression[l] - state.wheel_compression[l + 1])
+			_susp[l] = max(0.0, _susp[l] + f_arb)
+			_susp[l + 1] = max(0.0, _susp[l + 1] - f_arb)
 
 	# 5. Tire Forces (Combined-Slip Pacejka) + Roll Center & Sidewall Jacking
-	var tire_fx_arr: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var local_up_in_horiz: Vector3 = basis.inverse() * Vector3.UP
 	var roll_rad: float = atan2(local_up_in_horiz.x, max(local_up_in_horiz.y, 0.01))
 
-	var roll_res_coeff: float = float(cfg.surface_data.get("rolling_resistance", 0.018))
 	var sidewall_roll_torque_local_z: float = 0.0
 
 	for i in range(4):
-		var is_front: bool = i < 2
-		var is_left: bool = (i == 0 or i == 2)
-		var fz: float = susp_forces[i]
+		var ax: int = i >> 1
+		var is_left: bool = (i & 1) == 0
+		var fz: float = _susp[i]
+		_tire_fx[i] = 0.0
+		_tire_fx_per_omega[i] = 0.0
 		state.wheel_load_n[i] = fz
 
 		if not state.wheel_grounded[i] or fz <= 0.001:
@@ -235,14 +271,14 @@ func _substep(
 			continue
 
 		# Contact patch world point (directly below attach at ground height)
-		var r_cp_local := Vector3(corner_local[i].x, -dists[i], corner_local[i].z)
+		var r_cp_local := Vector3(_corner_local[i].x, -_dists[i], _corner_local[i].z)
 		var r_cp_world: Vector3 = basis * r_cp_local
 		state.wheel_contact_world[i] = state.position + r_cp_world
 
 		# Apply vertical suspension force at corner attach
 		var f_normal_w: Vector3 = up_w * fz
 		total_force_w += f_normal_w
-		var r_susp_world: Vector3 = basis * corner_local[i]
+		var r_susp_world: Vector3 = basis * _corner_local[i]
 		total_torque_w += r_susp_world.cross(f_normal_w)
 
 		# Contact patch velocity in world frame
@@ -263,52 +299,40 @@ func _substep(
 		var v_lat: float = v_cp_w.dot(w_right_w)
 
 		# Dynamic camber (static + roll + bump camber gain)
-		var static_camber_deg: float = cfg.camber_front_deg if is_front else cfg.camber_rear_deg
-		var bump_mm: float = (cg_h - dists[i]) * 1000.0
+		var bump_mm: float = (_cg_h - _dists[i]) * 1000.0
 		# Positive roll_rad = car rolling left (right turn) -> left (outside) wheel tilts more positive
 		var roll_sign: float = 1.0 if is_left else -1.0
-		var eff_camber_deg: float = static_camber_deg + roll_sign * rad_to_deg(roll_rad) - cfg.camber_gain_deg_per_mm * bump_mm
-		var eff_camber_rad: float = deg_to_rad(eff_camber_deg)
+		var eff_camber_deg: float = _camber[ax] + roll_sign * rad_to_deg(roll_rad) - cfg.camber_gain_deg_per_mm * bump_mm
 
-		var t_data: Dictionary = cfg.front_tire_data if is_front else cfg.rear_tire_data
-		var t_radius: float = cfg.get_tire_radius_m(is_front)
-
-		var res: Dictionary = TireModel.compute_forces(
-			fz, v_long, v_lat,
-			state.wheel_omega[i], t_radius,
-			eff_camber_rad, t_data, cfg.surface_data,
-			cfg.front_sidewall_glue, is_front, grip_scales[i]
-		)
-
-		var fx: float = float(res["fx"])
-		var fy: float = float(res["fy"])
-		var jack_t: float = float(res["sidewall_jacking"])
-
-		# Rolling resistance along wheel heading
-		if abs(v_long) > 0.05:
-			fx -= sign(v_long) * fz * roll_res_coeff
+		var tire: TireModel = _tires[ax]
+		tire.compute_forces(fz, v_long, v_lat, state.wheel_omega[i], eff_camber_deg, _grip[i])
+		var fx: float = tire.fx
+		var fy: float = tire.fy
 
 		state.wheel_fx[i] = fx
 		state.wheel_fy[i] = fy
-		state.wheel_slip_angle[i] = float(res["slip_angle"])
-		state.wheel_slip_ratio[i] = float(res["slip_ratio"])
-		tire_fx_arr[i] = fx
+		state.wheel_slip_angle[i] = tire.slip_angle
+		state.wheel_slip_ratio[i] = tire.slip_ratio
+		_tire_fx[i] = fx
+		_tire_fx_per_omega[i] = tire.fx_per_omega
+		_rolling_omega[i] = v_long / _radius[ax]
+		_wheel_fwd[i] = w_fwd_w
 
 		# Apply horizontal tire force at contact patch
 		# Roll center subtly modifies effective lateral moment arm on sprung body
-		var rc_h: float = (cfg.roll_center_front_mm if is_front else cfg.roll_center_rear_mm) * 0.001
+		var rc_h: float = _roll_center[ax]
 		var f_tire_w: Vector3 = w_fwd_w * fx + w_right_w * fy
 		total_force_w += f_tire_w
 
 		# Apply longitudinal force at ground height (full pitch transfer),
 		# and lateral force at contact patch adjusted slightly by roll center geometry
-		var r_lat_local := Vector3(corner_local[i].x, -(dists[i] - rc_h * 0.25), corner_local[i].z)
-		var r_long_local := Vector3(corner_local[i].x, -dists[i], corner_local[i].z)
+		var r_lat_local := Vector3(_corner_local[i].x, -(_dists[i] - rc_h * 0.25), _corner_local[i].z)
+		var r_long_local := Vector3(_corner_local[i].x, -_dists[i], _corner_local[i].z)
 		total_torque_w += (basis * r_long_local).cross(w_fwd_w * fx)
 		total_torque_w += (basis * r_lat_local).cross(w_right_w * fy)
 
 		# Sidewall carpet tuck-under overturning torque around chassis +Z (roll axis)
-		sidewall_roll_torque_local_z += jack_t
+		sidewall_roll_torque_local_z += tire.sidewall_jacking
 
 	if abs(sidewall_roll_torque_local_z) > 0.0:
 		total_torque_w += back_w * sidewall_roll_torque_local_z
@@ -331,16 +355,17 @@ func _substep(
 	total_torque_w -= state.angular_velocity * 0.00045
 
 	# 7. Step drivetrain (Motor + ESC + Front Diff)
-	Drivetrain.step_drivetrain(state, cfg, throttle_cmd, brake_cmd, tire_fx_arr, dt)
+	for i in range(4):
+		_rolling_step[i] = total_force_w.dot(_wheel_fwd[i]) * inv_mass * dt / _radius[i >> 1]
+	Drivetrain.step_drivetrain(state, cfg, throttle_cmd, brake_cmd, _tire_fx, _tire_fx_per_omega, _rolling_omega, _rolling_step, _roll_res_coeff, dt)
 
 	# 8. Integrate 6-DOF rigid body
-	_integrate_body(state, basis, total_force_w, total_torque_w, inv_mass, inv_inertia, dt)
+	_integrate_body(state, basis, total_force_w, total_torque_w, inv_mass, dt)
 
 	# 9. Resolve analytic 500 Hz track barrier collisions
-	_resolve_track_walls(state, cfg, track, dt)
+	_resolve_track_walls(state, track)
 
-	# 10. Update telemetry snapshot
-	_update_telemetry(state, cfg, Basis(state.orientation), total_force_w)
+	_last_force_w = total_force_w
 
 
 func _integrate_body(
@@ -349,7 +374,6 @@ func _integrate_body(
 	force_w: Vector3,
 	torque_w: Vector3,
 	inv_mass: float,
-	inv_inertia: Vector3,
 	dt: float
 ) -> void:
 	# Linear semi-implicit Euler
@@ -359,12 +383,11 @@ func _integrate_body(
 	# Angular integration in body-local principal axes (includes gyroscopic cross term)
 	var omega_l: Vector3 = basis.inverse() * state.angular_velocity
 	var torque_l: Vector3 = basis.inverse() * torque_w
-	var I := Vector3(1.0 / inv_inertia.x, 1.0 / inv_inertia.y, 1.0 / inv_inertia.z)
-	var gyro: Vector3 = omega_l.cross(Vector3(I.x * omega_l.x, I.y * omega_l.y, I.z * omega_l.z))
+	var gyro: Vector3 = omega_l.cross(Vector3(_inertia.x * omega_l.x, _inertia.y * omega_l.y, _inertia.z * omega_l.z))
 	var alpha_l := Vector3(
-		(torque_l.x - gyro.x) * inv_inertia.x,
-		(torque_l.y - gyro.y) * inv_inertia.y,
-		(torque_l.z - gyro.z) * inv_inertia.z
+		(torque_l.x - gyro.x) * _inv_inertia.x,
+		(torque_l.y - gyro.y) * _inv_inertia.y,
+		(torque_l.z - gyro.z) * _inv_inertia.z
 	)
 	omega_l += alpha_l * dt
 	state.angular_velocity = basis * omega_l
@@ -381,26 +404,16 @@ func _integrate_body(
 	).normalized()
 
 
-func _resolve_track_walls(state: VehicleState, cfg: ChassisConfig, track: TrackData, _dt: float) -> void:
-	if track == null:
+func _resolve_track_walls(state: VehicleState, track: TrackData) -> void:
+	if track == null or not track.has_active_walls():
 		return
 	var basis := Basis(state.orientation)
-	var half_w: float = cfg.get_track_width_m() * 0.52
-	var half_l: float = cfg.get_wheelbase_m() * 0.68
-	var bumper_pts: Array[Vector3] = [
-		Vector3(-half_w, 0.0, -half_l),
-		Vector3(half_w, 0.0, -half_l),
-		Vector3(-half_w, 0.0, half_l),
-		Vector3(half_w, 0.0, half_l)
-	]
-
-	var inertia_y: float = cfg.get_inertia_tensor().y
-	var inv_mass: float = 1.0 / cfg.mass_kg
-	var inv_iy: float = 1.0 / inertia_y
+	var inv_mass: float = 1.0 / _mass
+	var inv_iy: float = _inv_inertia.y
 	var restitution: float = 0.22
 	var wall_friction: float = 0.30
 
-	for pt_local in bumper_pts:
+	for pt_local in _bumper_local:
 		var r_w: Vector3 = basis * pt_local
 		var p_w: Vector3 = state.position + r_w
 		var hit: Dictionary = track.query_wall_collision(Vector2(p_w.x, p_w.z), 0.018)

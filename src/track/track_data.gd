@@ -26,6 +26,11 @@ var barrier_strips: Array = []
 # Pre-flattened collision segments: Array of {a: Vector2, b: Vector2}
 var wall_segments: Array = []
 
+# Subsets of wall_segments / apex_discs near the car (see set_active_region)
+var _active_walls: Array = []
+var _active_discs: Array = []
+var _near_bounds: bool = true
+
 # Raised circular apex discs (curbs): Array of {pos: Vector2, radius: float, height: float}
 var apex_discs: Array = []
 
@@ -356,10 +361,33 @@ func get_outer_perimeter_points() -> Array[Vector2]:
 	]
 
 
+## Restricts the collision and surface queries below to features within reach of (x, z).
+## The solver calls this once per frame so its 500 Hz queries usually have little or nothing to test.
+func set_active_region(x: float, z: float, reach: float) -> void:
+	var p := Vector2(x, z)
+	_active_discs.clear()
+	for disc in apex_discs:
+		if p.distance_to(disc["pos"]) < float(disc["radius"]) + reach:
+			_active_discs.append(disc)
+	_active_walls.clear()
+	for seg in wall_segments:
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, seg["a"], seg["b"])) < BARRIER_HALF_WIDTH + reach:
+			_active_walls.append(seg)
+	_near_bounds = abs(x) + reach > half_width - 0.1 or abs(z) + reach > half_depth - 0.1
+
+
+func has_active_discs() -> bool:
+	return not _active_discs.is_empty()
+
+
+func has_active_walls() -> bool:
+	return _near_bounds or not _active_walls.is_empty()
+
+
 func get_ground_height(x: float, z: float) -> float:
 	# Smooth dome elevation on circular apex discs (curbs)
 	var h: float = 0.0
-	for disc in apex_discs:
+	for disc in _active_discs:
 		var dp: Vector2 = disc["pos"]
 		var r: float = float(disc["radius"])
 		var dx: float = x - dp.x
@@ -375,7 +403,7 @@ func get_ground_height(x: float, z: float) -> float:
 
 func get_grip_scale(x: float, z: float) -> float:
 	# Slightly slicker plastic curb tops when riding right over an apex disc
-	for disc in apex_discs:
+	for disc in _active_discs:
 		var dp: Vector2 = disc["pos"]
 		var r: float = float(disc["radius"])
 		var dx: float = x - dp.x
@@ -419,7 +447,7 @@ func query_wall_collision(pt: Vector2, radius: float) -> Dictionary:
 			hit_any = true
 
 	# 2. All internal PVC divider segments + outer chamfer segments
-	for seg in wall_segments:
+	for seg in _active_walls:
 		var a: Vector2 = seg["a"]
 		var b: Vector2 = seg["b"]
 		var ab: Vector2 = b - a

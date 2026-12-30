@@ -196,6 +196,7 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 		_car_node.rebuild_visuals(_cfg)
 		# Keep car settled cleanly at new ride height / wheelbase
 		_state.position.y = max(_state.position.y, _cfg.get_cg_height_m())
+		_state.update_render_pose(0.0)
 	_hud.update_badge(_cfg, _track)
 
 
@@ -212,13 +213,13 @@ func _process(delta: float) -> void:
 
 	# Pause car physics while user is editing pit setup or calibrating radio
 	if not ui_open:
-		_solver.step(_state, _cfg, _track, _radio.steer, _radio.throttle, _radio.brake, delta)
+		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.throttle, _radio.brake, delta)
 
 		# Automatic track marshal flip if traction-rolled onto roof
 		if _state.is_flipped and _state.flipped_timer >= MARSHAL_AUTO_FLIP_SECONDS:
 			_marshal_flip_in_place()
 
-		var lap_evt: Dictionary = _lap_timer.update(_state.position, _track, delta)
+		var lap_evt: Dictionary = _lap_timer.update(_state.position, _track, simulated)
 		if bool(lap_evt["lap_completed"]):
 			var t_str: String = LapTimer.format_time(float(lap_evt["lap_time"]))
 			if bool(lap_evt["new_best"]):

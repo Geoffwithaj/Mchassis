@@ -19,6 +19,8 @@ var _bar_out_steer: ProgressBar
 var _bar_out_thr: ProgressBar
 var _bar_out_brk: ProgressBar
 
+var _tuning_sliders: Array[Dictionary] = []
+
 var _detect_mode: String = "" # "" | "steer" | "throttle"
 var _baseline_axes: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
@@ -35,6 +37,10 @@ func open_wizard(radio: RadioInput) -> void:
 	if _opt_mode != null and _radio != null:
 		var m: String = _radio.controller_mode
 		_opt_mode.selected = 0 if m == "auto" else (1 if m == "gamepad" else 2)
+	for t in _tuning_sliders:
+		var pct: float = float(_radio.get(t["property"])) * 100.0
+		t["slider"].set_value_no_signal(pct)
+		t["label"].text = "%.1f%%" % pct
 	visible = true
 	_refresh_labels()
 
@@ -221,21 +227,11 @@ func _build_ui() -> void:
 	vb.add_child(HSeparator.new())
 
 	# --- Transmitter Dual Rate / Expo / Trim / Deadzone ---
-	_add_tuning_slider(vb, "Steering Dual Rate (D/R)", 40.0, 100.0, 1.0, 100.0, "%", func(v):
-		if _radio != null: _radio.steer_dual_rate = v * 0.01
-	)
-	_add_tuning_slider(vb, "Steering Expo (+ = softer center)", -50.0, 50.0, 5.0, 15.0, "%", func(v):
-		if _radio != null: _radio.steer_expo = v * 0.01
-	)
-	_add_tuning_slider(vb, "Steering Trim", -15.0, 15.0, 1.0, 0.0, "%", func(v):
-		if _radio != null: _radio.steer_trim = v * 0.01
-	)
-	_add_tuning_slider(vb, "Throttle Expo", -40.0, 40.0, 5.0, 0.0, "%", func(v):
-		if _radio != null: _radio.throttle_expo = v * 0.01
-	)
-	_add_tuning_slider(vb, "Deadzone", 0.0, 12.0, 0.5, 3.5, "%", func(v):
-		if _radio != null: _radio.deadzone = v * 0.01
-	)
+	_add_tuning_slider(vb, "Steering Dual Rate (D/R)", 40.0, 100.0, 1.0, "steer_dual_rate")
+	_add_tuning_slider(vb, "Steering Expo (+ = softer center)", -50.0, 50.0, 5.0, "steer_expo")
+	_add_tuning_slider(vb, "Steering Trim", -15.0, 15.0, 1.0, "steer_trim")
+	_add_tuning_slider(vb, "Throttle Expo", -40.0, 40.0, 5.0, "throttle_expo")
+	_add_tuning_slider(vb, "Deadzone", 0.0, 12.0, 0.5, "deadzone")
 
 	vb.add_child(HSeparator.new())
 	var out_lbl := Label.new()
@@ -267,27 +263,8 @@ func _capture_endpoint(field: String) -> void:
 	if pads.is_empty():
 		return
 	var dev: int = _radio.device_id if (_radio.device_id in pads) else pads[0]
-	if field.begins_with("steer"):
-		var raw: float = Input.get_joy_axis(dev, _radio.steer_axis)
-		if field == "steer_center": _radio.steer_center = raw
-		elif field == "steer_min": _radio.steer_min = raw
-		elif field == "steer_max": _radio.steer_max = raw
-		# Auto-determine inversion if Left > Right
-		if _radio.steer_min > _radio.steer_max:
-			var tmp: float = _radio.steer_min
-			_radio.steer_min = _radio.steer_max
-			_radio.steer_max = tmp
-			_radio.steer_invert = true
-	else:
-		var raw: float = Input.get_joy_axis(dev, _radio.throttle_axis)
-		if field == "throttle_center": _radio.throttle_center = raw
-		elif field == "throttle_min": _radio.throttle_min = raw
-		elif field == "throttle_max": _radio.throttle_max = raw
-		if _radio.throttle_min > _radio.throttle_max:
-			var tmp: float = _radio.throttle_min
-			_radio.throttle_min = _radio.throttle_max
-			_radio.throttle_max = tmp
-			_radio.throttle_invert = true
+	var axis: int = _radio.steer_axis if field.begins_with("steer") else _radio.throttle_axis
+	_radio.set_endpoint(field, Input.get_joy_axis(dev, axis))
 	_refresh_labels()
 
 
@@ -311,7 +288,8 @@ func _add_btn(parent: Control, txt: String, cb: Callable) -> void:
 	parent.add_child(b)
 
 
-func _add_tuning_slider(parent: Control, label_text: String, mn: float, mx: float, step_v: float, init_v: float, suffix: String, cb: Callable) -> void:
+## Adds a percent slider bound to a RadioInput property (stored as a 0..1 fraction).
+func _add_tuning_slider(parent: Control, label_text: String, mn: float, mx: float, step_v: float, property: String) -> void:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
 	parent.add_child(hb)
@@ -323,18 +301,18 @@ func _add_tuning_slider(parent: Control, label_text: String, mn: float, mx: floa
 	sl.min_value = mn
 	sl.max_value = mx
 	sl.step = step_v
-	sl.value = init_v
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(sl)
 	var vl := Label.new()
-	vl.text = "%.1f%s" % [init_v, suffix]
 	vl.custom_minimum_size = Vector2(64, 22)
 	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hb.add_child(vl)
 	sl.value_changed.connect(func(v: float):
-		vl.text = "%.1f%s" % [v, suffix]
-		cb.call(v)
+		vl.text = "%.1f%%" % v
+		if _radio != null:
+			_radio.set(property, v * 0.01)
 	)
+	_tuning_sliders.append({"slider": sl, "label": vl, "property": property})
 
 
 func _add_out_bar(parent: Control, lbl_text: String, mn: float, mx: float) -> ProgressBar:

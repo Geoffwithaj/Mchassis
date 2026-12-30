@@ -32,6 +32,9 @@ var touch_controls_enabled: bool = false
 
 var _alert_timer: float = 0.0
 
+const TEXT_REFRESH_SECONDS := 0.05 # Digits are unreadable any faster, and re-laying out text every frame is costly
+var _text_timer: float = 0.0
+
 
 func _ready() -> void:
 	layer = 10
@@ -251,6 +254,22 @@ func update_live(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, radio
 		if _alert_timer <= 0.0:
 			_lbl_alert.visible = false
 
+	_text_timer -= dt
+	if _text_timer <= 0.0:
+		_text_timer = TEXT_REFRESH_SECONDS
+		_refresh_text(state, cfg, timer, radio)
+
+	if state.is_flipped:
+		show_alert("TRACTION ROLLED! Corner marshal flipping...", Color(1.0, 0.30, 0.25), 0.25)
+	elif state.traction_roll_warning > 0.72 and _alert_timer <= 0.0:
+		show_alert("INSIDE WHEEL LIFT (Traction Roll Limit)", Color(1.0, 0.65, 0.15), 0.15)
+
+	_bar_steer.value = radio.steer * 100.0
+	_bar_throttle.value = radio.throttle * 100.0
+	_bar_brake.value = radio.brake * 100.0
+
+
+func _refresh_text(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, radio: RadioInput) -> void:
 	_lbl_lap.text = "LAP %d   %s" % [timer.lap_count, LapTimer.format_time(timer.current_lap_time)]
 	_lbl_last_best.text = "LAST %s   |   BEST %s" % [
 		LapTimer.format_time(timer.last_lap_time),
@@ -268,25 +287,18 @@ func update_live(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, radio
 	_lbl_telemetry.text = (
 		"Weight F/R: %4.1f%% / %4.1f%%   |   Lat/Long: %+.2fG / %+.2fG\n" +
 		"Front Diff (%s): Δ%4d RPM   |   Front Slip: %4.1f° (%3.0f%%)\n" +
-		"Roll: %+4.1f°  Pitch: %+4.1f°   |   FDR: %.2f (%dT)"
+		"Roll: %+4.1f°  Pitch: %+4.1f°   |   FDR: %.2f (%dT)\n" +
+		"%d FPS"
 	) % [
 		state.front_load_pct, 100.0 - state.front_load_pct,
 		state.lateral_g, state.longitudinal_g,
 		diff_tag, int(state.diff_delta_rpm),
 		front_slip_deg, min(front_spin_pct, 199.0),
 		state.roll_deg, state.pitch_deg,
-		cfg.get_fdr(), cfg.pinion_teeth
+		cfg.get_fdr(), cfg.pinion_teeth,
+		int(Engine.get_frames_per_second())
 	]
-
-	if state.is_flipped:
-		show_alert("TRACTION ROLLED! Corner marshal flipping...", Color(1.0, 0.30, 0.25), 0.25)
-	elif state.traction_roll_warning > 0.72 and _alert_timer <= 0.0:
-		show_alert("INSIDE WHEEL LIFT (Traction Roll Limit)", Color(1.0, 0.65, 0.15), 0.15)
-
 	_lbl_controls_hint.text = "Input: %s" % radio.active_source
-	_bar_steer.value = radio.steer * 100.0
-	_bar_throttle.value = radio.throttle * 100.0
-	_bar_brake.value = radio.brake * 100.0
 
 
 func _make_panel() -> PanelContainer:

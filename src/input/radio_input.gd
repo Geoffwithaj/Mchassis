@@ -106,6 +106,23 @@ func save_calibration() -> void:
 		f.close()
 
 
+## Stores a captured endpoint exactly as the axis read it. Any invert flag is first folded into the
+## endpoint order, so what the driver captured as "full throttle" is always full throttle.
+func set_endpoint(field: String, raw: float) -> void:
+	if field.begins_with("steer"):
+		if steer_invert:
+			var old_min: float = steer_min
+			steer_min = steer_max
+			steer_max = old_min
+			steer_invert = false
+	elif throttle_invert:
+		var old_min: float = throttle_min
+		throttle_min = throttle_max
+		throttle_max = old_min
+		throttle_invert = false
+	set(field, raw)
+
+
 func get_connected_devices() -> Array[int]:
 	var pads: Array[int] = Input.get_connected_joypads()
 	return pads
@@ -219,13 +236,13 @@ func poll(dt: float, ui_blocking_keyboard: bool) -> void:
 	active_source = "Keyboard"
 
 
+## Maps a raw axis to [-1, 1] from its captured endpoints. The endpoints may be in either order:
+## v_max is wherever the axis physically sits at full right / full throttle.
 static func _normalize_calibrated(raw: float, v_min: float, v_center: float, v_max: float) -> float:
-	if raw >= v_center:
-		var span: float = max(abs(v_max - v_center), 0.05)
-		return clamp((raw - v_center) / span, -1.0, 1.0)
-	else:
-		var span: float = max(abs(v_center - v_min), 0.05)
-		return clamp((raw - v_center) / span, -1.0, 1.0)
+	var offset: float = raw - v_center
+	if offset * (v_max - v_center) >= 0.0:
+		return min(abs(offset) / max(abs(v_max - v_center), 0.05), 1.0)
+	return -min(abs(offset) / max(abs(v_center - v_min), 0.05), 1.0)
 
 
 static func _apply_deadzone(v: float, dz: float) -> float:

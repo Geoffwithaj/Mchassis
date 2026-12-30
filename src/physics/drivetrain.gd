@@ -6,6 +6,7 @@ extends RefCounted
 
 const DRIVE_EFFICIENCY := 0.90
 const WHEEL_INERTIA_FREE := 0.000018   # Single un-driven wheel+tire rotational inertia (kg*m^2)
+const DRIVEN: Dictionary = {"FWD": [0, 1], "RWD": [2, 3], "AWD": [0, 1, 2, 3]}
 const BEARING_DRAG_NM := 0.0006        # Free-wheel bearing drag
 
 
@@ -15,6 +16,10 @@ static func step_drivetrain(
 	throttle_cmd: float,
 	brake_cmd: float,
 	tire_fx: Array[float],
+	tire_fx_per_omega: Array[float],
+	rolling_omega: Array[float],
+	rolling_step: Array[float],
+	rolling_resistance: float,
 	dt: float
 ) -> void:
 	var fdr: float = cfg.get_fdr()
@@ -33,14 +38,7 @@ static func step_drivetrain(
 	state.esc_output = move_toward(state.esc_output, target_esc, punch_rate * dt)
 
 	# Determine driven axle average speed
-	var driven_indices: Array[int] = [0, 1]
-	var free_indices: Array[int] = [2, 3]
-	if cfg.drivetrain == "RWD":
-		driven_indices = [2, 3]
-		free_indices = [0, 1]
-	elif cfg.drivetrain == "AWD":
-		driven_indices = [0, 1, 2, 3]
-		free_indices = []
+	var driven_indices: Array = DRIVEN.get(cfg.drivetrain, DRIVEN["FWD"])
 
 	var avg_wheel_omega: float = 0.0
 	for idx in driven_indices:
@@ -51,8 +49,10 @@ static func step_drivetrain(
 	var no_load_omega: float = no_load_rpm * TAU / 60.0
 	state.motor_rpm = abs(motor_omega) * 60.0 / TAU
 
-	# Compute motor shaft torque (forward drive, drag brake at neutral, active brake / reverse)
+	# Motor shaft torque: motor_torque drives the axle, holding_torque only ever opposes its rotation
+	# (brake / drag brake). They are kept apart because a brake must stop a wheel, never reverse it.
 	var motor_torque: float = 0.0
+	var holding_torque: float = 0.0
 	if state.esc_output > 0.01:
 		var back_emf_frac: float = clamp(motor_omega / max(no_load_omega, 1.0), -0.5, 1.2)
 		var raw_t: float = state.esc_output * stall_torque * (1.0 - back_emf_frac)
@@ -60,39 +60,56 @@ static func step_drivetrain(
 	elif state.esc_output < -0.01:
 		var brk_strength: float = abs(state.esc_output)
 		if not cfg.esc_reverse_enabled or avg_wheel_omega > 1.5:
-			# Race Mode (Forward / Brake only): proportional stopping force, holds smoothly at 0 RPM
-			if abs(avg_wheel_omega) > 0.35:
-				motor_torque = -sign(avg_wheel_omega) * brk_strength * brake_torque
-			else:
-				motor_torque = -avg_wheel_omega * brk_strength * brake_torque * 3.0
+			# Race Mode (Forward / Brake only): proportional stopping force, holds at 0 RPM
+			holding_torque = brk_strength * brake_torque
 		else:
 			# Optional Practice Mode reverse (capped at 45% speed)
 			var rev_frac: float = clamp(-motor_omega / max(no_load_omega * 0.45, 1.0), 0.0, 1.1)
 			motor_torque = state.esc_output * stall_torque * 0.55 * (1.0 - rev_frac)
 	else:
 		# Neutral throttle -> ESC Drag Brake (critical for FWD corner-entry pitch & rotation!)
-		if abs(avg_wheel_omega) > 0.25:
-			motor_torque = -sign(avg_wheel_omega) * brake_torque * cfg.esc_drag_brake
-		else:
-			motor_torque = -avg_wheel_omega * brake_torque * cfg.esc_drag_brake * 4.0
+		holding_torque = brake_torque * cfg.esc_drag_brake
 
-	var total_axle_torque: float = motor_torque * fdr * DRIVE_EFFICIENCY
-	var per_wheel_drive_torque: float = total_axle_torque / float(driven_indices.size())
+	var torque_per_wheel: float = fdr * DRIVE_EFFICIENCY / float(driven_indices.size())
+	var drive_torque: float = motor_torque * torque_per_wheel
 
 	# Effective rotational inertia per driven wheel (includes half of reflected motor+geartrain inertia)
 	var reflected_inertia: float = rotor_inertia * fdr * fdr
 	var i_driven_wheel: float = WHEEL_INERTIA_FREE + reflected_inertia / float(driven_indices.size())
 
-	# 1. Integrate provisional wheel angular velocities for driven wheels
-	for idx in driven_indices:
+	# 1. Integrate wheel speeds. The tire force is treated implicitly: near standstill it is far too
+	#    stiff for an explicit step, which left parked wheels buzzing and braked cars creeping.
+	#    Only wheel speed change relative to the accelerating car alters slip, hence rolling_step.
+	#    For the same reason tire force may bring a wheel up to rolling speed, but not past it.
+	var max_w_omega: float = (no_load_omega / fdr) * 1.15
+	var driven_response: float = 0.0
+	for idx in range(4):
+		var driven: bool = idx in driven_indices
 		var r: float = r_front if idx < 2 else r_rear
-		var ground_reaction_torque: float = tire_fx[idx] * r
-		var drag_t: float = -sign(state.wheel_omega[idx]) * BEARING_DRAG_NM if abs(state.wheel_omega[idx]) > 0.1 else 0.0
-		var net_t: float = per_wheel_drive_torque - ground_reaction_torque + drag_t
-		state.wheel_omega[idx] += (net_t / i_driven_wheel) * dt
-		# Prevent overshoot past motor speed cap
-		var max_w_omega: float = (no_load_omega / fdr) * 1.15
-		state.wheel_omega[idx] = clamp(state.wheel_omega[idx], -max_w_omega * 0.5, max_w_omega)
+		var response: float = dt / ((i_driven_wheel if driven else WHEEL_INERTIA_FREE) + tire_fx_per_omega[idx] * r * dt)
+		var w: float = state.wheel_omega[idx]
+		var to_rolling: float = abs(rolling_omega[idx] + rolling_step[idx] - w)
+		w += clamp((tire_fx_per_omega[idx] * rolling_step[idx] - tire_fx[idx]) * r * response, -to_rolling, to_rolling)
+		if driven:
+			w += drive_torque * response
+		w = move_toward(w, 0.0, (BEARING_DRAG_NM + state.wheel_load_n[idx] * rolling_resistance * r) * response)
+		if driven:
+			driven_response += response
+			w = clamp(w, -max_w_omega * 0.5, max_w_omega) # Prevent overshoot past motor speed cap
+		else:
+			w = clamp(w, -450.0, 450.0)
+		state.wheel_omega[idx] = w
+
+	# The brake holds the motor, i.e. the average speed of the driven wheels (the diff can still differentiate)
+	if holding_torque > 0.0:
+		var avg_after: float = 0.0
+		for idx in driven_indices:
+			avg_after += state.wheel_omega[idx]
+		avg_after /= float(driven_indices.size())
+		var max_change: float = holding_torque * torque_per_wheel * driven_response / float(driven_indices.size())
+		var change: float = move_toward(avg_after, 0.0, max_change) - avg_after
+		for idx in driven_indices:
+			state.wheel_omega[idx] += change
 
 	# 2. Apply exact unconditionally-stable viscous + preload front differential coupling!
 	#    Works cleanly from 1,000 cSt (light oil) up to 1,000,000+ cSt (putty) or locked Spool.
@@ -102,15 +119,7 @@ static func step_drivetrain(
 	if cfg.drivetrain == "RWD" or cfg.drivetrain == "AWD":
 		_solve_axle_diff(state, 2, 3, i_driven_wheel, 5000.0, 0.008, false, dt)
 
-	# 3. Free-spinning (undriven) wheels
-	for idx in free_indices:
-		var r: float = r_front if idx < 2 else r_rear
-		var ground_reaction_torque: float = tire_fx[idx] * r
-		var drag_t: float = -sign(state.wheel_omega[idx]) * BEARING_DRAG_NM if abs(state.wheel_omega[idx]) > 0.1 else 0.0
-		state.wheel_omega[idx] += ((-ground_reaction_torque + drag_t) / WHEEL_INERTIA_FREE) * dt
-		state.wheel_omega[idx] = clamp(state.wheel_omega[idx], -450.0, 450.0)
-
-	# 4. Update visual wheel spin angles
+	# 3. Update visual wheel spin angles
 	for i in range(4):
 		state.wheel_angle[i] = fmod(state.wheel_angle[i] + state.wheel_omega[i] * dt, TAU)
 

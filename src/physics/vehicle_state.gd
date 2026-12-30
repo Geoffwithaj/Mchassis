@@ -11,6 +11,11 @@ var velocity: Vector3 = Vector3.ZERO
 var orientation: Quaternion = Quaternion.IDENTITY
 var angular_velocity: Vector3 = Vector3.ZERO
 
+# Pose to draw: the physics pose carried forward by the leftover time that did not fill a whole
+# 2 ms substep. Without this, motion visibly judders at high refresh rates.
+var render_position: Vector3 = position
+var render_orientation: Quaternion = Quaternion.IDENTITY
+
 # Electronics filtered state
 var steer_angle_norm: float = 0.0     # Filtered servo output [-1 = Left, +1 = Right]
 var esc_output: float = 0.0           # Filtered ESC throttle/brake [-1, +1]
@@ -80,3 +85,12 @@ func reset(spawn_pos: Vector3, spawn_yaw_rad: float, cg_height_m: float) -> void
 	flipped_timer = 0.0
 	wall_contact = false
 	chassis_bottomed = false
+	update_render_pose(0.0)
+
+
+func update_render_pose(lead_time: float) -> void:
+	render_position = position + velocity * lead_time
+	var spin: float = angular_velocity.length()
+	render_orientation = orientation
+	if spin * lead_time > 0.00001:
+		render_orientation = (Quaternion(angular_velocity / spin, spin * lead_time) * orientation).normalized()
