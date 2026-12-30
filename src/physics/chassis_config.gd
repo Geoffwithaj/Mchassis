@@ -176,7 +176,10 @@ func apply_class(id: String) -> void:
 	apply_motor_preset(motor_id if motor_id in rules["motors"] else rules["motors"][0])
 
 
+## Pinion limits are for Tamiya gears. A chassis with "fixed_gears" lists the one set the club allows for it.
 func get_legal_pinions() -> Array:
+	if chassis_catalog.get(chassis_id, {}).get("fixed_gears", false):
+		return pinion_options
 	var max_pinion: int = int(get_class_rules().get("max_pinion", 99))
 	return pinion_options.filter(func(p): return int(p) <= max_pinion)
 
