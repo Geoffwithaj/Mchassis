@@ -56,3 +56,5 @@ The cars cause this, not the test driver. In a steady 5 m/s corner with no drive
 - Gearing makes almost no difference to touring lap times here.
 
 What if: with 15% more tire grip the X4 laps in 12.31 s, and with 30% more, 11.46 s. With 25% less, the M-07 laps in 14.97 s.
+
+The other Minis' own fastest laps, on 20T or the MG EVO's 28/80: Modern: M-07 and Yeah Racing conversion 13.25 s, MG EVO 13.24 s, M-08 13.86 s. Vintage: MG EVO 13.12 s, Yeah Racing conversion 13.13 s, M-05 13.24 s, M-03 13.35 s, M-06 13.77 s, M-04 13.80 s. The rear-drive Minis come out 4-5% slower than the front-drive ones. That may partly be the test driver, which steers every car the same way.

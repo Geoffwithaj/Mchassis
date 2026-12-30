@@ -101,7 +101,7 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 | Formula 1, X1 | 14.62 s |
 | M-06, 20T, Vintage, `speed=0.9` | 17.63 s |
 | M-08, 24T, Modern | 15.82 s |
-| MG EVO, 28/80, Modern / Vintage | 15.98 / 15.90 s |
+| MG EVO, 28/80, Modern / Vintage (`line=20t`) | 15.98 / 15.90 s |
 | Yeah Racing conversion, 24T Modern / 20T Vintage | 15.79 / 15.90 s |
 | M-03, 20T, Vintage | 15.90 s |
 | M-04, 20T, Vintage | 15.94 s |
