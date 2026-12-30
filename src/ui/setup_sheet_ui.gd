@@ -167,7 +167,7 @@ func _rebuild_controls() -> void:
 		var info: Dictionary = _cfg.class_catalog[cid]
 		class_labels[cid] = "%s\n%s" % [info["title"], info["summary"]]
 		if cid != "open":
-			class_labels[cid] += ", %d g minimum" % int(info["min_weight_g"])
+			class_labels[cid] += ", %d g min" % int(info["min_weight_g"])
 	_add_choices("class:", class_labels, _cfg.class_id, 2, func(id: String):
 		var changes: Array[String] = _cfg.change_class(id)
 		_show_notice("" if changes.is_empty() else "Changed to fit %s: %s." % [_cfg.get_class_rules()["title"], ", ".join(changes)])

@@ -14,6 +14,13 @@ extends RefCounted
 const V_MIN_SLIP := 0.55       # Low-speed regularization (m/s) prevents 0-speed numerical chatter
 const REF_CORNER_LOAD := 3.2   # Nominal static corner load ~3.2 N (1.3 kg * 9.81 / 4)
 
+# Where the load sits across the tire, for sauce on part of its width. Estimates, not measured. See docs/sauce-width.md
+const EDGE_LOAD_PER_G := 0.40       # Shift toward the edge on the outside of the turn, per unit of side force over load
+const EDGE_LOAD_PER_DEG := 0.15     # Shift toward the outer edge per degree of positive camber
+const EDGE_BAND := 0.25             # Outermost share of the width that digs in when the sidewall tucks under
+
+## The tuck-under effect follows the grip of the edge that digs in, so a dry edge digs in less. False = only the grip changes
+static var edge_tuck: bool = true
 
 # Results of the last compute_forces() call
 var fx: float = 0.0
@@ -33,11 +40,24 @@ var _kappa_ref: float
 var _tan_alpha_ref: float
 var _lat_scale: float
 var _jacking_gain: float
+var _part_sauced: bool = false
+var _sauce_width: float
+var _sauce_gain: float
+var _dry_mu: float
+var _edge_sauce_out: float
+var _edge_sauce_in: float
 
 
-func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: float, is_front: bool, sidewall_glued: bool, sauce_grip: float) -> void:
+func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: float, is_front: bool, sidewall_glued: bool, sauce_grip: float, sauce_width: float = 1.0) -> void:
 	_radius = tire_radius
 	_mu = float(surface_data.get("mu_base", 1.25)) * float(tire_data.get("grip_multiplier", 1.0)) * sauce_grip
+	_sauce_width = clamp(sauce_width, 0.0, 1.0)
+	_part_sauced = _sauce_width < 1.0
+	if _part_sauced:
+		_sauce_gain = sauce_grip - 1.0
+		_dry_mu = _mu / sauce_grip
+		_edge_sauce_out = clamp((_sauce_width - (1.0 - EDGE_BAND)) / EDGE_BAND, 0.0, 1.0)
+		_edge_sauce_in = clamp(_sauce_width / EDGE_BAND, 0.0, 1.0)
 	_b = float(tire_data.get("pacejka_b", 1.35)) * float(surface_data.get("cornering_stiffness_scale", 1.0))
 	_c = float(tire_data.get("pacejka_c", 1.48))
 	_e = float(tire_data.get("pacejka_e", -0.25))
@@ -55,10 +75,10 @@ func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: flo
 	_jacking_gain = 0.072 * sidewall_bite * float(surface_data.get("traction_roll_bite", 1.0)) * (1.25 if is_front else 0.70)
 
 
-func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, camber_deg: float, grip_zone_scale: float) -> void:
+func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, camber_deg: float, grip_zone_scale: float, is_left: bool = true) -> void:
 	# Tire load sensitivity: heavier vertical load slightly lowers peak friction coefficient
 	var load_ratio: float = clamp(fz / REF_CORNER_LOAD, 0.25, 3.0)
-	var mu_eff: float = _mu * grip_zone_scale * pow(load_ratio, -_load_sens)
+	var mu_eff: float = (_dry_mu if _part_sauced else _mu) * grip_zone_scale * pow(load_ratio, -_load_sens)
 
 	# Slip ratio & slip angle with smooth low-speed denominator
 	var v_wheel: float = wheel_omega * _radius
@@ -82,6 +102,16 @@ func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, 
 	var bs: float = _b * s_mag
 	var p_norm: float = sin(_c * atan(bs - _e * (bs - atan(bs))))
 
+	# Sauce on part of the width, from the inside edge: it helps in proportion to the load on the sauced part. Pressure is
+	# taken as a straight line across the tire, tilted by "lean" (-1 all on the inner edge .. +1 all on the outer edge)
+	var sauce_mu: float = 1.0
+	if _part_sauced:
+		var side: float = mu_eff * p_norm * sy / s_mag * (1.0 if is_left else -1.0)
+		var lean: float = EDGE_LOAD_PER_G * side + EDGE_LOAD_PER_DEG * camber_deg
+		lean /= sqrt(1.0 + lean * lean)
+		sauce_mu = 1.0 + _sauce_gain * _sauce_width * (1.0 - lean * (1.0 - _sauce_width))
+		mu_eff *= sauce_mu
+
 	# Optimal camber (~1.5-2.0 deg negative on outside wheel) preserves contact patch;
 	# positive camber from excessive roll hurts lateral grip
 	var camber_factor: float = clamp(1.0 - 0.018 * abs(camber_deg + 1.5), 0.80, 1.03)
@@ -103,6 +133,9 @@ func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, 
 	# Tall unglued 60D sidewalls catch carpet weave above ~1.05G, creating a sharp overturning couple
 	# that CA sidewall glue, lower CG (M-07), lower ride height, or 55D low-profile slicks tame.
 	var lat_g_local: float = abs(fy) / max(fz, 0.5)
+	if _part_sauced and edge_tuck:
+		var edge: float = _edge_sauce_out if (fy > 0.0) == is_left else _edge_sauce_in
+		lat_g_local *= (1.0 + _sauce_gain * edge) / sauce_mu
 	var tuck_onset: float = max(0.0, lat_g_local - 1.04)
 	sidewall_jacking = sign(fy) * tuck_onset * fz * _jacking_gain
 

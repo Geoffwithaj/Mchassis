@@ -130,7 +130,8 @@ func _prepare(cfg: ChassisConfig) -> void:
 		_roll_center[ax] = (cfg.roll_center_front_mm if is_front else cfg.roll_center_rear_mm) * 0.001
 		_tires[ax].configure(
 			cfg.front_tire_data if is_front else cfg.rear_tire_data,
-			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip()
+			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip(),
+			cfg.sauce_front_width if is_front else 1.0
 		)
 	var aero: Array = cfg.get_aero()
 	_drag_area = aero[0]
@@ -346,7 +347,7 @@ func _substep(
 			eff_camber_deg -= roll_sign * rad_to_deg(sin(steer_r)) * _caster_tan
 
 		var tire: TireModel = _tires[ax]
-		tire.compute_forces(fz, v_long, v_lat, state.wheel_omega[i], eff_camber_deg, _grip[i])
+		tire.compute_forces(fz, v_long, v_lat, state.wheel_omega[i], eff_camber_deg, _grip[i], is_left)
 		var fx: float = tire.fx
 		var fy: float = tire.fy
 

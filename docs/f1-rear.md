@@ -66,10 +66,11 @@ Final results, all three cars at every sauce level. None rolls.
 |---|---|---|---|---|
 | X1 '25 | 0 / 50 / 100% | 1.70 / 1.85 / 1.99 g | 12.57 / 12.05 / 11.67 s | 54 / 58 / 64% |
 | Icon 2 | 0 / 50 / 100% | 1.69 / 1.84 / 1.99 g | 12.56 / 12.01 / 11.61 s | 58 / 64 / 70% |
-| F104 Pro II | 0 / 50 / 100% | 1.69 / 1.83 / 1.97 g | 12.56 / 12.14 / 11.63 s | 58 / 64 / 70% |
+| F104 Pro II | 0 / 50 / 100% | 1.69 / 1.83 / 1.97 g | 12.62 / 12.15 / 11.68 s | 58 / 62 / 68% |
 
 - The first notes said 70% at 50% sauce because only every 10% was tried.
-- 12.05 s is 11% behind the 10.87 s first suggested for touring, the same as the club's gap.
+- 12.05 s is 12% behind the X4's 10.72 s with the current touring tire. The club's gap is 11%.
+- The F104 figures are with its 104T kit spur.
 - Full or nearly full brake in a corner also spins the cars at 0% sauce, and the X1 at 50%.
 
 Tire choices, X1 at 50% sauce, every 10% tried. Harder fronts or softer rears calm the car, as you would expect:
