@@ -45,6 +45,10 @@ From the owner's experience at the club. This matters more than any single numbe
 
 | Touring kit gearing | | Spur and internal ratio from sodialed.com, or the maker, where the kit's `notes` give them. The notes say which are **assumed** |
 | Touring kit setups | | Reported kit or manual oils: shocks on the A800R (400 front, 500 rear), X4 (350) and MTC3 (400); 5,000 cSt rear diff on the A800R and Mi9. The other kits use shared defaults |
+| BD12 | 450 cSt shock oil | Reported kit oil, front and rear |
+| TT-02 Type-SR | front diff locked, no anti-roll bars | Reported kit parts. The kit gears are 70T with a published range of 11.38 to 7.28:1; the sim's 90T conversion reaches 4.68:1. A shop is reported to say 3.43:1 fits with Tamiya's High Speed gear set, not yet checked. The 251 mm wheelbase option is **unconfirmed** |
+| F104 Pro II | 104T spur | Tamiya's listing, seen in a search summary. The kit's 25T pinion gives 4.16:1; the sim picks a taller one to suit the 25.5T motor |
+| X1 | 80T spur | Reported. A parts list also shows an 88T |
 | MTC3 | 90T spur | Reported as the largest it takes. The 1.9:1 internal ratio is still **assumed** |
 | Touring and formula wheelbase and width | | Published for the Tamiyas, Xray X1 (2024 kit) and Icon 2. Other touring kits use the standard 257 x 187 mm; other formula kits are **estimates** unless noted |
 | Touring and formula weight balance, centre of gravity, inertia, suspension | | **Estimates.** Similar kits therefore drive almost alike |
@@ -126,7 +130,7 @@ The driver is tuned for front-wheel drive. The rear-drive Minis lap cleanly at n
 
 Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.98 s, USGT (X4) 14.40 s, FWD touring 14.66 s. The formula car overshoots the planned speeds on the straights.
 
-All the touring and formula kits lap cleanly with their default setups. At normal pace the six touring kits run 15.66 to 15.72 s in Touring Stock and the three formula kits 14.62 to 14.64 s. Pushed, touring at `speed=1.15` runs 13.93 to 13.98 s and formula at `speed=1.1` runs 14.18 to 14.23 s. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
+All the touring and formula kits lap cleanly with their default setups. At normal pace the six touring kits run 15.66 to 15.81 s in Touring Stock and the three formula kits 14.62 to 14.64 s. Pushed, touring at `speed=1.15` runs 13.93 to 13.98 s and formula at `speed=1.1` runs 14.18 to 14.23 s. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
 
 Each Mini's own quickest clean lap (`tools/pace_test.gd`, sauce 50%), before any tuning to the club's results in `docs/club-lap-times.md`:
 
