@@ -1,6 +1,6 @@
 # Front sauce width: starting values and retune (trial)
 
-December 30, 2026. Builds on `docs/sauce-width.md`. The starting widths and the setup sheet choice are in this branch. **The tire changes below are only suggested; no tire has been changed.**
+December 30, 2026. Builds on `docs/sauce-width.md`. The starting widths, the setup sheet choice and the +2% F1 front tires are in, approved by the owner. The Mini tires and centres of gravity are unchanged.
 
 **The Mini grip proposals (+6% and +8%) are withdrawn.** They assumed the owner's real M-05 rolled with 1/4 to 1/2 of the front sauced. The owner thinks it was full width, and today's tires already do that: the M-05 rolls from 60% sauce at full width and pushes at 1/4 to 1/2. The tables are kept as a record. The F1 suggestion doesn't depend on this.
 

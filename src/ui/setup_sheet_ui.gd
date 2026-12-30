@@ -313,6 +313,7 @@ func _rebuild_controls() -> void:
 		_cfg.sauce_front_width = idx * 0.25
 		setup_changed.emit(false, false)
 	)
+	_add_help("In a corner the outside front tire leans on its outer edge, so a dry outer edge pushes more and rolls less.")
 	_add_checkbox("Front Tire Sidewall CA Glue (reduces black-carpet traction roll)", _cfg.front_sidewall_glue, func(on: bool):
 		_cfg.front_sidewall_glue = on
 		setup_changed.emit(false, false)
@@ -558,6 +559,15 @@ func _add_section(title_text: String) -> void:
 	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
 	_content_vb.add_child(l)
+
+
+func _add_help(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.modulate = Color(1, 1, 1, 0.65)
+	_content_vb.add_child(lbl)
 
 
 func _add_dropdown(label_text: String, items: Array[String], selected_idx: int, cb: Callable) -> void:

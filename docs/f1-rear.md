@@ -54,7 +54,7 @@ What decides the spin is the **rear sidewall effect** (`sidewall_bite_factor`), 
 
 ## Grip trial (December 30, 2026)
 
-**These tires are now in the car** (`data/tire_presets.json`: rear 1.12, front 1.18, sidewall effect 0). The owner approved them. Balance and grip are chosen to match the owner's description and the club's lap times, not measured. The target is the owner's description: fast and grippy, but twitchy and easy to spin.
+**These tires are now in the car** (`data/tire_presets.json`: rear 1.12, front 1.18, sidewall effect 0). Later, with 3/4 of the front width sauced by default, both front compounds went up 2% (1.204 and 1.122) to keep the same spin throttle; the results here are from before that. The owner approved them. Balance and grip are chosen to match the owner's description and the club's lap times, not measured. The target is the owner's description: fast and grippy, but twitchy and easy to spin.
 
 **The early spin above comes from the sidewall effect, not from anything sound.** With the effect off and enough grip to be quick (x1.35 or more, both ends), the X1 never spins on throttle: the front tires have 9% less grip than the rears (0.93 against 1.02), so the car always pushes first.
 
