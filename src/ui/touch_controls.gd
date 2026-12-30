@@ -7,7 +7,8 @@ extends Control
 
 signal touched()
 
-const TRAVEL := 95.0        # Thumb travel for full lock / full throttle, in UI units
+const TRAVEL := 95.0        # Thumb travel for full lock / full brake, in UI units
+const TRAVEL_THROTTLE := 140.0 # Longer, so there is room to hold part throttle
 const ZONE_TOP := 0.36      # Touches above this fraction of the screen are left to the buttons
 const NO_FINGER := -1
 
@@ -84,7 +85,8 @@ func _input(event: InputEvent) -> void:
 			steer = clamp((event.position.x - _origin_steer.x) / TRAVEL, -1.0, 1.0)
 			queue_redraw()
 		elif event.index == _finger_drive:
-			drive = clamp((_origin_drive.y - event.position.y) / TRAVEL, -1.0, 1.0)
+			var up: float = _origin_drive.y - event.position.y
+			drive = clamp(up / (TRAVEL_THROTTLE if up > 0.0 else TRAVEL), -1.0, 1.0)
 			queue_redraw()
 
 
@@ -92,18 +94,18 @@ func _draw() -> void:
 	var rest_y: float = size.y - 135.0
 	var s: Vector2 = _origin_steer if _finger_steer != NO_FINGER else Vector2(145.0, rest_y)
 	var d: Vector2 = _origin_drive if _finger_drive != NO_FINGER else Vector2(size.x - 100.0, rest_y)
-	_draw_slot(s, Vector2(TRAVEL, 0.0))
-	_draw_slot(d, Vector2(0.0, TRAVEL))
+	_draw_slot(s - Vector2(TRAVEL, 0.0), s + Vector2(TRAVEL, 0.0))
+	_draw_slot(d - Vector2(0.0, TRAVEL_THROTTLE), d + Vector2(0.0, TRAVEL))
 	draw_circle(s + Vector2(steer * TRAVEL, 0.0), 32.0, KNOB)
-	draw_circle(d - Vector2(0.0, drive * TRAVEL), 32.0, KNOB if abs(drive) < 0.02 else (KNOB_THROTTLE if drive > 0.0 else KNOB_BRAKE))
+	draw_circle(d - Vector2(0.0, drive * (TRAVEL_THROTTLE if drive > 0.0 else TRAVEL)), 32.0, KNOB if abs(drive) < 0.02 else (KNOB_THROTTLE if drive > 0.0 else KNOB_BRAKE))
 	if not is_held():
 		var font := get_theme_default_font()
 		draw_string(font, s + Vector2(-60.0, -52.0), "Steer", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 15, EDGE)
-		draw_string(font, d + Vector2(-190.0, -TRAVEL + 6.0), "Throttle", HORIZONTAL_ALIGNMENT_RIGHT, 140.0, 15, EDGE)
+		draw_string(font, d + Vector2(-190.0, -TRAVEL_THROTTLE + 6.0), "Throttle", HORIZONTAL_ALIGNMENT_RIGHT, 140.0, 15, EDGE)
 		draw_string(font, d + Vector2(-190.0, TRAVEL + 6.0), "Brake", HORIZONTAL_ALIGNMENT_RIGHT, 140.0, 15, EDGE)
 
 
-func _draw_slot(centre: Vector2, reach: Vector2) -> void:
+func _draw_slot(from: Vector2, to: Vector2) -> void:
 	for part in [[43.0, EDGE], [41.0, Color(0.10, 0.13, 0.18, 0.45)], [41.0, BASE]]:
 		var r: float = part[0]
 		var box := StyleBoxFlat.new()
@@ -111,4 +113,4 @@ func _draw_slot(centre: Vector2, reach: Vector2) -> void:
 		box.border_color = EDGE
 		box.set_border_width_all(2 if part[1] == EDGE else 0)
 		box.set_corner_radius_all(int(r))
-		draw_style_box(box, Rect2(centre - reach - Vector2(r, r), (reach + Vector2(r, r)) * 2.0))
+		draw_style_box(box, Rect2(from - Vector2(r, r), to - from + Vector2(r, r) * 2.0))
