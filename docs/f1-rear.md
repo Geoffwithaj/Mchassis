@@ -24,7 +24,9 @@ Not modelled: axle steer as the pod moves, caster jacking (caster only changes c
 | F104 springs, oil and friction | see file | **Estimates** |
 | Icon 2 | X1 values | **Assumed** |
 
-## Results
+## Results of the rear end alone
+
+These are with the old tires.
 
 Own fastest clean lap (`pace_test`) and steady 5 m/s corner at 60% steering, then opening the throttle (`spin_test`), sauce 50%.
 
@@ -52,24 +54,31 @@ What decides the spin is the **rear sidewall effect** (`sidewall_bite_factor`), 
 
 ## Grip trial (December 30, 2026)
 
-A trial only: **no tire numbers have been changed.** The target is the owner's description: fast and grippy, but twitchy and easy to spin.
+**These tires are now in the car** (`data/tire_presets.json`: rear 1.12, front 1.18, sidewall effect 0). The owner approved them. Balance and grip are chosen to match the owner's description and the club's lap times, not measured. The target is the owner's description: fast and grippy, but twitchy and easy to spin.
 
 **The early spin above comes from the sidewall effect, not from anything sound.** With the effect off and enough grip to be quick (x1.35 or more, both ends), the X1 never spins on throttle: the front tires have 9% less grip than the rears (0.93 against 1.02), so the car always pushes first.
 
 **Front-to-rear balance does it properly.** Slightly more grip at the front than the rear makes a light rear-drive car turn in sharply and spin on throttle, with no sidewall effect at all.
 
-Suggested: **rear 1.12, front 1.18, sidewall effect at a quarter or less** (that is grip x1.1, front another x1.15). With the effect off:
+Final results, all three cars at every sauce level. None rolls.
 
-| Car, sauce 50% | Holds at 5 m/s | Lap | Spins from | Rolls |
+| Car | Sauce | Holds at 5 m/s | Lap | Spins from (throttle, tried every 10%) |
 |---|---|---|---|---|
-| X1 '25 | 1.84 g | 12.05 s | 70% throttle | no |
-| Icon 2 | 1.84 g | 12.00 s | 70% | no |
-| F104 Pro II | 1.83 g | 12.14 s | 70% | no |
+| X1 '25 | 0 / 50 / 100% | 1.70 / 1.85 / 1.99 g | 12.57 / 12.05 / 11.67 s | 60 / 60 / 70% |
+| Icon 2 | 0 / 50 / 100% | 1.69 / 1.84 / 1.99 g | 12.56 / 12.01 / 11.61 s | 60 / 70 / 70% |
+| F104 Pro II | 0 / 50 / 100% | 1.69 / 1.83 / 1.97 g | 12.56 / 12.14 / 11.63 s | 60 / 70 / 70% |
 
-- 12.05 s is 11% behind the 10.87 s of the suggested touring setting in the touring grip trial, the same as the club's gap.
-- X1 by sauce: 0% 12.56 s, spins from 60%; 100% 11.65 s, spins from 70%. At 0% it also spins under 80% brake in a corner.
-- A quarter of the sidewall effect changes little: the X1 and F104 spin from 60% instead of 70%.
-- Front only 10% up needs more throttle to spin; 20% up spins from a half-lock flick at 7 m/s, which is probably too much.
-- Thick diff oil (300,000 cSt) costs grip, 1.65 against 1.84 g, and still spins from 70%.
+- Measured in 2% steps, the X1 at 50% sauce lets go at about 60 to 62%. Earlier notes said 70% because only every 10% was tried.
+- 12.05 s is 11% behind the 10.87 s first suggested for touring, the same as the club's gap.
+- Full or nearly full brake in a corner also spins the cars at 0% sauce, and the X1 at 50%.
 
-The balance is chosen to match a description and the size of the grip to match lap times. Neither is measured. To try it: `tools/pace_test.gd -- class=formula1 chassis=x1 grip=1.1 front=1.15 tuck=0`.
+Tire choices, X1 at 50% sauce. Harder fronts or softer rears calm the car, as you would expect:
+
+| Front | Rear | Holds | Spins from |
+|---|---|---|---|
+| Medium | Medium | 1.85 g | 60% |
+| Hard (1.10) | Medium | 1.70 g | 90% |
+| Medium | Soft (1.19) | 1.83 g | 90% |
+| Hard | Soft | 1.69 g | never |
+
+From the sweep: 20% more grip at the front spins from a half-lock flick at 7 m/s, which is probably too much. Thick diff oil (300,000 cSt) costs grip (1.65 against 1.84 g) and doesn't stop the spin.
