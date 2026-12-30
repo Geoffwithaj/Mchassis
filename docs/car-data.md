@@ -44,6 +44,8 @@ From the owner's experience at the club. This matters more than any single numbe
 | `fwd_tc` chassis, 17.5T, silver can, tire curves, springs | | **Never checked** against a source. The 17 mm centre of gravity on `fwd_tc` looks too low |
 
 | Touring kit gearing | | Spur and internal ratio from sodialed.com, or the maker, where the kit's `notes` give them. The notes say which are **assumed** |
+| Touring kit setups | | Reported kit or manual oils: shocks on the A800R (400 front, 500 rear), X4 (350) and MTC3 (400); 5,000 cSt rear diff on the A800R and Mi9. The other kits use shared defaults |
+| MTC3 | 90T spur | Reported as the largest it takes. The 1.9:1 internal ratio is still **assumed** |
 | Touring and formula wheelbase and width | | Published for the Tamiyas, Xray X1 (2024 kit) and Icon 2. Other touring kits use the standard 257 x 187 mm; other formula kits are **estimates** unless noted |
 | Touring and formula weight balance, centre of gravity, inertia, suspension | | **Estimates.** Similar kits therefore drive almost alike |
 | 25.5T motor | 1600 Kv at 7.8 V | Hobbywing fixed-timing 25.5T; torque **estimated** |
@@ -52,6 +54,7 @@ From the owner's experience at the club. This matters more than any single numbe
 
 - No source was found for centre of gravity, spring rates, steering angle or roll centres on any Mini.
 - Reported, not used by the sim: the M-07 is 332 mm long and the M-08 319 mm, and one M-08 owner needed about 113 g of ballast to reach 1200 g.
+- Reported for touring cars, not used by the sim: an owner's MTC3 weighed about 1260 to 1270 g before ballast, with a 17.5T. Mugen suggests 48.5 to 51.5% front weight, 5.0 to 5.5 mm ride height, 1 to 2° camber, 1 to 1.5° front toe-out and 2 to 4° rear toe-in, and says its 1.5 mm chassis sits the centre of gravity 0.5 mm lower than a 2.0 mm aluminium one. The Mi9's kit bars are 1.3 mm front and 1.2 mm rear, with 60 and 59 mm lower arms. Xray and Schumacher rate springs on their own "C" scale, so those can't be converted.
 - "Reported" means the figure came from the owner's research document (December 2026) and the original page has not been opened here.
 - The owner once measured a car close to 50-50 front to rear; which car isn't known. The Front Weight slider covers it.
 - Bodies affect handling through the wheelbase they fit and the drag and downforce of their kind (`BODY_AERO`). Individual shapes and weights are not modelled.
@@ -78,6 +81,20 @@ The owner confirmed 1300 g for Touring Stock and 1350 g for Scale Spec GT in Dec
 Both Mini classes: open 55 or 60 series M-chassis tires, any body except touring cars, Tamiya gear sets only (no speed gears; 28/80 for the MG EVO), an idler-gear transmission (no direct drive), and 8.4 V maximum. The track is 84 x 36 ft of black CRC carpet.
 
 **Left out on purpose:** the M-03 and M-04 are legal in Vintage, but the owner says the M-05 and M-06 are the oldest cars anyone runs, and little data exists for them. Both were built and then removed, so their data is in the git history (5792093). Setups saved with them load as the M-05 and M-06. Every other chassis the Mini rules list is in the sim. Touring Modified and 1/12 are out of scope: the owner wants Touring Stock, USGT, M-chassis and Formula 1. Touring Modified was built and then removed, so its class and motors are in the git history.
+
+**Kits removed in December 2026:** 21 touring and 8 formula kits, at the owner's request, leaving the cars there is good data for plus the generic front-wheel-drive touring car. Most of the others were built on estimates and drove almost alike. Their data is in the git history (056b462).
+
+| Removed | Saved setups load as |
+|---|---|
+| Awesomatix A800MMX | A800R |
+| Mugen MTC2R | MTC3 |
+| Schumacher Mi8 | Mi9 |
+| Yokomo BD11, MS1.0, RS1.0 | BD12 |
+| Xray T4 '21; RC Maker SP1, SP2; Xpress XQ11, XQ10, XQ3S, XQ2S; 3Racing Cero Ultra, Cero Sport, S64; Associated TC8, TC7.2; Tamiya TRF421, TRF420X, TA08 | X4 |
+| Tamiya TRF103 | F104 Pro II |
+| Awesomatix A12F; Exotek F1 Ultra, F1 Ultra CW; Roche Rapide Evo3, Evo2; Yokomo YR-10F, RS F1 | X1 |
+
+A loaded setup gets the pinion nearest its old overall gearing, because the spurs and internal ratios differ (`REPLACED_CHASSIS` in `chassis_config.gd`).
 
 ## Checking a change
 
@@ -109,7 +126,7 @@ The driver is tuned for front-wheel drive. The rear-drive Minis lap cleanly at n
 
 Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.98 s, USGT (X4) 14.40 s, FWD touring 14.66 s. The formula car overshoots the planned speeds on the straights.
 
-All 38 new kits lap cleanly with their default setups. At normal pace the 27 touring kits run 15.69 to 15.72 s in Touring Stock and the 11 formula kits 14.62 to 14.65 s. Pushed, touring at `speed=1.15` runs 13.97 to 13.98 s and formula at `speed=1.1` runs 14.18 to 14.23 s. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
+All the touring and formula kits lap cleanly with their default setups. At normal pace the six touring kits run 15.66 to 15.72 s in Touring Stock and the three formula kits 14.62 to 14.64 s. Pushed, touring at `speed=1.15` runs 13.93 to 13.98 s and formula at `speed=1.1` runs 14.18 to 14.23 s. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
 
 Each Mini's own quickest clean lap (`tools/pace_test.gd`, sauce 50%), before any tuning to the club's results in `docs/club-lap-times.md`:
 
