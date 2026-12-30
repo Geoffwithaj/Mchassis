@@ -38,7 +38,6 @@ var _damp_rebound: Array[float] = [0.0, 0.0]
 var _arb: Array[float] = [0.0, 0.0]
 var _camber: Array[float] = [0.0, 0.0]
 var _roll_center: Array[float] = [0.0, 0.0]
-var _settle_speed: float # Below this (m/s) side force builds up over several substeps. See _prepare()
 var _bump_amp: float
 var _roll_res_coeff: float
 var _drag_area: float
@@ -118,7 +117,6 @@ func _prepare(cfg: ChassisConfig) -> void:
 	_bumper_local[2] = Vector3(-half_w, 0.0, half_l)
 	_bumper_local[3] = Vector3(half_w, 0.0, half_l)
 
-	_settle_speed = 0.0
 	for ax in range(2):
 		var is_front: bool = ax == 0
 		_k_wheel[ax] = cfg.get_wheel_rate_n_per_m(is_front)
@@ -136,12 +134,6 @@ func _prepare(cfg: ChassisConfig) -> void:
 			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip(),
 			cfg.sauce_front_width if is_front else 1.0
 		)
-		# The slower the car, the stiffer a tire is against sliding sideways. Below this speed (about walking pace) its
-		# force would throw the car back past standing still within one substep, which left coasting cars buzzing and
-		# creeping. There the force builds up over the first few millimetres rolled, as on a real tire, only sooner.
-		var arm: float = a_front if is_front else b_rear
-		var give: float = 1.0 / _mass + arm * arm * _inv_inertia.y + _cg_h * _cg_h * _inv_inertia.z
-		_settle_speed += 2.0 * _tires[ax].side_stiffness(_static_fz[ax]) * give * SUBSTEP_DT
 	var aero: Array = cfg.get_aero()
 	_drag_area = aero[0]
 	_downforce_area = aero[1]
@@ -359,9 +351,6 @@ func _substep(
 		tire.compute_forces(fz, v_long, v_lat, state.wheel_omega[i], eff_camber_deg, _grip[i], is_left)
 		var fx: float = tire.fx
 		var fy: float = tire.fy
-		var rolling: float = max(abs(v_long), TireModel.V_MIN_SLIP)
-		if rolling < _settle_speed:
-			fy = lerp(state.wheel_fy[i], fy, rolling / _settle_speed)
 
 		state.wheel_fx[i] = fx
 		state.wheel_fy[i] = fy
