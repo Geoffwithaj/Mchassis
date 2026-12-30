@@ -102,6 +102,8 @@ The driver is tuned for front-wheel drive, so the M-06 runs at a gentler pace.
 
 Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.98 s, USGT (X4) 14.40 s, FWD touring 14.66 s. The formula car overshoots the planned speeds on the straights.
 
+All 38 new kits lap cleanly with their default setups. At normal pace the 27 touring kits run 15.69 to 15.72 s in Touring Stock and the 11 formula kits 14.62 to 14.65 s. Pushed, touring at `speed=1.15` runs 13.97 to 13.98 s and formula at `speed=1.1` runs 14.18 to 14.23 s. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
+
 Reference when pushed. These lap times only compare one setup with another; the behaviour is what to keep:
 
 | Sauce | `speed` | M-05, 20T | M-07, 24T |
