@@ -1,0 +1,89 @@
+extends SceneTree
+## Drives 26 s of the CARCAR layout through the real physics with a scripted driver and prints one line.
+##   godot --headless --path . -s tools/lap_test.gd -- class=modern_mini chassis=m07 pinion=24
+## Options: speed=1.0 (fraction of the planned speeds; raise it to push harder)  sauce=0.5  body=<id>
+##          front_tire=<id>  rear_tire=<id>  motor=<id>  line=20t|24t (planned for 9.35 or 10.4 m/s top speed)
+## The driver is tuned for the M-chassis front-drive cars. Lines are for carcar_a at 84 x 36 ft:
+## x, z, speed every 1/240 of a lap. Replace them if the layout changes.
+
+const STEP := 0.005
+
+
+func _initialize() -> void:
+	var o := {"class": "modern_mini", "chassis": "m07", "speed": "1.0", "sauce": "0.5"}
+	for arg in OS.get_cmdline_user_args():
+		o[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
+
+	var cfg := ChassisConfig.new()
+	cfg.load_catalogs()
+	cfg.apply_class(o["class"])
+	if not o["chassis"] in cfg.get_class_rules()["chassis"]:
+		print("%s is not legal in %s" % [o["chassis"], o["class"]])
+		quit(1)
+		return
+	cfg.apply_chassis_preset(o["chassis"])
+	if o.has("body"): cfg.apply_body(o["body"])
+	if o.has("motor"): cfg.apply_motor_preset(o["motor"])
+	if o.has("front_tire"): cfg.apply_front_tire_preset(o["front_tire"])
+	if o.has("rear_tire"): cfg.apply_rear_tire_preset(o["rear_tire"])
+	if o.has("pinion"): cfg.pinion_teeth = int(o["pinion"])
+	cfg._enforce_class()
+	cfg.tire_sauce = float(o["sauce"])
+
+	var here: String = get_script().resource_path.get_base_dir()
+	var file := FileAccess.open("%s/carcar_a_line_%s.csv" % [here, o.get("line", "24t" if cfg.pinion_teeth > 20 else "20t")], FileAccess.READ)
+	var pts: Array[Vector2] = []
+	var plan: Array[float] = []
+	while not file.eof_reached():
+		var row: PackedStringArray = file.get_csv_line()
+		if row.size() >= 3:
+			pts.append(Vector2(float(row[0]), float(row[1])))
+			plan.append(float(row[2]) * float(o["speed"]))
+	var n: int = pts.size()
+
+	var track: TrackData = TrackData.create_preset("carcar_a")
+	var start := Vector2(-5.0, -4.1)
+	var at: int = 0
+	for i in range(n):
+		if pts[i].distance_to(start) < pts[at].distance_to(start):
+			at = i
+	var ahead: Vector2 = pts[(at + 1) % n] - pts[at]
+	var car := VehicleState.new()
+	car.reset(Vector3(pts[at].x, 0.0, pts[at].y), atan2(-ahead.x, -ahead.y), cfg.get_cg_height_m())
+	var solver := RCPhysicsSolver.new()
+	var timer := LapTimer.new()
+	timer.reset(car.position)
+
+	var laps: Array = []
+	var walls: int = 0
+	var tipped: int = 0
+	var two_wheels: int = 0
+	var max_g: float = 0.0
+	var off_line: float = 0.0
+	for _k in range(int(26.0 / STEP)):
+		var p := Vector2(car.position.x, car.position.z)
+		for _j in range(8):
+			if p.distance_squared_to(pts[(at + 1) % n]) < p.distance_squared_to(pts[at]):
+				at = (at + 1) % n
+		off_line = max(off_line, p.distance_to(pts[at]))
+		var aim: int = at # Pure pursuit: steer for a point further along the line
+		var gone: float = 0.0
+		while gone < 0.35 + 0.11 * car.speed_mps:
+			gone += pts[aim].distance_to(pts[(aim + 1) % n])
+			aim = (aim + 1) % n
+		var to: Vector3 = Basis(car.orientation).inverse() * Vector3(pts[aim].x - p.x, 0.0, pts[aim].y - p.y)
+		var bend: float = 2.0 * to.x / max(to.length_squared(), 0.01)
+		var yaw_rate: float = -car.angular_velocity.y
+		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps - yaw_rate)) / deg_to_rad(cfg.max_steer_deg) * 1.3, -1.0, 1.0)
+		var want: float = min(plan[(at + 1) % n], plan[(at + 2) % n])
+		var short: float = want - car.speed_mps
+		solver.step(car, cfg, track, steer, clamp(short * 1.5 + 0.35 * want / 9.0, 0.0, 1.0), clamp(-short * 0.5 - 0.05, 0.0, 0.6), STEP)
+		walls += int(car.wall_contact)
+		tipped += int(car.is_flipped)
+		two_wheels += int(min(car.wheel_load_n[0] + car.wheel_load_n[2], car.wheel_load_n[1] + car.wheel_load_n[3]) < 0.01)
+		max_g = max(max_g, abs(car.lateral_g))
+		var event = timer.update(car.position, track, STEP)
+		if event.lap_completed:
+			laps.append(snapped(event.lap_time, 0.01))
+	print("%s %s %dT %s speed=%s sauce=%s | laps=%s wall=%d flip=%d two_wheels=%d max_g=%.2f off_line=%.2f" % [o["class"], o["chassis"], cfg.pinion_teeth, cfg.motor_id, o["speed"], o["sauce"], laps, walls, tipped, two_wheels, max_g, off_line])
+	quit()
