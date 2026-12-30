@@ -67,7 +67,7 @@ Fastest clean lap (`tools/pace_test.gd`), and steady corner (`tools/character_te
 
 - **Where Minis roll:** unchanged. With the full front width sauced, the M-05 rolls from 60% sauce and the M-07 from 80%.
 - **Formula 1 spin:** unchanged. Holds at half throttle in a corner, spins at 60%.
-- **What a driver should notice:** touring cars leave the line about 18% slower in the first half second, pull harder through corners on part throttle, scrub off much more speed with the throttle shut, and need reverse more often after hitting a wall nose first (about 45% of hits on the CARCAR layouts, from 26%). Front-wheel-drive Minis almost never need reverse now (2%, from 19%), and carry a little more speed into corners.
+- **What a driver should notice:** touring cars leave the line about 18% slower in the first half second, pull harder through corners on part throttle, scrub off much more speed with the throttle shut, and need reverse more often after hitting a wall nose first (47% of hits on the CARCAR layouts, from 26%). Front-wheel-drive Minis almost never need reverse now (2%, from 18%), and carry a little more speed into corners.
 
 ## Retuning
 
