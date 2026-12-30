@@ -219,7 +219,7 @@ func update_badge(cfg: ChassisConfig, track: TrackData) -> void:
 	var motor_tag: String = str(cfg.motor_data.get("short", cfg.motor_id))
 	var surf_tag: String = "Black Carpet" if cfg.surface_id == "crc_black_carpet" else ("Grey Carpet" if cfg.surface_id == "grey_carpet" else "Asphalt")
 	_lbl_car_badge.text = "%s (%dmm | %s | %s) — %s" % [
-		cfg.chassis_id.to_upper(), int(cfg.wheelbase_mm), tire_tag, motor_tag, surf_tag
+		cfg.chassis_name.get_slice(" (", 0), int(cfg.wheelbase_mm), tire_tag, motor_tag, surf_tag
 	]
 	if track != null:
 		_lbl_car_badge.tooltip_text = track.track_name

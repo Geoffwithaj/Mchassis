@@ -59,12 +59,17 @@ static func get_paint(id: String) -> Dictionary:
 
 ## Name with the chassis wheelbase the body is sold for, e.g. "Ford RS200 (225mm)".
 static func get_body_label(id: String) -> String:
+	if BodySpecs.get_kind(id) == "formula":
+		return BodySpecs.get_display_name(id)
 	return "%s (%dmm)" % [BodySpecs.get_display_name(id), int(BodySpecs.get_fit_mm(id))]
 
 
-## Builds the shell into `parent`. Returns {shell: MeshInstance3D, material: ShaderMaterial}.
+## Builds the shell into `parent`. Returns {shell: MeshInstance3D, material: ShaderMaterial}, both null for formula cars.
 static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 	var style: String = resolve_body(cfg.body_style)
+	if BodySpecs.get_kind(style) == "formula":
+		FormulaBody.build(parent, cfg, get_paint(cfg.body_color_id))
+		return {"shell": null, "material": null}
 	var spec: Dictionary = BodySpecs.get_spec(style)
 	var map := ShellMap.new(spec, cfg)
 	var paint: Dictionary = get_paint(cfg.body_color_id)

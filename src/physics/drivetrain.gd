@@ -2,7 +2,8 @@ class_name Drivetrain
 extends RefCounted
 
 ## Electric RC motor + ESC + unconditionally-stable viscous/preload differential model.
-## Supports FWD (M-05, M-07, 1:10 FWD Touring), RWD (M-06) and AWD.
+## Supports FWD (M-05, M-07, 1:10 FWD Touring), RWD (M-06, Formula 1) and AWD (touring cars), where the
+## belts or shaft tie the front and rear axles together and each has its own diff or spool.
 
 const DRIVE_EFFICIENCY := 0.90
 const WHEEL_INERTIA_FREE := 0.000018   # Single un-driven wheel+tire rotational inertia (kg*m^2)
@@ -61,7 +62,7 @@ static func step_drivetrain(
 		var brk_strength: float = abs(state.esc_output)
 		if not cfg.esc_reverse_enabled or avg_wheel_omega > 1.5:
 			# Race Mode (Forward / Brake only): proportional stopping force, holds at 0 RPM
-			holding_torque = brk_strength * brake_torque
+			holding_torque = brk_strength * brake_torque * cfg.esc_brake_strength
 		else:
 			# Optional Practice Mode reverse (capped at 45% speed)
 			var rev_frac: float = clamp(-motor_omega / max(no_load_omega * 0.45, 1.0), 0.0, 1.1)
@@ -113,9 +114,16 @@ static func step_drivetrain(
 
 	# 2. Apply exact unconditionally-stable viscous + preload differential coupling!
 	#    Works cleanly from 1,000 cSt (light oil) up to 1,000,000+ cSt (putty) or locked Spool.
-	for left in ([0, 2] if cfg.drivetrain == "AWD" else [driven_indices[0]]):
-		_solve_axle_diff(state, left, left + 1, i_driven_wheel, cfg.diff_oil_cst, cfg.diff_preload_nm, cfg.diff_spool, dt)
-	var l: int = driven_indices[0]
+	if cfg.drivetrain == "AWD":
+		# The belts turn both axles at the same speed, passing torque to whichever end has grip
+		var lead: float = 0.25 * (state.wheel_omega[0] + state.wheel_omega[1] - state.wheel_omega[2] - state.wheel_omega[3])
+		for idx in range(4):
+			state.wheel_omega[idx] += -lead if idx < 2 else lead
+		_solve_axle_diff(state, 0, 1, i_driven_wheel, cfg.front_diff_oil_cst, cfg.diff_preload_nm, cfg.front_diff_spool, dt)
+		_solve_axle_diff(state, 2, 3, i_driven_wheel, cfg.diff_oil_cst, cfg.diff_preload_nm, cfg.diff_spool, dt)
+	else:
+		_solve_axle_diff(state, driven_indices[0], driven_indices[1], i_driven_wheel, cfg.diff_oil_cst, cfg.diff_preload_nm, cfg.diff_spool, dt)
+	var l: int = driven_indices[-2] # Rear diff on AWD
 	state.diff_delta_rpm = abs(state.wheel_omega[l] - state.wheel_omega[l + 1]) * 60.0 / TAU
 
 	# 3. Update visual wheel spin angles

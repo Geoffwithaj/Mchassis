@@ -1,9 +1,8 @@
 class_name SetupSheetUI
 extends CanvasLayer
 
-## Live Tamiya-style M-Chassis & FWD Pit Setup Sheet.
-## Lets you swap racing class, chassis (M-05, M-06, M-07, 1:10 FWD), wheelbase (S/M/L), 60D/55D/63mm tires,
-## motor class (Silver Can / 21.5T / 17.5T), gearing, diff oil, springs, shock oil,
+## Live Tamiya-style Pit Setup Sheet.
+## Lets you swap racing class, chassis (M-chassis, touring, formula), wheelbase, tires, motor, gearing, diff oil, springs, shock oil,
 ## droop, ride height, camber, toe, sway bars, sidewall CA glue, surface, and track.
 
 signal setup_changed(rebuild_car: bool, rebuild_track: bool)
@@ -14,6 +13,7 @@ const USER_SETUP_PATH := "user://m_chassis_setup.json"
 const DIFF_OIL_OPTIONS: Array = [
 	{"label": "1,000 cSt (Very Open)", "cst": 1000.0, "spool": false},
 	{"label": "5,000 cSt (Light Oil)", "cst": 5000.0, "spool": false},
+	{"label": "10,000 cSt (Touring Rear Gear Diff)", "cst": 10000.0, "spool": false},
 	{"label": "30,000 cSt (Medium)", "cst": 30000.0, "spool": false},
 	{"label": "100,000 cSt (Thick / M-05 Club)", "cst": 100000.0, "spool": false},
 	{"label": "300,000 cSt (Heavy / M-07 Carpet)", "cst": 300000.0, "spool": false},
@@ -93,7 +93,7 @@ func _build_shell() -> void:
 	var hdr := HBoxContainer.new()
 	outer_vb.add_child(hdr)
 	var title := Label.new()
-	title.text = "PIT SETUP SHEET — M-CHASSIS & FWD"
+	title.text = "PIT SETUP SHEET"
 	title.clip_text = true
 	title.add_theme_font_size_override("font_size", 20)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -265,28 +265,19 @@ func _rebuild_controls() -> void:
 			setup_changed.emit(true, false)
 		)
 
-	var tire_ids: Array = rules["tires"]
-	var tire_labels: Array[String] = []
-	var ft_idx: int = 0
-	var rt_idx: int = 0
-	for i in range(tire_ids.size()):
-		var tid: String = tire_ids[i]
-		tire_labels.append(str(_cfg.tire_catalog.get(tid, {}).get("name", tid)))
-		if tid == _cfg.front_tire_id:
-			ft_idx = i
-		if tid == _cfg.rear_tire_id:
-			rt_idx = i
-
-	_add_dropdown("Front Tires", tire_labels, ft_idx, func(idx: int):
-		_cfg.apply_front_tire_preset(tire_ids[idx])
-		_update_summary()
-		setup_changed.emit(true, false)
-	)
-	_add_dropdown("Rear Tires", tire_labels, rt_idx, func(idx: int):
-		_cfg.apply_rear_tire_preset(tire_ids[idx])
-		_update_summary()
-		setup_changed.emit(true, false)
-	)
+	for is_front in [true, false]:
+		var tire_ids: Array = _cfg.get_legal_tires(is_front)
+		var tire_labels: Array[String] = []
+		for tid in tire_ids:
+			tire_labels.append(str(_cfg.tire_catalog[tid]["name"]))
+		_add_dropdown("Front Tires" if is_front else "Rear Tires", tire_labels, tire_ids.find(_cfg.front_tire_id if is_front else _cfg.rear_tire_id), func(idx: int):
+			if is_front:
+				_cfg.apply_front_tire_preset(tire_ids[idx])
+			else:
+				_cfg.apply_rear_tire_preset(tire_ids[idx])
+			_update_summary()
+			setup_changed.emit(true, false)
+		)
 	_add_slider("Tire Sauce (how well it works)", 0.0, 100.0, 5.0, _cfg.tire_sauce * 100.0, " %", func(v: float):
 		_cfg.tire_sauce = v * 0.01
 		setup_changed.emit(false, false)
@@ -327,28 +318,22 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(false, false)
 	)
 
-	var diff_labels: Array[String] = []
-	var diff_idx: int = 3
-	var best_err: float = 1e12
-	for i in range(DIFF_OIL_OPTIONS.size()):
-		diff_labels.append(DIFF_OIL_OPTIONS[i]["label"])
-		if _cfg.diff_spool and bool(DIFF_OIL_OPTIONS[i]["spool"]):
-			diff_idx = i
-			best_err = -1.0
-		elif not _cfg.diff_spool and not bool(DIFF_OIL_OPTIONS[i]["spool"]):
-			var err: float = abs(float(DIFF_OIL_OPTIONS[i]["cst"]) - _cfg.diff_oil_cst)
-			if err < best_err:
-				best_err = err
-				diff_idx = i
-	_add_dropdown("Front Differential" if _cfg.drivetrain == "FWD" else "Rear Differential", diff_labels, diff_idx, func(idx: int):
-		_cfg.diff_oil_cst = float(DIFF_OIL_OPTIONS[idx]["cst"])
-		_cfg.diff_spool = bool(DIFF_OIL_OPTIONS[idx]["spool"])
-		_update_summary()
-		setup_changed.emit(false, false)
+	if _cfg.drivetrain == "AWD":
+		_add_diff_dropdown("Front Diff / Spool", _cfg.front_diff_oil_cst, _cfg.front_diff_spool, func(cst: float, spool: bool):
+			_cfg.front_diff_oil_cst = cst
+			_cfg.front_diff_spool = spool
+		)
+	_add_diff_dropdown("Front Differential" if _cfg.drivetrain == "FWD" else "Rear Differential", _cfg.diff_oil_cst, _cfg.diff_spool, func(cst: float, spool: bool):
+		_cfg.diff_oil_cst = cst
+		_cfg.diff_spool = spool
 	)
 
 	_add_slider("ESC Drag Brake", 0.0, 40.0, 1.0, _cfg.esc_drag_brake * 100.0, "%", func(v: float):
 		_cfg.esc_drag_brake = v * 0.01
+		setup_changed.emit(false, false)
+	)
+	_add_slider("ESC Brake Strength", 10.0, 100.0, 5.0, _cfg.esc_brake_strength * 100.0, "%", func(v: float):
+		_cfg.esc_brake_strength = v * 0.01
 		setup_changed.emit(false, false)
 	)
 	_add_slider("ESC Punch", 30.0, 100.0, 5.0, _cfg.esc_punch * 100.0, "%", func(v: float):
@@ -380,7 +365,7 @@ func _rebuild_controls() -> void:
 		_cfg.front_spring = ChassisConfig.SPRING_ORDER[idx]
 		setup_changed.emit(false, false)
 	)
-	_add_dropdown("Rear Springs", sp_labels, rsp_idx, func(idx: int):
+	_add_dropdown("Side Springs (Rear Pod)" if _cfg.is_formula else "Rear Springs", sp_labels, rsp_idx, func(idx: int):
 		_cfg.rear_spring = ChassisConfig.SPRING_ORDER[idx]
 		setup_changed.emit(false, false)
 	)
@@ -413,26 +398,29 @@ func _rebuild_controls() -> void:
 		_cfg.camber_front_deg = v
 		setup_changed.emit(false, false)
 	)
-	_add_slider("Rear Camber", -3.0, 0.0, 0.5, _cfg.camber_rear_deg, "°", func(v: float):
-		_cfg.camber_rear_deg = v
-		setup_changed.emit(false, false)
-	)
+	if not _cfg.is_formula: # Rigid rear axle
+		_add_slider("Rear Camber", -3.0, 0.0, 0.5, _cfg.camber_rear_deg, "°", func(v: float):
+			_cfg.camber_rear_deg = v
+			setup_changed.emit(false, false)
+		)
 	_add_slider("Front Toe (- = Toe-Out)", -2.0, 1.0, 0.5, _cfg.toe_front_deg, "°", func(v: float):
 		_cfg.toe_front_deg = v
 		setup_changed.emit(false, false)
 	)
-	_add_slider("Rear Toe-In", 0.0, 3.5, 0.5, _cfg.toe_rear_deg, "°", func(v: float):
-		_cfg.toe_rear_deg = v
-		setup_changed.emit(false, false)
-	)
-	_add_slider("Front Sway Bar", 0.0, 100.0, 10.0, _cfg.swaybar_front * 100.0, "%", func(v: float):
-		_cfg.swaybar_front = v * 0.01
-		setup_changed.emit(false, false)
-	)
-	_add_slider("Rear Sway Bar", 0.0, 100.0, 10.0, _cfg.swaybar_rear * 100.0, "%", func(v: float):
-		_cfg.swaybar_rear = v * 0.01
-		setup_changed.emit(false, false)
-	)
+	if not _cfg.is_formula: # Rigid rear axle
+		_add_slider("Rear Toe-In", 0.0, 3.5, 0.5, _cfg.toe_rear_deg, "°", func(v: float):
+			_cfg.toe_rear_deg = v
+			setup_changed.emit(false, false)
+		)
+	if not _cfg.is_formula:
+		_add_slider("Front Sway Bar", 0.0, 100.0, 10.0, _cfg.swaybar_front * 100.0, "%", func(v: float):
+			_cfg.swaybar_front = v * 0.01
+			setup_changed.emit(false, false)
+		)
+		_add_slider("Rear Sway Bar", 0.0, 100.0, 10.0, _cfg.swaybar_rear * 100.0, "%", func(v: float):
+			_cfg.swaybar_rear = v * 0.01
+			setup_changed.emit(false, false)
+		)
 
 	_building = false
 
@@ -504,6 +492,23 @@ func _add_dropdown(label_text: String, items: Array[String], selected_idx: int, 
 			cb.call(idx)
 	)
 	hb.add_child(ob)
+
+
+func _add_diff_dropdown(label_text: String, oil_cst: float, spool: bool, apply: Callable) -> void:
+	var labels: Array[String] = []
+	var selected: int = 0
+	var best_err: float = INF
+	for i in range(DIFF_OIL_OPTIONS.size()):
+		var option: Dictionary = DIFF_OIL_OPTIONS[i]
+		labels.append(option["label"])
+		if bool(option["spool"]) == spool and abs(float(option["cst"]) - oil_cst) < best_err:
+			best_err = abs(float(option["cst"]) - oil_cst)
+			selected = i
+	_add_dropdown(label_text, labels, selected, func(idx: int):
+		apply.call(float(DIFF_OIL_OPTIONS[idx]["cst"]), bool(DIFF_OIL_OPTIONS[idx]["spool"]))
+		_update_summary()
+		setup_changed.emit(false, false)
+	)
 
 
 func _add_slider(label_text: String, mn: float, mx: float, step_val: float, current: float, suffix: String, cb: Callable) -> void:

@@ -166,7 +166,7 @@ static var _expanded: Dictionary = {}
 
 ## Every body id, shortest wheelbase first, then by name.
 static func get_ids() -> Array:
-	var ids: Array = ALL.keys() + BodyCatalog.ALL.keys()
+	var ids: Array = ALL.keys() + BodyCatalog.ALL.keys() + TouringBodies.ALL.keys() + FormulaBody.ALL.keys()
 	ids.sort_custom(func(a, b):
 		if get_fit_mm(a) != get_fit_mm(b):
 			return get_fit_mm(a) < get_fit_mm(b)
@@ -175,21 +175,36 @@ static func get_ids() -> Array:
 
 
 static func has(id: String) -> bool:
-	return ALL.has(id) or BodyCatalog.ALL.has(id)
+	return ALL.has(id) or not _get_compact(id).is_empty()
+
+
+## Entry of a body kept outside this file, or an empty dictionary.
+static func _get_compact(id: String) -> Dictionary:
+	for catalog in [BodyCatalog.ALL, TouringBodies.ALL, FormulaBody.ALL]:
+		if catalog.has(id):
+			return catalog[id]
+	return {}
+
+
+## "mini", "fwd_touring", "touring", "gt" or "formula".
+static func get_kind(id: String) -> String:
+	return "fwd_touring" if id == "touring_fwd" else str(_get_compact(id).get("kind", "mini"))
 
 
 static func get_display_name(id: String) -> String:
-	return ALL[id]["name"] if ALL.has(id) else BodyCatalog.ALL[id]["name"]
+	return ALL[id]["name"] if ALL.has(id) else _get_compact(id)["name"]
 
 
 ## Chassis wheelbase in mm the body is made for.
 static func get_fit_mm(id: String) -> float:
-	return ALL[id]["fits_mm"] if ALL.has(id) else float(BodyCatalog.ALL[id]["fits"])
+	return ALL[id]["fits_mm"] if ALL.has(id) else float(_get_compact(id)["fits"])
 
 
 static func get_spec(id: String) -> Dictionary:
+	if FormulaBody.ALL.has(id):
+		return FormulaBody.ALL[id]
 	if not _expanded.has(id):
-		var spec: Dictionary = ALL[id].duplicate() if ALL.has(id) else _expand(BodyCatalog.ALL[id])
+		var spec: Dictionary = ALL[id].duplicate() if ALL.has(id) else _expand(_get_compact(id))
 		if spec.has("open"): # Cockpit opening
 			spec["decals"] = spec["decals"] + [[TOP, 0, float(spec["open"][0]) + 650.0, 560, 520, 150, BLACK, 0]]
 		_expanded[id] = spec

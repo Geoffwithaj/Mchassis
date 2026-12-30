@@ -15,8 +15,6 @@ const SUBSTEP_DT := 0.002        # 500 Hz
 const GRAVITY := 9.81
 const MAX_FRAME_DT := 0.1        # Longest frame simulated in full (10 fps); slower frames run in slow motion
 const AIR_DENSITY := 1.225
-const DRAG_AREA := 0.0115        # Cd*A for 1:10 M-chassis hatchback (~0.55 * 0.021 m^2)
-const DOWNFORCE_AREA := 0.0045   # Subtle body/rear-wing aero at high speed
 
 var _accumulator: float = 0.0
 
@@ -42,6 +40,9 @@ var _camber: Array[float] = [0.0, 0.0]
 var _roll_center: Array[float] = [0.0, 0.0]
 var _bump_amp: float
 var _roll_res_coeff: float
+var _drag_area: float
+var _downforce_area: float
+var _rigid_rear: bool # Pan car: the rear wheels stay square to the ground as the chassis rolls
 var _tires: Array[TireModel] = [TireModel.new(), TireModel.new()]
 
 # Substep scratch buffers, reused to avoid allocating at 500 Hz
@@ -96,7 +97,7 @@ func _prepare(cfg: ChassisConfig) -> void:
 	_corner_local[3] = Vector3(_half_track, 0.0, b_rear)    # RR
 
 	var half_w: float = cfg.get_overall_width_m() * 0.5
-	var half_l: float = cfg.get_wheelbase_m() * 0.68
+	var half_l: float = cfg.get_half_length_m()
 	_bumper_local[0] = Vector3(-half_w, 0.0, -half_l)
 	_bumper_local[1] = Vector3(half_w, 0.0, -half_l)
 	_bumper_local[2] = Vector3(-half_w, 0.0, half_l)
@@ -118,6 +119,10 @@ func _prepare(cfg: ChassisConfig) -> void:
 			cfg.front_tire_data if is_front else cfg.rear_tire_data,
 			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip()
 		)
+	var aero: Array = cfg.get_aero()
+	_drag_area = aero[0]
+	_downforce_area = aero[1]
+	_rigid_rear = cfg.is_formula
 	_bump_amp = float(cfg.surface_data.get("bump_amplitude_mm", 0.2)) * 0.001
 	_roll_res_coeff = float(cfg.surface_data.get("rolling_resistance", 0.018))
 
@@ -303,6 +308,8 @@ func _substep(
 		# Positive roll_rad = car rolling left (right turn) -> left (outside) wheel tilts more positive
 		var roll_sign: float = 1.0 if is_left else -1.0
 		var eff_camber_deg: float = _camber[ax] + roll_sign * rad_to_deg(roll_rad) - cfg.camber_gain_deg_per_mm * bump_mm
+		if _rigid_rear and ax == 1:
+			eff_camber_deg = _camber[ax]
 
 		var tire: TireModel = _tires[ax]
 		tire.compute_forces(fz, v_long, v_lat, state.wheel_omega[i], eff_camber_deg, _grip[i])
@@ -341,8 +348,8 @@ func _substep(
 	var v_sq: float = state.velocity.length_squared()
 	if v_sq > 0.01:
 		var v_mag: float = sqrt(v_sq)
-		var f_drag: float = 0.5 * AIR_DENSITY * DRAG_AREA * v_sq
-		var f_down: float = 0.5 * AIR_DENSITY * DOWNFORCE_AREA * v_sq
+		var f_drag: float = 0.5 * AIR_DENSITY * _drag_area * v_sq
+		var f_down: float = 0.5 * AIR_DENSITY * _downforce_area * v_sq
 		total_force_w -= (state.velocity / v_mag) * f_drag
 		total_force_w -= up_w * f_down
 

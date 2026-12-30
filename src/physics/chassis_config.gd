@@ -15,6 +15,17 @@ const SPRING_RATES_N_PER_MM := {
 
 const SAUCE_MAX_GRIP_GAIN := 0.19  # Extra grip when the sauce works well
 
+const CHASSIS_FILES: Array[String] = ["res://data/chassis_presets.json", "res://data/chassis_touring.json", "res://data/chassis_formula.json"]
+
+# Drag area and downforce area (m^2) by body kind. Minis and FWD cars were tuned first; the rest are estimates
+const BODY_AERO := {
+	"mini": [0.0115, 0.0045],
+	"fwd_touring": [0.0115, 0.0045],
+	"touring": [0.0115, 0.0160],
+	"gt": [0.0125, 0.0080],
+	"formula": [0.0130, 0.0120]
+}
+
 const SPRING_ORDER: Array[String] = ["black", "red", "gold", "yellow", "white", "blue"]
 
 const SPRING_LABELS := {
@@ -44,6 +55,8 @@ var surface_id: String = "crc_black_carpet"
 # Active chassis properties
 var chassis_name: String = "Tamiya M-07 Concept / R"
 var drivetrain: String = "FWD"  # FWD, RWD, AWD
+var is_formula: bool = false    # Open-wheel pan car: rigid rear axle on side springs, narrow open body
+var length_mm: float = 0.0      # Bumper to bumper; 0 = in proportion to the wheelbase
 var wheelbase_options_mm: Array = [225.0, 239.0]
 var wheelbase_labels: Array = ["M (225mm)", "L (239mm)"]
 var pinion_options: Array = [16, 18, 20, 22, 24]
@@ -86,10 +99,13 @@ var camber_gain_deg_per_mm: float = 0.28
 
 # Tunable drivetrain & electronics
 var pinion_teeth: int = 20
-var diff_oil_cst: float = 300000.0    # 1000..1000000+, >= 2000000 = Spool
+var diff_oil_cst: float = 300000.0    # 1000..1000000+, >= 2000000 = Spool (the rear diff on 4WD cars)
+var front_diff_oil_cst: float = 2500000.0 # 4WD only
+var front_diff_spool: bool = true         # 4WD only
 var diff_spool: bool = false
 var diff_preload_nm: float = 0.025
 var esc_drag_brake: float = 0.12      # 0.0..0.40
+var esc_brake_strength: float = 1.0   # Full-trigger brake; rear-wheel braked formula cars run far less
 var esc_punch: float = 0.92           # 0.30..1.00
 var esc_reverse_enabled: bool = false # False = true RC Race Mode (Forward / Brake only, no reverse)
 var servo_speed_s60: float = 0.08     # seconds per 60 degrees
@@ -106,13 +122,30 @@ var surface_data: Dictionary = {}
 
 
 func load_catalogs() -> void:
-	chassis_catalog = _load_json("res://data/chassis_presets.json")
+	chassis_catalog = _load_chassis()
 	motor_catalog = _load_json("res://data/motor_presets.json")
 	tire_catalog = _load_json("res://data/tire_presets.json")
 	surface_catalog = _load_json("res://data/surface_presets.json")
 	class_catalog = _load_json("res://data/race_classes.json")
 	apply_class(class_id)
 	apply_surface_preset("crc_black_carpet")
+
+
+## All chassis files merged, each preset filled in from its "base" preset.
+func _load_chassis() -> Dictionary:
+	var raw: Dictionary = {}
+	for path in CHASSIS_FILES:
+		raw.merge(_load_json(path))
+	var out: Dictionary = {}
+	for id in raw:
+		var d: Dictionary = raw[id]
+		if d.get("abstract", false):
+			continue
+		if d.has("base"):
+			d = d.merged(raw[d["base"]])
+			d.erase("abstract")
+		out[id] = d
+	return out
 
 
 func _load_json(path: String) -> Dictionary:
@@ -140,7 +173,10 @@ func apply_class(id: String) -> void:
 	class_id = id
 	var rules: Dictionary = get_class_rules()
 	apply_chassis_preset(chassis_id if chassis_id in rules["chassis"] else rules["chassis"][0])
-	apply_motor_preset(motor_id if motor_id in rules["motors"] else rules["motors"][0])
+	if rules.has("default_motor"):
+		apply_motor_preset(rules["default_motor"])
+	else:
+		apply_motor_preset(motor_id if motor_id in rules["motors"] else rules["motors"][0])
 
 
 func get_legal_pinions() -> Array:
@@ -148,16 +184,29 @@ func get_legal_pinions() -> Array:
 	return pinion_options.filter(func(p): return int(p) <= max_pinion)
 
 
+## Tires the class allows that fit the wheels on this axle.
+func get_legal_tires(is_front: bool) -> Array:
+	return get_class_rules().get("tires", []).filter(func(t):
+		var d: Dictionary = tire_catalog.get(t, {})
+		return bool(d.get("formula", false)) == is_formula and str(d.get("axle", "front" if is_front else "rear")) == ("front" if is_front else "rear"))
+
+
 ## Bodies the class allows that are made for one of this chassis's wheelbases.
 func get_legal_bodies() -> Array:
 	var banned: Array = get_class_rules().get("banned_bodies", [])
+	var kinds: Array = get_class_rules().get("body_kinds", [])
 	return BodySpecs.get_ids().filter(func(b):
-		return not b in banned and wheelbase_options_mm.any(func(w): return abs(float(w) - BodySpecs.get_fit_mm(b)) < 1.0))
+		var kind: String = BodySpecs.get_kind(b)
+		if b in banned or (not kinds.is_empty() and not kind in kinds) or (kind == "formula") != is_formula:
+			return false
+		return is_formula or wheelbase_options_mm.any(func(w): return abs(float(w) - BodySpecs.get_fit_mm(b)) < 1.0))
 
 
 ## Fits a body, setting the wheelbase it is made for (or the nearest the chassis has).
 func apply_body(id: String) -> void:
 	body_style = BodyBuilder.resolve_body(id)
+	if is_formula: # Formula bodies are trimmed to suit any wheelbase
+		return
 	var fits: float = BodySpecs.get_fit_mm(body_style)
 	for option in wheelbase_options_mm:
 		if abs(float(option) - fits) < abs(wheelbase_mm - fits):
@@ -186,10 +235,10 @@ func _enforce_class() -> void:
 	if not body_style in get_legal_bodies():
 		var usual: String = str(chassis_catalog.get(chassis_id, {}).get("body_style", ""))
 		apply_body(usual if usual in get_legal_bodies() else get_legal_bodies()[0])
-	if not front_tire_id in rules["tires"]:
-		apply_front_tire_preset(rules["tires"][0])
-	if not rear_tire_id in rules["tires"]:
-		apply_rear_tire_preset(rules["tires"][0])
+	if not front_tire_id in get_legal_tires(true):
+		apply_front_tire_preset(get_legal_tires(true)[0])
+	if not rear_tire_id in get_legal_tires(false):
+		apply_rear_tire_preset(get_legal_tires(false)[0])
 	if not motor_id in rules["motors"]:
 		apply_motor_preset(rules["motors"][0])
 
@@ -201,6 +250,8 @@ func apply_chassis_preset(id: String) -> void:
 	var d: Dictionary = chassis_catalog[id]
 	chassis_name = str(d.get("name", id))
 	drivetrain = str(d.get("drivetrain", "FWD"))
+	is_formula = bool(d.get("formula", false))
+	length_mm = float(d.get("length_mm", 0.0))
 	wheelbase_options_mm = d.get("wheelbase_options_mm", [225.0])
 	wheelbase_labels = d.get("wheelbase_labels", ["M (225mm)"])
 	wheelbase_mm = float(d.get("default_wheelbase_mm", 225.0))
@@ -216,7 +267,7 @@ func apply_chassis_preset(id: String) -> void:
 	var isc: Array = d.get("inertia_scale", [1.0, 1.0, 1.0])
 	inertia_scale = Vector3(float(isc[0]), float(isc[1]), float(isc[2]))
 	internal_gear_numerator = float(d.get("internal_gear_numerator", 115.56))
-	pinion_options = d.get("pinion_options", [16, 18, 20])
+	pinion_options = d["pinion_options"] if d.has("pinion_options") else _get_pinion_range(d)
 	pinion_teeth = int(d.get("default_pinion", 20))
 
 	front_spring = str(d.get("default_front_spring", "yellow"))
@@ -235,6 +286,8 @@ func apply_chassis_preset(id: String) -> void:
 	swaybar_rear = float(d.get("default_swaybar_rear", 0.20))
 	diff_oil_cst = float(d.get("default_diff_oil_cst", 100000.0))
 	diff_spool = false
+	front_diff_oil_cst = float(d.get("default_front_diff_oil_cst", 2500000.0))
+	front_diff_spool = bool(d.get("default_front_diff_spool", false))
 	diff_preload_nm = float(d.get("default_diff_preload_nm", 0.02))
 	max_steer_deg = float(d.get("max_steer_deg", 28.0))
 	ackermann = float(d.get("ackermann", 0.38))
@@ -247,9 +300,10 @@ func apply_chassis_preset(id: String) -> void:
 	body_style = str(d.get("body_style", "vw_golf"))
 
 	var def_tire: String = str(d.get("default_tire_preset", "tamiya_60d_sgrip"))
-	apply_front_tire_preset(def_tire)
-	apply_rear_tire_preset(def_tire)
+	apply_front_tire_preset(str(d.get("default_front_tire", def_tire)))
+	apply_rear_tire_preset(str(d.get("default_rear_tire", def_tire)))
 	_apply_esc_defaults()
+	_gear_for_motor()
 
 	# In a spec class cars are built down to the weight limit
 	if class_id != "open":
@@ -263,6 +317,24 @@ func apply_motor_preset(id: String) -> void:
 	motor_id = id
 	motor_data = motor_catalog[id]
 	_apply_esc_defaults()
+	_gear_for_motor()
+
+
+## Every pinion that gives a final drive within the range the chassis is used with.
+func _get_pinion_range(d: Dictionary) -> Array:
+	var fdr_range: Array = d.get("pinion_fdr_range", [3.3, 9.5])
+	var largest: int = min(int(internal_gear_numerator / float(fdr_range[0])), int(d.get("max_pinion_fitted", 99)))
+	return range(int(ceil(internal_gear_numerator / float(fdr_range[1]))), largest + 1)
+
+
+## Touring and formula cars are geared to the motor, so a new motor gets its usual final drive.
+func _gear_for_motor() -> void:
+	if not chassis_catalog.get(chassis_id, {}).has("pinion_fdr_range"):
+		return
+	var target: float = float(motor_data.get("formula_fdr" if is_formula else "touring_fdr", 4.0))
+	for p in pinion_options:
+		if abs(internal_gear_numerator / float(p) - target) < abs(get_fdr() - target) or not pinion_teeth in pinion_options:
+			pinion_teeth = int(p)
 
 
 func _apply_esc_defaults() -> void:
@@ -270,6 +342,7 @@ func _apply_esc_defaults() -> void:
 	var scale: float = float(chassis_catalog.get(chassis_id, {}).get("drag_brake_scale", 1.0))
 	esc_drag_brake = float(motor_data.get("default_drag_brake", 0.12)) * scale
 	esc_punch = float(motor_data.get("default_punch", 0.92))
+	esc_brake_strength = float(chassis_catalog.get(chassis_id, {}).get("brake_strength", 1.0))
 
 
 func apply_front_tire_preset(id: String) -> void:
@@ -305,6 +378,15 @@ func get_track_width_m() -> float:
 
 func get_overall_width_m() -> float:
 	return overall_width_mm * 0.001
+
+
+func get_half_length_m() -> float:
+	return length_mm * 0.0005 if length_mm > 0.0 else get_wheelbase_m() * 0.68
+
+
+## Drag area and downforce area (m^2) of the fitted body.
+func get_aero() -> Array:
+	return BODY_AERO[BodySpecs.get_kind(body_style)]
 
 
 func get_front_axle_dist_m() -> float:
@@ -412,9 +494,12 @@ func to_setup_dict() -> Dictionary:
 		"swaybar_rear": swaybar_rear,
 		"diff_oil_cst": diff_oil_cst,
 		"diff_spool": diff_spool,
+		"front_diff_oil_cst": front_diff_oil_cst,
+		"front_diff_spool": front_diff_spool,
 		"diff_preload_nm": diff_preload_nm,
 		"esc_drag_brake": esc_drag_brake,
 		"esc_punch": esc_punch,
+		"esc_brake_strength": esc_brake_strength,
 		"esc_reverse_enabled": esc_reverse_enabled,
 		"servo_speed_s60": servo_speed_s60,
 		"front_sidewall_glue": front_sidewall_glue,
@@ -459,9 +544,12 @@ func from_setup_dict(d: Dictionary) -> void:
 	swaybar_rear = float(d.get("swaybar_rear", swaybar_rear))
 	diff_oil_cst = float(d.get("diff_oil_cst", diff_oil_cst))
 	diff_spool = bool(d.get("diff_spool", diff_spool))
+	front_diff_oil_cst = float(d.get("front_diff_oil_cst", front_diff_oil_cst))
+	front_diff_spool = bool(d.get("front_diff_spool", front_diff_spool))
 	diff_preload_nm = float(d.get("diff_preload_nm", diff_preload_nm))
 	esc_drag_brake = float(d.get("esc_drag_brake", esc_drag_brake))
 	esc_punch = float(d.get("esc_punch", esc_punch))
+	esc_brake_strength = float(d.get("esc_brake_strength", esc_brake_strength))
 	esc_reverse_enabled = bool(d.get("esc_reverse_enabled", esc_reverse_enabled))
 	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
