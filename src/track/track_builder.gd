@@ -12,6 +12,7 @@ const SHADOW_SHADER := preload("res://src/render/soft_shadow.gdshader")
 
 const WALL_H := 4.6
 const TUBE_ROWS: Array = [-7.5, -2.5, 2.2, 6.4]
+const HALL_TUBE_ROWS: Array = [-11.0, -5.5, 0.0, 5.5, 11.0]
 const PIPE_H := 0.085
 const PIPE_TILE := 1.5  # Metres of pipe in the pipe texture
 const CURB_TILE := 0.8  # Four red and four white blocks
@@ -38,7 +39,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	add_child(_track_root)
 	_parts.clear()
 	_ceiling_parts.clear()
-	_tubes = TUBE_ROWS if track.has_club_props else []
+	_tubes = TUBE_ROWS if track.has_club_props else ([] if track.has_grass else HALL_TUBE_ROWS)
 	_shadows = VenueMesh.new()
 
 	var stripe: Color = _color(surface_data.get("stripe_color", [0.92, 0.92, 0.94]))
@@ -58,6 +59,8 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	if track.has_club_props:
 		_add_carcar_hall(track)
 	else:
+		if not track.has_grass:
+			_add_plain_hall(track)
 		var apron := Vector2(track.half_width + 13.0, track.half_depth + 13.0)
 		_part("grime").quad(Vector3(-apron.x, -0.015, -apron.y), Vector3(apron.x * 2.0, 0, 0), Vector3(0, 0, apron.y * 2.0), Vector3.UP,
 			_color(surface_data.get("infield_color", [0.16, 0.18, 0.22])) * 1.9, Rect2(Vector2.ZERO, apron / 4.0))
@@ -99,8 +102,14 @@ static func _color(a: Array) -> Color:
 func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	var half := Vector2(track.half_width + 0.2, track.half_depth + 0.2)
 	var mesh := VenueMesh.new(_tubes)
-	mesh.quad(Vector3(-half.x, 0, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP,
-		_color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.6 if track.has_club_props else 0.0), Rect2(-half, half * 2.0))
+	if track.has_grass:
+		_add_lane(track, mesh, surface_data)
+	elif track.lane_half_width > 0.0: # Bare floor shows either side of the carpet lane
+		_part("floor").quad(Vector3(-half.x, -0.004, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP, Color(0.62, 0.62, 0.60), Rect2(Vector2.ZERO, half / 4.0))
+		mesh.ribbon(Array(track.centre_line), -track.lane_half_width, track.lane_half_width, 0.0, _color(surface_data.get("surface_color", [0.11, 0.12, 0.14])))
+	else:
+		mesh.quad(Vector3(-half.x, 0, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP,
+			_color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.6 if track.has_club_props else 0.0), Rect2(-half, half * 2.0))
 	var mat := ShaderMaterial.new()
 	mat.shader = SURFACE_SHADER
 	mat.set_shader_parameter("grain", load(TEXTURES % "carpet"))
@@ -108,6 +117,30 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	if surface_data.get("id", "") == "outdoor_asphalt":
 		mat.set_shader_parameter("grain_size", 1.6)
 	mesh.commit(_track_root, mat)
+
+
+## Asphalt with white edge lines and kerbs, laid over the grass.
+func _add_lane(track: TrackData, mesh: VenueMesh, surface_data: Dictionary) -> void:
+	var line: Array = Array(track.centre_line)
+	var w: float = track.lane_half_width
+	mesh.ribbon(line, -w, w, 0.0, _color(surface_data.get("surface_color", [0.22, 0.23, 0.24])))
+	for way in [-1.0, 1.0]:
+		_part().ribbon(line, way * (w - 0.09), way * (w - 0.02), 0.003, Color(0.86, 0.86, 0.84))
+		_part().ribbon(line, way * w, way * (w + TrackData.KERB_WIDTH), 0.004, Color(0.80, 0.14, 0.12),
+			track.kerbs[0 if way < 0.0 else 1], Color(0.92, 0.92, 0.90))
+
+
+## Plain walls round the carpet, clear of the drivers' stand.
+func _add_plain_hall(track: TrackData) -> void:
+	var x: float = track.half_width + 2.0
+	var z0: float = -track.half_depth - 2.0
+	var z1: float = track.half_depth + 5.0
+	var cream := Color(0.80, 0.80, 0.77)
+	var up := Vector3(0, WALL_H, 0)
+	_part("wall").quad(Vector3(-x, 0, z0), Vector3(x * 2.0, 0, 0), up, Vector3.BACK, cream, Rect2(0, 0, x / 3.5, 0.65))
+	_part("wall").quad(Vector3(-x, 0, z1), Vector3(x * 2.0, 0, 0), up, Vector3.FORWARD, cream, Rect2(0, 0, x / 3.5, 0.65))
+	for way in [-1.0, 1.0]:
+		_part("wall").quad(Vector3(x * way, 0, z0), Vector3(0, 0, z1 - z0), up, Vector3(-way, 0, 0), cream, Rect2(0, 0, (z1 - z0) / 7.0, 0.65))
 
 
 func _add_pipes(track: TrackData, stripe: Color) -> void:

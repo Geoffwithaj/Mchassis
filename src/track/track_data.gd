@@ -7,10 +7,12 @@ extends RefCounted
 const BARRIER_HALF_WIDTH := 0.045  # 90mm wide PVC / click-track divider boards
 
 const CARCAR_LAYOUTS_PATH := "res://data/carcar_layouts.json"
+const CIRCUITS_PATH := "res://data/circuits.json"
+const REPLACED_TRACKS := {"indoor_technical": "flowing_carpet", "club_flowing": "flowing_asphalt"} # Old ids
 const CURB_POINT_SPACING := 0.2    # Curved curbs are smoothed into straight pieces about this long (m)
 
-var track_id: String = "indoor_technical"
-var track_name: String = "Technical Indoor CRC Carpet"
+var track_id: String = ""
+var track_name: String = ""
 var default_surface_id: String = "crc_black_carpet"
 
 # Arena footprint (centered at origin)
@@ -53,6 +55,20 @@ var timing_gates: Array = []
 # Rough centre line round the lap, for the scripted driver in tools/ (may be empty)
 var driving_line: Array[Vector2] = []
 
+# Flowing circuits: a lane along a closed centre line
+const KERB_WIDTH := 0.32
+const KERB_HEIGHT := 0.008
+const KERB_MAX_RADIUS := 11.0 # Bends tighter than this get kerbs (m)
+const KERB_GRIP := 0.90
+const GRASS_GRIP := 0.55
+var centre_line := PackedVector2Array()
+var lane_half_width: float = 0.0
+var has_grass: bool = false
+var kerbs: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()] # Left and right, 0..1 at each point
+var _near_edge: bool = false   # The car is close enough to the lane's edge for kerbs or grass to matter
+var _lane_at: int = 0          # Centre line point nearest the car
+var _wheel_grip: float = 1.0   # From the last get_ground_height()
+
 # Optional club venue props (pit tables along far edge, safety cones along stand wall)
 var has_club_props: bool = false
 
@@ -60,32 +76,37 @@ var has_club_props: bool = false
 ## Every selectable circuit as {id, label}, club layouts first.
 static func list_tracks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var layouts: Dictionary = _load_carcar_layouts()
+	var layouts: Dictionary = _load_json(CARCAR_LAYOUTS_PATH)
 	for id in layouts:
 		out.append({"id": id, "label": layouts[id]["name"]})
-	out.append({"id": "indoor_technical", "label": "Technical Indoor CRC Carpet (24x14m)"})
-	out.append({"id": "club_flowing", "label": "Flowing Club Circuit (32x18m)"})
+	var circuits: Dictionary = _load_json(CIRCUITS_PATH)
+	for id in circuits:
+		if not id.begins_with("_"):
+			out.append({"id": id, "label": circuits[id]["name"]})
 	return out
 
 
 static func create_preset(id: String) -> TrackData:
 	var td := TrackData.new()
-	var layouts: Dictionary = _load_carcar_layouts()
+	var layouts: Dictionary = _load_json(CARCAR_LAYOUTS_PATH)
+	id = REPLACED_TRACKS.get(id, id)
 	if layouts.has(id):
 		td._build_carcar(id, layouts[id])
-	elif id == "club_flowing":
-		td._build_club_flowing()
 	else:
-		td._build_indoor_technical()
+		var circuits: Dictionary = _load_json(CIRCUITS_PATH)
+		if circuits.has(id):
+			td._build_circuit(id, circuits[id])
+		else:
+			td._build_carcar("carcar_a", layouts["carcar_a"])
 	td._compile_segments()
 	return td
 
 
-static func _load_carcar_layouts() -> Dictionary:
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(CARCAR_LAYOUTS_PATH))
+static func _load_json(path: String) -> Dictionary:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(parsed) == TYPE_DICTIONARY:
 		return parsed
-	push_error("Missing or invalid layouts file: %s" % CARCAR_LAYOUTS_PATH)
+	push_error("Missing or invalid layouts file: %s" % path)
 	return {}
 
 
@@ -159,180 +180,69 @@ static func _smooth(pts: Array[Vector2]) -> Array[Vector2]:
 	return out
 
 
-func _build_indoor_technical() -> void:
-	## Classic 24m x 14m technical indoor CRC black carpet circuit:
-	## - Front straight (left-to-right at z = +5.4m, directly in front of driver's stand)
-	## - Fast right sweeper -> back straight -> infield S-chicane -> technical hairpin -> final sweeper
-	track_id = "indoor_technical"
-	track_name = "Technical Indoor CRC Carpet (24x14m)"
-	default_surface_id = "crc_black_carpet"
+## A flowing circuit: a closed centre line with a lane of constant width. Indoors it runs between pipes; outdoors it has
+## kerbs to drive over and grass beyond them.
+func _build_circuit(id: String, d: Dictionary) -> void:
+	track_id = id
+	track_name = d["name"]
+	default_surface_id = d["surface"]
+	half_width = d["half_width"]
+	half_depth = d["half_depth"]
+	corner_chamfer = d["corner_chamfer"]
+	centre_line = PackedVector2Array(_points(d["centre"]))
+	driving_line = _points(d["centre"])
+	lane_half_width = d["lane_half_width"]
+	has_grass = not d["walls"]
+	var ahead: Vector2 = centre_line[1] - centre_line[0]
+	spawn_pos = Vector3(centre_line[0].x, 0.0, centre_line[0].y)
+	spawn_yaw_rad = atan2(-ahead.x, -ahead.y)
+	rostrum_pos = Vector3(0.0, 4.4 if has_grass else 3.2, half_depth + 1.6)
 
-	half_width = 12.0
-	half_depth = 7.0
-	corner_chamfer = 2.6
+	var sides: PackedVector2Array = VenueMesh.mitres(driving_line, true)
+	if has_grass:
+		_place_kerbs(sides)
+	else:
+		for way in [-1.0, 1.0]:
+			var edge: Array[Vector2] = []
+			for i in range(centre_line.size() + 1):
+				var k: int = i % centre_line.size()
+				edge.append(centre_line[k] + sides[k] * way * lane_half_width)
+			barrier_strips.append(edge)
 
-	spawn_pos = Vector3(-1.8, 0.0, 5.45)
-	spawn_yaw_rad = -PI * 0.5  # +X direction
-	rostrum_pos = Vector3(0.0, 3.0, 10.6)
-	rostrum_look_center = Vector3(0.0, 0.0, 0.0)
-
-	barrier_strips.clear()
-	apex_discs.clear()
-	direction_arrows.clear()
-	timing_gates.clear()
-
-	# 1. Main straight divider separating front straight (z ~ +5.4) from infield
-	barrier_strips.append([
-		Vector2(-8.4, 3.8),
-		Vector2(8.2, 3.8)
-	])
-
-	# 2. Right-side infield hairpin divider (creates fast T1-T2 sweeper then tight turn-in)
-	barrier_strips.append([
-		Vector2(8.2, 3.8),
-		Vector2(8.2, 0.5),
-		Vector2(4.6, 0.5),
-		Vector2(4.6, -2.6),
-		Vector2(7.6, -2.6)
-	])
-
-	# 3. Center S-chicane island
-	barrier_strips.append([
-		Vector2(1.4, -7.0),
-		Vector2(1.4, -1.8),
-		Vector2(-1.6, -1.8),
-		Vector2(-1.6, 0.8),
-		Vector2(1.4, 0.8)
-	])
-
-	# 4. Left infield hairpin peninsula (creates technical left-hander before main straight)
-	barrier_strips.append([
-		Vector2(-5.2, 3.8),
-		Vector2(-5.2, -2.8),
-		Vector2(-8.2, -2.8)
-	])
-
-	# 5. Back-left chicane stub
-	barrier_strips.append([
-		Vector2(-8.4, 3.8),
-		Vector2(-8.4, 0.8)
-	])
-
-	# Apex discs (smooth 13mm tall bright orange curbs at corner tips)
-	var disc_coords: Array[Vector2] = [
-		Vector2(8.2, 3.8),
-		Vector2(8.2, 0.5),
-		Vector2(4.6, 0.5),
-		Vector2(4.6, -2.6),
-		Vector2(7.6, -2.6),
-		Vector2(1.4, -1.8),
-		Vector2(-1.6, -1.8),
-		Vector2(-1.6, 0.8),
-		Vector2(1.4, 0.8),
-		Vector2(-5.2, -2.8),
-		Vector2(-8.2, -2.8),
-		Vector2(-8.4, 0.8),
-		Vector2(-8.4, 3.8)
-	]
-	for p in disc_coords:
-		apex_discs.append({"pos": p, "radius": 0.34, "height": 0.013})
-
-	# Painted directional chevrons along the racing line
-	direction_arrows.append({"pos": Vector2(0.5, 5.45), "dir": Vector2(1.0, 0.0)})
-	direction_arrows.append({"pos": Vector2(10.1, 0.2), "dir": Vector2(0.0, -1.0)})
-	direction_arrows.append({"pos": Vector2(5.2, -4.8), "dir": Vector2(-1.0, 0.0)})
-	direction_arrows.append({"pos": Vector2(3.0, -0.5), "dir": Vector2(0.0, 1.0)})
-	direction_arrows.append({"pos": Vector2(-3.4, -1.0), "dir": Vector2(0.0, -1.0)})
-	direction_arrows.append({"pos": Vector2(-10.1, 0.2), "dir": Vector2(0.0, 1.0)})
-
-	# Timing gates: 0 = Start/Finish, 1 = Sector 1 (back-right), 2 = Sector 2 (center), 3 = Sector 3 (back-left)
-	timing_gates.append({"a": Vector2(0.0, 3.8), "b": Vector2(0.0, 7.0), "forward": Vector2(1.0, 0.0)})
-	timing_gates.append({"a": Vector2(4.6, -7.0), "b": Vector2(4.6, -2.6), "forward": Vector2(-1.0, 0.0)})
-	timing_gates.append({"a": Vector2(-1.6, 0.8), "b": Vector2(-1.6, 3.8), "forward": Vector2(-1.0, 0.0)})
-	timing_gates.append({"a": Vector2(-12.0, 0.8), "b": Vector2(-8.4, 0.8), "forward": Vector2(0.0, 1.0)})
+	var count: int = centre_line.size()
+	var gates: int = 6
+	for g in range(gates):
+		# Start/finish a little ahead of the grid
+		var i: int = (4 + g * count / gates) % count
+		var reach: Vector2 = sides[i] * (lane_half_width + (KERB_WIDTH if has_grass else 0.0))
+		var way: Vector2 = (centre_line[(i + 1) % count] - centre_line[i]).normalized()
+		timing_gates.append({"a": centre_line[i] - reach, "b": centre_line[i] + reach, "forward": way})
+		var arrow: int = (i + count / gates / 2) % count
+		direction_arrows.append({"pos": centre_line[arrow], "dir": (centre_line[(arrow + 1) % count] - centre_line[arrow]).normalized()})
 
 
-func _build_club_flowing() -> void:
-	## Larger 32m x 18m flowing club track (great for outdoor asphalt or fast carpet):
-	## - Long 26m front straight for top-speed & gearing comparison (Silver Can / 21.5T / 17.5T)
-	## - Wide right-hand sweeper -> double-apex back chicane -> flowing left carousel
-	track_id = "club_flowing"
-	track_name = "Flowing Club Circuit (32x18m)"
-	default_surface_id = "outdoor_asphalt"
-
-	half_width = 16.0
-	half_depth = 9.0
-	corner_chamfer = 3.6
-
-	spawn_pos = Vector3(-2.5, 0.0, 7.0)
-	spawn_yaw_rad = -PI * 0.5  # +X
-	rostrum_pos = Vector3(0.0, 3.8, 13.8)
-	rostrum_look_center = Vector3(0.0, 0.0, 0.0)
-
-	barrier_strips.clear()
-	apex_discs.clear()
-	direction_arrows.clear()
-	timing_gates.clear()
-
-	# 1. Long main straight divider
-	barrier_strips.append([
-		Vector2(-11.8, 5.0),
-		Vector2(11.6, 5.0)
-	])
-
-	# 2. Fast right-side sweeper inner wall + sweeping chicane
-	barrier_strips.append([
-		Vector2(11.6, 5.0),
-		Vector2(11.6, -1.8),
-		Vector2(6.5, -3.5),
-		Vector2(2.2, -0.5),
-		Vector2(-2.2, -0.5),
-		Vector2(-6.5, -3.8)
-	])
-
-	# 3. Back wall chicane bump-in (creates fast flowing S-bends on the back stretch)
-	barrier_strips.append([
-		Vector2(6.2, -9.0),
-		Vector2(6.2, -6.4),
-		Vector2(1.8, -4.6),
-		Vector2(-2.4, -4.6)
-	])
-
-	# 4. Left sweeping carousel island
-	barrier_strips.append([
-		Vector2(-11.8, 5.0),
-		Vector2(-11.8, -1.5),
-		Vector2(-8.0, 1.5),
-		Vector2(-3.0, 1.5)
-	])
-
-	var disc_coords: Array[Vector2] = [
-		Vector2(11.6, 5.0),
-		Vector2(11.6, -1.8),
-		Vector2(6.5, -3.5),
-		Vector2(2.2, -0.5),
-		Vector2(-2.2, -0.5),
-		Vector2(-6.5, -3.8),
-		Vector2(6.2, -6.4),
-		Vector2(1.8, -4.6),
-		Vector2(-2.4, -4.6),
-		Vector2(-11.8, -1.5),
-		Vector2(-8.0, 1.5),
-		Vector2(-3.0, 1.5),
-		Vector2(-11.8, 5.0)
-	]
-	for p in disc_coords:
-		apex_discs.append({"pos": p, "radius": 0.42, "height": 0.015})
-
-	direction_arrows.append({"pos": Vector2(0.5, 7.0), "dir": Vector2(1.0, 0.0)})
-	direction_arrows.append({"pos": Vector2(13.8, 0.5), "dir": Vector2(0.0, -1.0)})
-	direction_arrows.append({"pos": Vector2(0.0, -2.5), "dir": Vector2(-1.0, 0.0)})
-	direction_arrows.append({"pos": Vector2(-13.8, 1.2), "dir": Vector2(0.0, 1.0)})
-
-	timing_gates.append({"a": Vector2(0.0, 5.0), "b": Vector2(0.0, 9.0), "forward": Vector2(1.0, 0.0)})
-	timing_gates.append({"a": Vector2(11.6, -1.8), "b": Vector2(16.0, -1.8), "forward": Vector2(0.0, -1.0)})
-	timing_gates.append({"a": Vector2(0.0, -4.6), "b": Vector2(0.0, -0.5), "forward": Vector2(-1.0, 0.0)})
-	timing_gates.append({"a": Vector2(-16.0, 1.5), "b": Vector2(-11.8, 1.5), "forward": Vector2(0.0, 1.0)})
+## Kerbs on the inside of every bend, and on the outside where cars run wide leaving it. Each point of the centre line
+## gets a left and a right height from 0 to 1, tapered at the ends.
+func _place_kerbs(sides: PackedVector2Array) -> void:
+	var n: int = centre_line.size()
+	var raw: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+	for way in range(2):
+		raw[way].resize(n)
+	for i in range(n):
+		var before: Vector2 = centre_line[i] - centre_line[i - 3]
+		var after: Vector2 = centre_line[(i + 3) % n] - centre_line[i]
+		var bend: float = before.angle_to(after) / (0.5 * (before.length() + after.length()))
+		if absf(bend) < 1.0 / KERB_MAX_RADIUS:
+			continue
+		var inside: int = 1 if sides[i].dot(after - before) > 0.0 else 0
+		raw[inside][i] = 1.0
+		for k in range(5, 10):
+			raw[1 - inside][(i + k) % n] = 1.0
+	for way in range(2):
+		var soft := PackedFloat32Array()
+		for i in range(n):
+			soft.append((raw[way][i - 1] + raw[way][i] + raw[way][(i + 1) % n]) / 3.0)
+		kerbs[way] = soft
 
 
 func _compile_segments() -> void:
@@ -392,11 +302,56 @@ func set_active_region(x: float, z: float, reach: float) -> void:
 				_active_points.append(seg["a"])
 			if not _active_points.has(seg["b"]):
 				_active_points.append(seg["b"])
+	if has_grass:
+		_near_edge = _follow_lane(p) + reach > lane_half_width
 	_near_bounds = abs(x) + reach > half_width - 0.1 or abs(z) + reach > half_depth - 0.1
 
 
+## Finds the centre line point nearest the car, looking near the last one first. Returns the distance to the line.
+func _follow_lane(p: Vector2) -> float:
+	var n: int = centre_line.size()
+	for span in [8, n / 2]:
+		var best: int = _lane_at
+		for k in range(-span, span + 1):
+			var i: int = posmod(_lane_at + k, n)
+			if p.distance_squared_to(centre_line[i]) < p.distance_squared_to(centre_line[best]):
+				best = i
+		_lane_at = best
+		if p.distance_to(centre_line[best]) < lane_half_width:
+			break
+	return p.distance_to(centre_line[_lane_at])
+
+
+## Kerb height at a wheel, remembering its grip for get_grip_scale().
+func _query_lane(p: Vector2) -> float:
+	var n: int = centre_line.size()
+	var best: float = INF
+	var at: int = 0
+	var along: float = 0.0
+	var side: int = 0
+	for k in range(-3, 3):
+		var i: int = posmod(_lane_at + k, n)
+		var a: Vector2 = centre_line[i]
+		var ab: Vector2 = centre_line[(i + 1) % n] - a
+		var t: float = clamp((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var off: Vector2 = p - a - ab * t
+		if off.length() < best:
+			best = off.length()
+			at = i
+			along = t
+			side = 1 if off.dot(ab.orthogonal()) > 0.0 else 0
+	_wheel_grip = 1.0
+	var over: float = (best - lane_half_width) / KERB_WIDTH
+	if over <= 0.0:
+		return 0.0
+	var kerb: float = lerp(kerbs[side][at], kerbs[side][(at + 1) % n], along) if over < 1.0 else 0.0
+	_wheel_grip = lerp(GRASS_GRIP, KERB_GRIP, kerb)
+	return KERB_HEIGHT * kerb * sin(over * PI) if over < 1.0 else 0.0
+
+
+## True when the ground near the car is not simply flat and even.
 func has_active_discs() -> bool:
-	return not _active_discs.is_empty()
+	return _near_edge or not _active_discs.is_empty()
 
 
 func get_active_wall_points() -> PackedVector2Array:
@@ -409,7 +364,7 @@ func has_active_walls() -> bool:
 
 func get_ground_height(x: float, z: float) -> float:
 	# Smooth dome elevation on circular apex discs (curbs)
-	var h: float = 0.0
+	var h: float = _query_lane(Vector2(x, z)) if _near_edge else 0.0
 	for disc in _active_discs:
 		var dp: Vector2 = disc["pos"]
 		var r: float = float(disc["radius"])
@@ -425,6 +380,8 @@ func get_ground_height(x: float, z: float) -> float:
 
 
 func get_grip_scale(x: float, z: float) -> float:
+	if _near_edge:
+		return _wheel_grip # Set by get_ground_height(), which is always asked first
 	# Slightly slicker plastic curb tops when riding right over an apex disc
 	for disc in _active_discs:
 		var dp: Vector2 = disc["pos"]
