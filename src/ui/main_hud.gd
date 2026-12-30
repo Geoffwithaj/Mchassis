@@ -2,7 +2,7 @@ class_name MainHUD
 extends CanvasLayer
 
 ## Live RC driving HUD: lap timer, speed/telemetry card, input monitor, quick buttons,
-## traction-roll/marshal alerts, and optional Android touch controls.
+## traction-roll/marshal alerts, and on-screen touch controls.
 
 signal setup_requested()
 signal calibration_requested()
@@ -24,11 +24,15 @@ var _bar_steer: ProgressBar
 var _bar_throttle: ProgressBar
 var _bar_brake: ProgressBar
 
-# Optional Android on-screen touch controls
-var _touch_container: Control
-var _touch_steer_slider: HSlider
-var _touch_throttle_slider: VSlider
-var touch_controls_enabled: bool = false
+var touch: TouchControls
+
+var _btn_setup: Button
+var _btn_reset: Button
+var _button_bar: HFlowContainer
+var _panel_telemetry: Control
+var _panel_inputs: Control
+var _lbl_live: Label        # Speed and frame rate, when there is no room for the telemetry panel
+var _show_keys: bool = true
 
 var _alert_timer: float = 0.0
 
@@ -74,24 +78,31 @@ func _build_ui() -> void:
 	_lbl_last_best.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88))
 	tl_vb.add_child(_lbl_last_best)
 
+	_lbl_live = Label.new()
+	_lbl_live.add_theme_font_size_override("font_size", 13)
+	_lbl_live.visible = false
+	tl_vb.add_child(_lbl_live)
+
 	# --- Top-Right: Quick Action Bar ---
-	var tr_hb := HBoxContainer.new()
+	var tr_hb := HFlowContainer.new()
+	_button_bar = tr_hb
 	tr_hb.anchor_left = 1.0
 	tr_hb.anchor_right = 1.0
-	tr_hb.offset_left = -640
+	tr_hb.offset_left = -600
 	tr_hb.offset_top = 14
 	tr_hb.offset_right = -14
 	tr_hb.offset_bottom = 54
-	tr_hb.alignment = BoxContainer.ALIGNMENT_END
-	tr_hb.add_theme_constant_override("separation", 6)
+	tr_hb.alignment = FlowContainer.ALIGNMENT_END
+	tr_hb.add_theme_constant_override("h_separation", 6)
+	tr_hb.add_theme_constant_override("v_separation", 6)
 	root.add_child(tr_hb)
 
-	var btn_setup := _make_btn("Pit Setup [Tab]", func(): setup_requested.emit())
+	_btn_setup = _make_btn("Pit Setup [Tab]", func(): setup_requested.emit())
 	var btn_cal := _make_btn("Radio Cal", func(): calibration_requested.emit())
 	_btn_cam = _make_btn("Cam: Stand [C]", func(): camera_cycle_requested.emit())
-	var btn_reset := _make_btn("Reset [R]", func(): reset_car_requested.emit())
+	_btn_reset = _make_btn("Reset [R]", func(): reset_car_requested.emit())
 	_btn_sound = _make_btn("Sound: ON", func(): sound_toggle_requested.emit())
-	for b in [btn_setup, btn_cal, _btn_cam, btn_reset, _btn_sound]:
+	for b in [_btn_setup, btn_cal, _btn_cam, _btn_reset, _btn_sound]:
 		tr_hb.add_child(b)
 
 	# --- Center-Top Alert Banner (New Best Lap / Traction Roll / Marshal) ---
@@ -117,6 +128,7 @@ func _build_ui() -> void:
 	bl_panel.offset_right = 344
 	bl_panel.offset_bottom = -14
 	root.add_child(bl_panel)
+	_panel_telemetry = bl_panel
 
 	var bl_vb := VBoxContainer.new()
 	bl_vb.add_theme_constant_override("separation", 3)
@@ -144,6 +156,7 @@ func _build_ui() -> void:
 	br_panel.offset_right = -14
 	br_panel.offset_bottom = -14
 	root.add_child(br_panel)
+	_panel_inputs = br_panel
 
 	var br_vb := VBoxContainer.new()
 	br_vb.add_theme_constant_override("separation", 4)
@@ -159,64 +172,39 @@ func _build_ui() -> void:
 	_bar_throttle = _add_labeled_bar(br_vb, "THR", 0.0, 100.0, 0.0)
 	_bar_brake = _add_labeled_bar(br_vb, "BRK", 0.0, 100.0, 0.0)
 
-	# --- Android Touch Controls Overlay (only shown on mobile when no USB radio connected) ---
-	_build_touch_controls(root)
+	touch = TouchControls.new()
+	root.add_child(touch)
+	root.move_child(touch, 0) # Behind the buttons and panels
 
 
-func _build_touch_controls(root: Control) -> void:
-	_touch_container = Control.new()
-	_touch_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_touch_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_touch_container.visible = false
-	root.add_child(_touch_container)
-
-	_touch_steer_slider = HSlider.new()
-	_touch_steer_slider.min_value = -1.0
-	_touch_steer_slider.max_value = 1.0
-	_touch_steer_slider.step = 0.01
-	_touch_steer_slider.value = 0.0
-	_touch_steer_slider.anchor_top = 1.0
-	_touch_steer_slider.anchor_bottom = 1.0
-	_touch_steer_slider.offset_left = 40
-	_touch_steer_slider.offset_top = -230
-	_touch_steer_slider.offset_right = 320
-	_touch_steer_slider.offset_bottom = -170
-	_touch_steer_slider.drag_ended.connect(func(_changed): _touch_steer_slider.value = 0.0)
-	_touch_container.add_child(_touch_steer_slider)
-
-	_touch_throttle_slider = VSlider.new()
-	_touch_throttle_slider.min_value = -1.0
-	_touch_throttle_slider.max_value = 1.0
-	_touch_throttle_slider.step = 0.01
-	_touch_throttle_slider.value = 0.0
-	_touch_throttle_slider.anchor_left = 1.0
-	_touch_throttle_slider.anchor_right = 1.0
-	_touch_throttle_slider.anchor_top = 1.0
-	_touch_throttle_slider.anchor_bottom = 1.0
-	_touch_throttle_slider.offset_left = -120
-	_touch_throttle_slider.offset_top = -360
-	_touch_throttle_slider.offset_right = -40
-	_touch_throttle_slider.offset_bottom = -140
-	_touch_throttle_slider.drag_ended.connect(func(_changed): _touch_throttle_slider.value = 0.0)
-	_touch_container.add_child(_touch_throttle_slider)
+## Fits the HUD to the screen. Touch sticks take the bottom corners, so the panels there make way.
+func apply_layout(portrait: bool, touch_mode: bool) -> void:
+	_panel_inputs.visible = not touch_mode and not portrait
+	_panel_telemetry.visible = not touch_mode
+	_lbl_live.visible = touch_mode
+	_show_keys = not touch_mode
+	_btn_setup.text = "Pit Setup" + _key("Tab")
+	_btn_reset.text = "Reset" + _key("R")
+	for b in _button_bar.get_children():
+		b.custom_minimum_size.y = 48.0 if touch_mode else 36.0
+	# Upright screens have the buttons under the lap timer, not beside it
+	_button_bar.anchor_left = 0.0 if portrait else 1.0
+	_button_bar.offset_left = 14.0 if portrait else -600.0
+	_button_bar.offset_top = 146.0 if portrait else 14.0
+	_button_bar.alignment = FlowContainer.ALIGNMENT_BEGIN if portrait else FlowContainer.ALIGNMENT_END
+	_lbl_alert.offset_top = 252.0 if portrait else (146.0 if touch_mode else 66.0)
+	_lbl_alert.offset_bottom = _lbl_alert.offset_top + 38.0
 
 
-func set_touch_enabled(enabled: bool) -> void:
-	touch_controls_enabled = enabled
-	if _touch_container != null:
-		_touch_container.visible = enabled
+func _key(k: String) -> String:
+	return " [%s]" % k if _show_keys else ""
 
 
 func push_touch_to_radio(radio: RadioInput) -> void:
-	if not touch_controls_enabled:
-		radio.touch_active = false
-		return
-	var sv: float = _touch_steer_slider.value
-	var tv: float = _touch_throttle_slider.value
-	radio.touch_active = (abs(sv) > 0.01 or abs(tv) > 0.01)
-	radio.touch_steer = sv
-	radio.touch_throttle = max(0.0, tv)
-	radio.touch_brake = max(0.0, -tv)
+	radio.touch_active = touch.active and touch.is_held()
+	radio.touch_steer = touch.steer
+	radio.touch_throttle = max(0.0, touch.drive)
+	radio.touch_brake = max(0.0, -touch.drive)
 
 
 func show_alert(msg: String, color: Color = Color(1.0, 0.80, 0.20), duration: float = 2.0) -> void:
@@ -240,7 +228,7 @@ func update_badge(cfg: ChassisConfig, track: TrackData) -> void:
 func set_camera_label(cam_name: String) -> void:
 	if _btn_cam != null:
 		var short_n: String = "Stand" if cam_name.begins_with("Driver") else ("Chase" if cam_name.begins_with("Chase") else "Top")
-		_btn_cam.text = "Cam: %s [C]" % short_n
+		_btn_cam.text = "Cam: %s" % short_n + _key("C")
 
 
 func set_sound_label(enabled: bool) -> void:
@@ -277,6 +265,11 @@ func _refresh_text(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, rad
 	]
 
 	_lbl_speed.text = "%4.1f km/h   |   %5d RPM" % [state.speed_kmh, int(state.motor_rpm)]
+
+	if _lbl_live.visible:
+		_lbl_live.text = "%.1f km/h   |   %d FPS" % [state.speed_kmh, int(Engine.get_frames_per_second())]
+	if not _panel_telemetry.visible:
+		return
 
 	var fl_slip_deg: float = abs(rad_to_deg(state.wheel_slip_angle[0]))
 	var fr_slip_deg: float = abs(rad_to_deg(state.wheel_slip_angle[1]))

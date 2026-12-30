@@ -44,6 +44,13 @@ func open_sheet(cfg: ChassisConfig, track_id: String) -> void:
 	visible = true
 
 
+## Narrows the panel on screens it would not fit.
+func fit_width(available: float) -> void:
+	var half: float = min(430.0, available * 0.5 - 8.0)
+	_panel.offset_left = -half
+	_panel.offset_right = half
+
+
 func close_sheet() -> void:
 	visible = false
 	closed.emit()
@@ -87,6 +94,7 @@ func _build_shell() -> void:
 	outer_vb.add_child(hdr)
 	var title := Label.new()
 	title.text = "PIT SETUP SHEET — M-CHASSIS & FWD"
+	title.clip_text = true
 	title.add_theme_font_size_override("font_size", 20)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title)
@@ -112,13 +120,14 @@ func _build_shell() -> void:
 	hdr.add_child(btn_reset)
 
 	var btn_close := Button.new()
-	btn_close.text = "Drive! [Tab]"
+	btn_close.text = "Drive!"
 	btn_close.pressed.connect(close_sheet)
 	hdr.add_child(btn_close)
 
 	_lbl_summary = Label.new()
 	_lbl_summary.add_theme_font_size_override("font_size", 13)
 	_lbl_summary.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0))
+	_lbl_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	outer_vb.add_child(_lbl_summary)
 
 	var scroll := ScrollContainer.new()
@@ -485,6 +494,8 @@ func _add_dropdown(label_text: String, items: Array[String], selected_idx: int, 
 
 	var ob := OptionButton.new()
 	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.fit_to_longest_item = false
+	ob.clip_text = true
 	for it in items:
 		ob.add_item(it)
 	ob.selected = clamp(selected_idx, 0, max(items.size() - 1, 0))
@@ -548,6 +559,7 @@ func _add_color_picker(label_text: String, current: Color, cb: Callable) -> void
 func _add_checkbox(label_text: String, checked: bool, cb: Callable) -> void:
 	var cb_node := CheckBox.new()
 	cb_node.text = label_text
+	cb_node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cb_node.button_pressed = checked
 	cb_node.toggled.connect(func(on: bool):
 		if not _building:

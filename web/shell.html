@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>M-Chassis RC simulator</title>
+<meta name="claude:search" content="A playable 3D radio-control car simulator of Tamiya M-chassis racing on an indoor carpet track. Drive with on-screen steering and throttle on a phone, or a keyboard or gamepad on a computer, race against the lap timer, and change the chassis, body, paint, tires and gearing in a pit setup sheet.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+$GODOT_HEAD_INCLUDE
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#17191c;color:#fff;font:16px/1.5 system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{display:block;outline:none;touch-action:none}
+#cover{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;box-sizing:border-box;text-align:center;background:#17191c;transition:background .4s}
+#cover.ready{background:#17191cb8;cursor:pointer}
+#cover[hidden]{display:none}
+h1{margin:0;font-size:clamp(28px,6vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+#kerb{width:min(320px,70vw);height:14px;border-radius:3px;background:#3b3f45;overflow:hidden}
+#bar{height:100%;width:0;background:repeating-linear-gradient(90deg,#e0262d 0 22px,#fff 22px 44px)}
+#go{display:none;min-height:52px;padding:0 38px;border:0;border-radius:8px;background:#e0262d;color:#fff;font:700 20px system-ui,sans-serif;cursor:pointer}
+#go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ready #go{display:block}.ready #kerb{display:none}
+p{margin:0;max-width:34em;color:#d5d9de}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This browser can't show the simulator.</canvas>
+<div id="cover">
+<h1>M-Chassis RC simulator</h1>
+<div id="kerb"><div id="bar"></div></div>
+<p id="note">Loading…</p>
+<button id="go" type="button">Drive</button>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+const config = $GODOT_CONFIG;
+const $ = id => document.getElementById(id);
+const cover = $('cover'), note = $('note');
+const coarse = matchMedia('(pointer: coarse)').matches;
+
+// The engine is stored compressed; unpack it while it downloads
+const plainFetch = window.fetch.bind(window);
+window.fetch = async (url, options) => {
+	if (!String(url.url || url).endsWith('.wasm')) return plainFetch(url, options);
+	const reply = await plainFetch('$GODOT_WASM_PACKED');
+	if (!reply.ok) return reply;
+	const [peek, body] = reply.body.tee();
+	const first = (await peek.getReader().read()).value;
+	// Some hosts have already unpacked it by now
+	const packed = first[0] === 0x1f && first[1] === 0x8b;
+	return new Response(packed ? body.pipeThrough(new DecompressionStream('gzip')) : body, {headers: {'Content-Type': 'application/wasm'}});
+};
+
+const fail = err => {
+	console.error(err);
+	$('kerb').hidden = true;
+	note.textContent = "The simulator couldn't start: " + (err && err.message || err);
+};
+const start = () => {
+	cover.hidden = true;
+	$('canvas').focus();
+	if (coarse && document.documentElement.requestFullscreen) {
+		document.documentElement.requestFullscreen()
+			.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+			.catch(() => {});
+	}
+};
+const missing = Engine.getMissingFeatures({threads: false});
+if (missing.length) fail(missing.join(', '));
+else new Engine(config).startGame({
+	onProgress: (now, total) => { if (total) $('bar').style.width = 100 * now / total + '%'; }
+}).then(() => {
+	cover.classList.add('ready');
+	note.textContent = coarse
+		? 'Slide your left thumb to steer. Slide your right thumb up for throttle, down for brake.'
+		: 'Drive with WASD or the arrow keys, a gamepad, or a USB radio. Tab opens the pit setup sheet.';
+	cover.addEventListener('click', start);
+	$('go').focus();
+}, fail);
+}
+</script>
+</body>
+</html>

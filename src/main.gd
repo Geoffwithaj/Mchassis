@@ -6,6 +6,7 @@ extends Node3D
 ## lap timer, live telemetry HUD, Tamiya-style pit setup sheet, and radio calibration wizard.
 
 const MARSHAL_AUTO_FLIP_SECONDS := 1.4
+const MAX_TOUCH_PIXELS := 1.3e6 # 3D resolution limit on phones and tablets
 
 var _cfg: ChassisConfig
 var _state: VehicleState
@@ -22,6 +23,7 @@ var _setup_ui: SetupSheetUI
 var _cal_ui: CalibrationUI
 var _sun: DirectionalLight3D
 var _world_env: WorldEnvironment
+var _touch_mode: bool = false
 
 
 func _ready() -> void:
@@ -65,16 +67,48 @@ func _ready() -> void:
 	_cal_ui = CalibrationUI.new()
 	add_child(_cal_ui)
 
-	# Auto-enable touch controls on Android when no USB-OTG radio is connected
-	if OS.has_feature("android") and _radio.get_connected_devices().is_empty():
-		_hud.set_touch_enabled(true)
+	# Phones and tablets get on-screen controls at once, anything else on its first touch
+	_touch_mode = OS.has_feature("android") or _is_touch_browser()
+	_hud.touch.touched.connect(_on_first_touch, CONNECT_ONE_SHOT)
+	get_window().size_changed.connect(_update_layout)
 
 	# Load default CARCAR club circuit & M-07 225mm 60D baseline
 	_load_track("carcar_a", true)
 	_car_node.rebuild_visuals(_cfg)
 	_reset_car_to_grid()
 	_hud.update_badge(_cfg, _track)
+	_update_layout()
+
+
+## True when the browser's main pointer is a finger. iPads pass for a Mac, so the platform name won't do.
+func _is_touch_browser() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var query: JavaScriptObject = JavaScriptBridge.get_interface("window").matchMedia("(pointer: coarse)")
+	return query != null and bool(query.matches)
+
+
+func _on_first_touch() -> void:
+	_touch_mode = true
+	_update_layout()
+
+
+## Scales the UI for the screen and picks the upright or sideways layout.
+func _update_layout() -> void:
+	var win := get_window()
+	var portrait: bool = win.size.x < win.size.y
+	if portrait:
+		win.content_scale_size = Vector2i(540, 960)
+	else:
+		win.content_scale_size = Vector2i(960, 540) if _touch_mode else Vector2i(1280, 720)
+	# Phone screens have far more pixels than the 3D view needs; the UI stays at full sharpness
+	var pixels: float = float(win.size.x) * float(win.size.y)
+	win.scaling_3d_scale = clamp(sqrt(MAX_TOUCH_PIXELS / max(pixels, 1.0)), 0.4, 1.0) if _touch_mode else 1.0
+	_camera.set_portrait(portrait)
+	_hud.apply_layout(portrait, _touch_mode)
 	_hud.set_camera_label(_camera.get_mode_name())
+	_setup_ui.fit_width(win.get_visible_rect().size.x)
+	_cal_ui.fit_width(win.get_visible_rect().size.x)
 
 
 func _setup_lighting() -> void:
@@ -203,9 +237,8 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 func _process(delta: float) -> void:
 	var ui_open: bool = _setup_ui.visible or _cal_ui.visible
 
-	# Toggle Android touch controls dynamically if USB-OTG adapter is plugged/unplugged
-	if OS.has_feature("android"):
-		_hud.set_touch_enabled(_radio.get_connected_devices().is_empty() and not ui_open)
+	# The on-screen controls give way to a USB radio or gamepad as soon as one is plugged in
+	_hud.touch.active = _touch_mode and not ui_open and _radio.get_connected_devices().is_empty()
 	_hud.push_touch_to_radio(_radio)
 
 	# Poll USB RC Transmitter / Keyboard / Touch

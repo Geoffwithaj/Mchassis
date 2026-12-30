@@ -22,6 +22,7 @@ var _bar_out_brk: ProgressBar
 var _tuning_sliders: Array[Dictionary] = []
 
 var _detect_mode: String = "" # "" | "steer" | "throttle"
+var _panel: PanelContainer
 var _baseline_axes: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 
@@ -43,6 +44,13 @@ func open_wizard(radio: RadioInput) -> void:
 		t["label"].text = "%.1f%%" % pct
 	visible = true
 	_refresh_labels()
+
+
+## Narrows the panel on screens it would not fit.
+func fit_width(available: float) -> void:
+	var half: float = min(380.0, available * 0.5 - 8.0)
+	_panel.offset_left = -half
+	_panel.offset_right = half
 
 
 func close_wizard() -> void:
@@ -90,13 +98,13 @@ func _build_ui() -> void:
 	bg.color = Color(0.02, 0.03, 0.05, 0.72)
 	add_child(bg)
 
-	var panel := PanelContainer.new()
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_top = 0.06
-	panel.anchor_bottom = 0.94
-	panel.offset_left = -380
-	panel.offset_right = 380
+	_panel = PanelContainer.new()
+	_panel.anchor_left = 0.5
+	_panel.anchor_right = 0.5
+	_panel.anchor_top = 0.06
+	_panel.anchor_bottom = 0.94
+	_panel.offset_left = -380
+	_panel.offset_right = 380
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.10, 0.14, 0.98)
 	sb.border_color = Color(0.95, 0.65, 0.18, 0.9)
@@ -106,12 +114,12 @@ func _build_ui() -> void:
 	sb.content_margin_right = 18
 	sb.content_margin_top = 14
 	sb.content_margin_bottom = 14
-	panel.add_theme_stylebox_override("panel", sb)
-	add_child(panel)
+	_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_panel)
 
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
+	_panel.add_child(scroll)
 
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -122,6 +130,7 @@ func _build_ui() -> void:
 	vb.add_child(hdr)
 	var title := Label.new()
 	title.text = "CONTROLLER & USB RC RADIO CALIBRATION"
+	title.clip_text = true
 	title.add_theme_font_size_override("font_size", 19)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title)

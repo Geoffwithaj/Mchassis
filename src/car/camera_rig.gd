@@ -35,6 +35,11 @@ func configure_for_track(track: TrackData) -> void:
 	_initialized = false
 
 
+## On upright screens the zoom follows the width, and the overhead view turns to run the carpet up the screen.
+func set_portrait(on: bool) -> void:
+	keep_aspect = Camera3D.KEEP_WIDTH if on else Camera3D.KEEP_HEIGHT
+
+
 func cycle_mode() -> String:
 	mode = (mode + 1) % 3
 	_initialized = false
@@ -85,8 +90,8 @@ func update_camera(state: VehicleState, dt: float) -> void:
 
 		Mode.OVERHEAD:
 			# Fixed height that fits the whole carpet at 16:9 and the 52 degree FOV below
-			var desired_pos := Vector3(0.0, _overhead_height, 1.5)
+			var desired_pos := Vector3(0.0, _overhead_height, 0.0 if keep_aspect == Camera3D.KEEP_WIDTH else 1.5)
 			global_position = global_position.lerp(desired_pos, 1.0 - exp(-6.0 * dt))
 			_smooth_target = _smooth_target.lerp(Vector3.ZERO, 1.0 - exp(-6.0 * dt))
-			look_at(_smooth_target, Vector3.UP)
+			look_at(_smooth_target, Vector3.RIGHT if keep_aspect == Camera3D.KEEP_WIDTH else Vector3.UP)
 			fov = lerp(fov, 52.0, 1.0 - exp(-8.0 * dt))
