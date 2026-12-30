@@ -14,6 +14,9 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
   - **Tamiya M-05 v2 Pro** (`S 210 / M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T/18T/20T` pinions)
   - **Tamiya M-06 Pro** (rear motor, **rear-wheel drive**, `S 210 / M 225 / L 239 mm`, `16T/18T/20T` pinions)
   - **Tamiya M-07 Concept / R** (`M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T–24T` pinions)
+  - **Tamiya M-08 Concept** (rear-midship motor, **rear-wheel drive**, `S 210 / M 225 / L 239 mm`, `17T–24T` pinions)
+  - **Tamiya M-03** (`S 210 / M 225 / L 239 mm`, default `S 210 mm`) and **M-04** (**rear-wheel drive**, `M 225 / L 239 mm`), up to `20T`
+  - **3Racing Sakura MG EVO** (`S 210 / M 225 / L 239 mm`, the club's `28/80` gears) and **Yeah Racing M-07 Conversion** (an M-07 that also takes `S 210 mm`), legal in both Mini classes
   - **1:10 FWD Touring ("Frontie")** (`257 mm` wheelbase, `188 mm` track, `63 mm` slicks)
   - **4WD touring** (27 kits: Awesomatix, Xray, Mugen, Schumacher, Yokomo, RC Maker, Xpress, 3Racing, Associated, Tamiya) in `data/chassis_touring.json`, with coupled axles and separate front and rear diffs
   - **Formula 1** (11 kits: Xray X1, Exotek, Roche, Schumacher Icon 2, Tamiya, Yokomo, Awesomatix) in `data/chassis_formula.json`: rear-wheel drive pan cars with a rigid rear axle

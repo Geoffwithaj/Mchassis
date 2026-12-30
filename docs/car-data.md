@@ -7,9 +7,9 @@ What the car numbers are based on, how the cars should behave, and how to check 
 | What | File |
 |---|---|
 | Chassis specs, gearing, default setups | `data/chassis_presets.json` |
-| Touring and formula kits | `data/chassis_touring.json`, `data/chassis_formula.json`. Each kit names a `base` preset and lists only what differs |
+| Touring and formula kits | `data/chassis_touring.json`, `data/chassis_formula.json`. Each kit names a `base` preset and lists only what differs. The newer Minis do the same with the M-05, M-06 or M-07 |
 | Motors / tires | `data/motor_presets.json`, `data/tire_presets.json` |
-| Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds`) |
+| Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds`). `max_pinion` is for Tamiya gears; a chassis with `fixed_gears` (the MG EVO's 28/80) is exempt |
 | Loading, saving and enforcing setups | `src/physics/chassis_config.gd` |
 | Setup sheet | `src/ui/setup_sheet_ui.gd` |
 | Bodies | `src/car/body_catalog.gd` (compact form, 32 cars) and `body_specs.gd` (full form, 6 cars). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, open-wheel cars in `formula_body.gd` |
@@ -35,6 +35,11 @@ From the owner's experience at the club. This matters more than any single numbe
 | M-06 front weight | 42% | **Estimate.** The only figure found was 31% on a modified long car |
 | Centre of gravity, M-05 / M-06 / M-07 | 30 / 29 / 26 mm | **Estimates** from part placement. A tilt test should tip an M-05 at about 65° and an M-07 at about 68° |
 | M-06 gearing | 5.8:1 on 20T | Tamiya |
+| M-08 | 42% front, 5.776:1 on 20T | Owners on rctech.net measured 43/57 and 42/58. Ratio published for the M-08R. Centre of gravity **assumed** the same as the M-07 |
+| M-03 | 210 mm, 138 mm tread, 5.8:1 | Tamiya. 58% front and 32 mm centre of gravity are **estimates**: the servo sits higher than on the M-05. Owners disagree on whether it rolls more easily |
+| M-04 | 144 mm track, 6.82:1 on 17T | Average of the 140 mm front and 148 mm rear published for the S2000 kit, which also gives the ratio. The 17T is worked out from it. Balance **assumed** the same as the M-06; 31 mm centre of gravity is an **estimate** |
+| MG EVO | 2:1 internal, 5.71:1 with 28/80 | 3Racing and the club rules. The rest is **assumed** the same as the M-07; a reviewer found it on par |
+| Yeah Racing M-07 conversion | 210, 225 or 239 mm | Shop listings. The rest is the M-07's, so it drives identically at the same wheelbase |
 | 21.5T motor | 2050 Kv at 7.8 V | Hobbywing's fixed-timing 21.5T, 115 W |
 | 2200Kv 18R motor | 2200 Kv, about 5% more torque | Kv from the class rule; torque **estimated** from a similar 130 W motor |
 | Sauce | up to +19% grip | **Estimate**, set to match the behaviour above |
@@ -71,7 +76,7 @@ The owner confirmed 1300 g for Touring Stock and 1350 g for Scale Spec GT in Dec
 
 Both Mini classes: open 55 or 60 series M-chassis tires, any body except touring cars, Tamiya gear sets only (no speed gears; 28/80 for the MG EVO), an idler-gear transmission (no direct drive), and 8.4 V maximum. The track is 84 x 36 ft of black CRC carpet.
 
-**Not in the sim yet:** M-03, M-04, M-08, MG EVO and the Yeah Racing conversion. Touring Modified and 1/12 are out of scope: the owner wants Touring Stock, USGT, M-chassis and Formula 1. Touring Modified was built and then removed, so its class and motors are in the git history.
+Every chassis the Mini rules list is in the sim. Touring Modified and 1/12 are out of scope: the owner wants Touring Stock, USGT, M-chassis and Formula 1. Touring Modified was built and then removed, so its class and motors are in the git history.
 
 ## Checking a change
 
@@ -95,8 +100,13 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 | USGT, X4 | 15.79 s |
 | Formula 1, X1 | 14.62 s |
 | M-06, 20T, Vintage, `speed=0.9` | 17.63 s |
+| M-08, 24T, Modern | 15.82 s |
+| MG EVO, 28/80, Modern / Vintage | 15.98 / 15.90 s |
+| Yeah Racing conversion, 24T Modern / 20T Vintage | 15.79 / 15.90 s |
+| M-03, 20T, Vintage | 15.90 s |
+| M-04, 20T, Vintage | 15.94 s |
 
-The driver is tuned for front-wheel drive, so the M-06 runs at a gentler pace.
+The driver is tuned for front-wheel drive. The rear-drive Minis lap cleanly at normal pace but hit the walls at `speed=1.15` with 0% or 50% sauce (M-08, M-06 and M-04), so don't judge them by pushed runs.
 
 Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.98 s, USGT (X4) 14.40 s, FWD touring 14.66 s. The formula car overshoots the planned speeds on the straights.
 
@@ -112,6 +122,8 @@ Reference when pushed. These lap times only compare one setup with another; the 
 | 100% | 1.15 | **rolls** | 13.87 s, briefly on two wheels |
 | 100% | 1.22 | **rolls** | **rolls** |
 
+The M-03 behaves like the M-05 (at 50% and 1.15 it spends longer on two wheels, 14.40 s). The MG EVO and the Yeah Racing conversion behave like the M-07. The M-08 rolls only where the M-07 does.
+
 Opening the throttle in a steady 5 m/s corner (`tools/spin_test.gd`, 60% steering, sauce 50%), largest slide angle:
 
 | Car | 40% | 60% | 80% | 100% throttle |
@@ -119,5 +131,7 @@ Opening the throttle in a steady 5 m/s corner (`tools/spin_test.gd`, 60% steerin
 | Touring Stock, X4 | 3° | 3° | 3° | 3° |
 | Formula 1, X1 | 1° | 2° | 2° | **spins** |
 | Vintage Mini, M-06 | 3° | 9° | 17° | **spins** |
+| Vintage Mini, M-04 | 4° | 11° | 17° | 27° |
+| Modern Mini, M-08, 20T | 1° | 1° | 1° | 2° |
 
 Losing grip there is expected with that power, or with only the rear wheels driven: drive and cornering force together pass the grip limit, the wheels spin up and side grip goes. The sudden step from almost no slide to a full spin is not a solver error (time steps ten times finer give the same angles within 1°). How sharply real tires let go on this carpet has not been measured, so treat that step as **unverified**.
