@@ -2,6 +2,8 @@
 
 December 30, 2026. Builds on `docs/sauce-width.md`. The starting widths and the setup sheet choice are in this branch. **The tire changes below are only suggested; no tire has been changed.**
 
+**The Mini grip proposals (+6% and +8%) are withdrawn.** They assumed the owner's real M-05 rolled with 1/4 to 1/2 of the front sauced. The owner thinks it was full width, and today's tires already do that: the M-05 rolls from 60% sauce at full width and pushes at 1/4 to 1/2. The tables are kept as a record. The F1 suggestion doesn't depend on this.
+
 ## Starting widths
 
 | Car | Owner's range | Starting value |
@@ -45,13 +47,13 @@ Resetting a car or picking another one uses its starting value. Setups saved wit
 | Icon 2, F104 | widths only | | 1.1, 1.0 | never | 72% |
 | | front tires +2% | 12.04, 12.15 | 1.0, 0.9 | never | 64% |
 
-## Suggested retune
+## Suggested retune (Mini part withdrawn)
 
 - **Mini tires: 6% more grip, front and rear** (60D S-Grip 1.04 to about 1.10), and the M-06's estimated centre of gravity from 29 to 30 mm. See below. This replaces the +8% first suggested, which left the M-05 pushing only mildly without sauce.
 - **F1 front tires: 2% more grip** (1.18 to about 1.20). Back to 60 to 64% throttle.
 - **Touring and USGT: nothing.** All five race cars and the TT-02 hold at 50 and 100% sauce, also at 1/2 width at 50%. Laps are about 0.1 s slower.
 
-## Mini proposal: +6%
+## Mini proposal: +6% (withdrawn)
 
 | Car | Lap | Behind the X4 (10.84 s) | Push, no sauce | Push, 50% | Rolls from | On throttle, 50% |
 |---|---|---|---|---|---|---|
