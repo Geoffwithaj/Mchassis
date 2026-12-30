@@ -7,6 +7,10 @@ extends RefCounted
 
 const SAVE_PATH := "user://radio_calibration.json"
 
+## Godot before 4.4 sends a browser gamepad's triggers as axes 6 and 7 but its own mapping expects buttons, so they do
+## nothing. This is that mapping with the triggers corrected. The + means 0 to 1; without it they rest at half.
+const WEB_PAD_MAPPING := "standard,Standard Gamepad Mapping,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:+a6,righttrigger:+a7,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,back:b8,start:b9,leftstick:b10,rightstick:b11,dpup:b12,dpdown:b13,dpleft:b14,dpright:b15,guide:b16,platform:Web"
+
 # Active calibrated outputs
 var steer: float = 0.0       # [-1 = Full Left, +1 = Full Right]
 var throttle: float = 0.0    # [0..1]
@@ -104,6 +108,11 @@ func save_calibration() -> void:
 	if f != null:
 		f.store_string(JSON.stringify(d, "\t"))
 		f.close()
+
+
+static func fix_web_triggers() -> void:
+	if OS.has_feature("web") and Engine.get_version_info()["hex"] < 0x040400:
+		Input.add_joy_mapping(WEB_PAD_MAPPING, true)
 
 
 ## Stores a captured endpoint exactly as the axis read it. Any invert flag is first folded into the

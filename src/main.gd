@@ -37,6 +37,7 @@ func _ready() -> void:
 	_solver = RCPhysicsSolver.new()
 	_lap_timer = LapTimer.new()
 
+	RadioInput.fix_web_triggers()
 	_radio = RadioInput.new()
 	_radio.load_calibration()
 
