@@ -87,4 +87,6 @@ Papers with 1/10 cars measured on real floors: [MAP](https://arxiv.org/pdf/2209.
 
 - The owner's real M-05 "was easy to make trade ends until I dialed back the steering". The sim's M-05 pushes and can't be made to spin by lifting off, braking or flicking at 4 to 6 m/s (tested on 6aaf96d). Look at this again after the force fix, and before any more Mini tuning.
 - When: "it could just do it on fast corners turning in hard", and dialing steering back "a little" cured it. So the target is: full steering at fast-corner speed can spin it, slightly less mostly doesn't, and slow corners don't. Unknown: throttle at the time, and how the tires were sauced.
+- Sauce affected it too ("seemed to be effected by sauce etc"), direction not yet known. The sim sauces the rears at the same strength as the fronts, so it can't show rears that have less bite than the fronts.
+- The force fix doesn't cure it: retested on 6f01549, still no spin up to top speed.
 - The owner hasn't driven their M-07 on the track, so there is no real comparison for it yet.
