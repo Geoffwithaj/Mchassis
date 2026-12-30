@@ -29,3 +29,17 @@ Idea: keep "how well it works" as one slider, and add a front width choice (none
 - The FWD touring car is 5% behind Touring Stock; the club shows 12%.
 - Reword the orange "Inside Wheel Lift (Traction Roll Limit)" alert. It shows when any one wheel is nearly unloaded, not when the car is about to go over.
 - Tilt test and circle test at the club would replace the biggest guesses.
+
+## 3. Parked: rally
+
+The owner's idea, for a later update: a rally style dirt track for AWD Tamiya rally cars. Parked at their request, so don't start it until they ask.
+
+What it would probably need:
+
+- A loose surface. Today's tires are tuned for carpet and asphalt; on dirt, grip builds with more slip and the car slides far more.
+- Bumps, and maybe crests and jumps. Tracks are flat apart from curbs, so this is likely the biggest job.
+- AWD rally cars with longer suspension travel, more ride height and treaded tires. Tamiya's TT-02 (already in the sim as the Type-SR) and XV-02 are places to start; check both.
+- Rally bodies at 1:10 touring size. The Mini bodies already include a few rally cars.
+- A dirt look, and perhaps dust.
+
+Ask first: which cars, and a lap circuit or a point to point stage?
