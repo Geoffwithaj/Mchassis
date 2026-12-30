@@ -229,9 +229,9 @@ func _enforce_class() -> void:
 	mass_kg = max(mass_kg, get_min_mass_kg())
 	ride_height_front_mm = max(ride_height_front_mm, get_min_ride_height_mm())
 	ride_height_rear_mm = max(ride_height_rear_mm, get_min_ride_height_mm())
-	var pinions: Array = get_legal_pinions()
-	if not pinion_teeth in pinions.map(func(p): return int(p)):
-		pinion_teeth = int(pinions.back())
+	var pinions: Array = get_legal_pinions().map(func(p): return int(p))
+	if not pinion_teeth in pinions: # Nearest size, the larger of two equally near
+		pinion_teeth = pinions.reduce(func(best, p): return p if abs(p - pinion_teeth) <= abs(best - pinion_teeth) else best)
 	if not body_style in get_legal_bodies():
 		var usual: String = str(chassis_catalog.get(chassis_id, {}).get("body_style", ""))
 		apply_body(usual if usual in get_legal_bodies() else get_legal_bodies()[0])

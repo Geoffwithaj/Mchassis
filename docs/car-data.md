@@ -31,15 +31,15 @@ From the owner's experience at the club. This matters more than any single numbe
 |---|---|---|
 | M-chassis track width | 138 mm | Tamiya's published tread. The 165 mm figure is overall width; using it as track width made the cars impossible to roll. |
 | M-05 front weight | 57% | Owner builds at 55, 57 and 58% |
-| M-07 front weight | 55% | An owner's estimate |
+| M-07 front weight | 55% | An owner's estimate. One owner is reported to have measured both the M-05 and the M-07 at about 55:45 |
 | M-06 front weight | 42% | **Estimate.** The only figure found was 31% on a modified long car |
 | Centre of gravity, M-05 / M-06 / M-07 | 30 / 29 / 26 mm | **Estimates** from part placement. A tilt test should tip an M-05 at about 65° and an M-07 at about 68° |
 | M-06 gearing | 5.8:1 on 20T | Tamiya |
-| M-08 | 42% front, 5.776:1 on 20T | Owners on rctech.net measured 43/57 and 42/58. Ratio published for the M-08R. Centre of gravity **assumed** the same as the M-07 |
+| M-08 | 42% front, 5.776:1 on 20T | Owners on rctech.net measured 43/57 and 42/58. Ratio published for the M-08R. Centre of gravity **assumed** the same as the M-07. Pinions 17T to 24T: Tamiya is reported to list eight ratios |
 | M-03 | 210 mm, 138 mm tread, 5.8:1 | Tamiya. 58% front and 32 mm centre of gravity are **estimates**: the servo sits higher than on the M-05. Owners disagree on whether it rolls more easily |
-| M-04 | 144 mm track, 6.82:1 on 17T | Average of the 140 mm front and 148 mm rear published for the S2000 kit, which also gives the ratio. The 17T is worked out from it. Balance **assumed** the same as the M-06; 31 mm centre of gravity is an **estimate** |
-| MG EVO | 2:1 internal, 5.71:1 with 28/80 | 3Racing and the club rules. The rest is **assumed** the same as the M-07; a reviewer found it on par |
-| Yeah Racing M-07 conversion | 210, 225 or 239 mm | Shop listings. The rest is the M-07's, so it drives identically at the same wheelbase |
+| M-04 | 144 mm track, 172 mm wide; 17T, 19T or 21T | Track is the average of the 140 mm front and 148 mm rear published for the S2000 kit. Width is the rear tread plus a 24 mm tire; Tamiya is reported to list 177 mm (S2000) and 179 mm (BMW), which may include the body. Pinions are reported from the [M-04L manual](https://www.tamiya.com/cms/english/rc/rcmanual/m04l.pdf): fixed positions giving 6.82, 6.10 and 5.52:1. Balance **assumed** the same as the M-06; 31 mm centre of gravity is an **estimate** |
+| MG EVO | 2:1 internal, 5.71:1 with 28/80 | 3Racing and the club rules. The rest is **assumed** the same as the M-07; a reviewer found it on par. Reported from the kit, not used yet: front and rear anti-roll bars of 1.1 and 1.2 mm (which end is which is unknown) and 500,000 cSt diff oil |
+| Yeah Racing CK-M07R | 210, 225 or 239 mm | Shop listings. The carbon kit with a sealed gear diff; the CK-M07S is nylon, without the diff. The rest is the M-07's, so it drives identically at the same wheelbase |
 | 21.5T motor | 2050 Kv at 7.8 V | Hobbywing's fixed-timing 21.5T, 115 W |
 | 2200Kv 18R motor | 2200 Kv, about 5% more torque | Kv from the class rule; torque **estimated** from a similar 130 W motor |
 | Sauce | up to +19% grip | **Estimate**, set to match the behaviour above |
@@ -52,6 +52,9 @@ From the owner's experience at the club. This matters more than any single numbe
 | Starting gear ratios | 3.65 for 21.5T touring, 2.4 for 25.5T F1 | Published starting points (sodialed.com, Reedy) |
 | USGT and F1 tire grip, body downforce | | **Estimates** |
 
+- No source was found for centre of gravity, spring rates, steering angle or roll centres on any Mini.
+- Reported, not used by the sim: the M-07 is 332 mm long and the M-08 319 mm, and one M-08 owner needed about 113 g of ballast to reach 1200 g.
+- "Reported" means the figure came from the owner's research document (December 2026) and the original page has not been opened here.
 - The owner once measured a car close to 50-50 front to rear; which car isn't known. The Front Weight slider covers it.
 - Bodies affect handling through the wheelbase they fit and the drag and downforce of their kind (`BODY_AERO`). Individual shapes and weights are not modelled.
 - 4WD cars turn both axles at the same average speed, each with its own diff or spool. Formula cars have a rigid rear axle and brake with the rear wheels only, so their ESC brake strength starts at 40%; at 50% they spin when braking in a turn.
@@ -104,7 +107,7 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 | MG EVO, 28/80, Modern / Vintage (`line=20t`) | 15.98 / 15.90 s |
 | Yeah Racing conversion, 24T Modern / 20T Vintage | 15.79 / 15.90 s |
 | M-03, 20T, Vintage | 15.90 s |
-| M-04, 20T, Vintage | 15.94 s |
+| M-04, 19T, Vintage | 15.98 s |
 
 The driver is tuned for front-wheel drive. The rear-drive Minis lap cleanly at normal pace but hit the walls at `speed=1.15` with 0% or 50% sauce (M-08, M-06 and M-04), so don't judge them by pushed runs.
 
@@ -120,10 +123,10 @@ Each Mini's own quickest clean lap (`tools/pace_test.gd`, sauce 50%), before any
 | Yeah Racing conversion, 24T | 13.08 s | Yeah Racing conversion, 20T | 13.13 s |
 | MG EVO, 28/80 | 13.24 s | M-05, 20T | 13.24 s |
 | M-08, 24T | 13.66 s | M-03, 20T | 13.35 s |
-| M-08, 20T | 13.86 s | M-06, 20T | 13.77 s |
-| | | M-04, 20T | 13.80 s |
+| M-08, 22T | 13.74 s | M-06, 20T | 13.77 s |
+| M-08, 20T | 13.86 s | M-04, 19T | 13.88 s |
 
-The rear-drive cars are 4 to 5% slower than the quickest front-drive car in their class. Whether that is true at the club isn't known.
+The rear-drive cars are 4 to 6% slower than the quickest front-drive car in their class. Whether that is true at the club isn't known.
 
 Reference when pushed. These lap times only compare one setup with another; the behaviour is what to keep:
 
@@ -144,7 +147,7 @@ Opening the throttle in a steady 5 m/s corner (`tools/spin_test.gd`, 60% steerin
 | Touring Stock, X4 | 3° | 3° | 3° | 3° |
 | Formula 1, X1 | 1° | 2° | 2° | **spins** |
 | Vintage Mini, M-06 | 3° | 9° | 17° | **spins** |
-| Vintage Mini, M-04 | 4° | 11° | 17° | 27° |
+| Vintage Mini, M-04, 19T | 3° | 8° | 13° | 18° |
 | Modern Mini, M-08, 20T | 1° | 1° | 1° | 2° |
 
 Losing grip there is expected with that power, or with only the rear wheels driven: drive and cornering force together pass the grip limit, the wheels spin up and side grip goes. The sudden step from almost no slide to a full spin is not a solver error (time steps ten times finer give the same angles within 1°). How sharply real tires let go on this carpet has not been measured, so treat that step as **unverified**.
