@@ -9,7 +9,7 @@ What the car numbers are based on, how the cars should behave, and how to check 
 | Chassis specs, gearing, default setups | `data/chassis_presets.json` |
 | Touring and formula kits | `data/chassis_touring.json`, `data/chassis_formula.json`. Each kit names a `base` preset and lists only what differs. The newer Minis do the same with the M-05, M-06 or M-07 |
 | Motors / tires | `data/motor_presets.json`, `data/tire_presets.json` |
-| Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds`). `max_pinion` is for Tamiya gears; a chassis with `fixed_gears` (the MG EVO's 28/80) is exempt |
+| Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds`, and optional `car_setups` for starting a car differently in one class, such as `"car_setups": {"x4": {"default_front_spring": "white"}}`). Open allows 800 g and 3 mm. `max_pinion` is for Tamiya gears; a chassis with `fixed_gears` (the MG EVO's 28/80) is exempt |
 | Loading, saving and enforcing setups | `src/physics/chassis_config.gd` |
 | Setup sheet | `src/ui/setup_sheet_ui.gd` |
 | Bodies | `src/car/body_catalog.gd` (compact form, 32 cars) and `body_specs.gd` (full form, 6 cars). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, open-wheel cars in `formula_body.gd` |
@@ -24,6 +24,26 @@ From the owner's experience at the club. This matters more than any single numbe
 - The owner's M-05 either pushed a lot in corners or rolled. When the sauce worked well it rolled; when it didn't, it slid.
 - Everyone glues sidewalls and typically uses sauce, so glue is on by default and sauce starts at 50%.
 - Published reports on M-05 against M-07 lap times are split, so the M-05 is not slowed artificially. It should be harder to drive, not simply slower.
+
+**Touring, USGT and Formula 1** should not traction roll in normal hard driving. In the owner's words: "Traction roll should be a thing on the m chassis, but doesn't seem as common on the others." At the limit they should mostly push or slide; rolling should be rare, not impossible.
+
+How the classes compare, also in the owner's words: "I think the reputation is that the m chassis are challenging because they're less sorted, with the m05 and m06 being far more likely to roll. The touring cars are fast but much more stable with much more grip. Due in no small part to the AWD. The F1 cars are twitchy and hard to drive, in spite of being fast. They're grippy but easy to spin."
+
+The owner doesn't think anyone really runs the TT-02 in Touring Stock and wouldn't be surprised if it rolled more, so it isn't tuned to stop that.
+
+Checked in the sim in December 2026, in a steady corner at 5 m/s:
+
+| Car | Rolls from | Throttle floored mid-corner, 50% sauce |
+|---|---|---|
+| M-05, 20T | 60% sauce, 1.52 g | Holds, 7 degree slide |
+| M-06, 20T | 60% sauce, 1.49 g | Spins |
+| M-07, 24T | 80% sauce, 1.60 g | Holds, 2 degree slide |
+| M-08, 24T | 80% sauce, 1.55 g | 12 degree slide; spins from 60% sauce |
+| X4 | Doesn't roll | Holds, 5 degree slide |
+| X4 with rear drive only (a test, not a real car) | Doesn't roll | Spins |
+| F1 X1 | Doesn't roll | Spins |
+
+So the order is right, but the M-05 and M-06 are only somewhat more likely to roll than the M-07 and M-08, not "far more". No car spun or rolled on lifting off the throttle.
 
 ## Where the numbers come from
 
@@ -40,6 +60,7 @@ From the owner's experience at the club. This matters more than any single numbe
 | Yeah Racing CK-M07R | 210, 225 or 239 mm | Shop listings. The carbon kit with a sealed gear diff; the CK-M07S is nylon, without the diff. The rest is the M-07's, so it drives identically at the same wheelbase |
 | 21.5T motor | 2050 Kv at 7.8 V | Hobbywing's fixed-timing 21.5T, 115 W |
 | 2200Kv 18R motor | 2200 Kv, about 5% more torque | Kv from the class rule; torque **estimated** from a similar 130 W motor |
+| Touring and USGT tire grip and sidewall tuck | 1.84 and 1.44; 0.24 and 0.45 | **Judgement** from the trial in `grip-trial.md`: an X4 holds about 2.1 g. No measurement found |
 | Sauce | up to +19% grip | **Estimate**, set to match the behaviour above |
 | `fwd_tc` chassis, 17.5T, silver can, tire curves, springs | | **Never checked** against a source. The 17 mm centre of gravity on `fwd_tc` looks too low |
 
@@ -117,10 +138,10 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 | M-07, 24T, Modern | 15.79 s |
 | M-07, 20T, Modern | 15.99 s |
 | M-05, 20T, Vintage | 15.87 s |
-| FWD touring, 26T | 15.69 s |
-| Touring Stock, X4 | 15.69 s |
-| USGT, X4 | 15.79 s |
-| Formula 1, X1 | 14.62 s |
+| FWD touring, 26T | 15.61 s |
+| Touring Stock, X4 | 15.60 s |
+| USGT, X4 | 15.63 s |
+| Formula 1, X1 | 14.21 s |
 | M-06, 20T, Vintage, `speed=0.9` | 17.63 s |
 | M-08, 24T, Modern | 15.82 s |
 | MG EVO, 28/80, Modern / Vintage (`line=20t`) | 15.98 / 15.90 s |
@@ -128,9 +149,9 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 
 The driver is tuned for front-wheel drive. The rear-drive Minis lap cleanly at normal pace but hit the walls at `speed=1.15` with 0% or 50% sauce (M-08 and M-06), so don't judge them by pushed runs.
 
-Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.98 s, USGT (X4) 14.40 s, FWD touring 14.66 s. The formula car overshoots the planned speeds on the straights.
+Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.58 s, USGT (X4) 13.62 s, FWD touring (26T) 13.57 s. The 22T FWD car brushes a wall at 1.1 and 1.15; it laps cleanly in `pace_test.gd`. The Mi9 brushes the same slow hairpin once at 1.0. In both, the driver cuts 13 to 15 cm inside its line there; the car isn't sliding. The formula car overshoots the planned speeds on the straights.
 
-All the touring and formula kits lap cleanly with their default setups. At normal pace the six touring kits run 15.66 to 15.81 s in Touring Stock and the three formula kits 14.62 to 14.64 s. Pushed, touring at `speed=1.15` runs 13.93 to 13.98 s and formula at `speed=1.1` runs 14.18 to 14.23 s. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
+All the touring and formula kits lap cleanly with their default setups. At normal pace the six touring kits run 15.55 to 15.72 s in Touring Stock and the three formula kits 14.20 to 14.21 s. Pushed, touring at `speed=1.15` runs 13.54 to 13.76 s. The formula cars get stuck on a wall at `speed=1.1`, so judge them by `pace_test.gd`. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
 
 Each Mini's own quickest clean lap (`tools/pace_test.gd`, sauce 50%), before any tuning to the club's results in `docs/club-lap-times.md`:
 

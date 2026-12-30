@@ -196,6 +196,37 @@ func get_class_rules() -> Dictionary:
 	return class_catalog.get(class_id, {})
 
 
+## Switches racing class but keeps the car and its setup, changing only what the new class
+## does not allow. Returns a line for each thing it changed.
+func change_class(id: String) -> Array[String]:
+	var changes: Array[String] = []
+	if not class_catalog.has(id) or id == class_id:
+		return changes
+	if not chassis_id in class_catalog[id]["chassis"]:
+		var old_name: String = chassis_name
+		apply_class(id)
+		changes.append("%s isn't in this class, so you have the %s with its class setup" % [old_name, chassis_name])
+		return changes
+	class_id = id
+	var before: Dictionary = to_setup_dict()
+	_enforce_class()
+	if motor_id != before["motor_id"]:
+		changes.append("motor to %s, with its usual ESC settings" % motor_data["name"])
+	if pinion_teeth != int(before["pinion_teeth"]):
+		changes.append("pinion to %dT" % pinion_teeth)
+	if front_tire_id != before["front_tire_id"] or rear_tire_id != before["rear_tire_id"]:
+		changes.append("tires to %s" % front_tire_data["name"])
+	if body_style != before["body_style"]:
+		changes.append("body to %s" % BodyBuilder.get_body_label(body_style))
+	if not is_equal_approx(mass_kg, float(before["mass_kg"])):
+		changes.append("weight to %d g" % roundi(mass_kg * 1000.0))
+	if not is_equal_approx(ride_height_front_mm, float(before["ride_height_front_mm"])) or not is_equal_approx(ride_height_rear_mm, float(before["ride_height_rear_mm"])):
+		changes.append("ride height to %.1f mm front, %.1f mm rear" % [ride_height_front_mm, ride_height_rear_mm])
+	if not is_equal_approx(wheelbase_mm, float(before["wheelbase_mm"])):
+		changes.append("wheelbase to %d mm" % roundi(wheelbase_mm))
+	return changes
+
+
 ## Switches racing class, moving to the class's first legal chassis and motor if the current ones are not.
 func apply_class(id: String) -> void:
 	if not class_catalog.has(id):
@@ -277,7 +308,9 @@ func apply_chassis_preset(id: String) -> void:
 	if not chassis_catalog.has(id):
 		return
 	chassis_id = id
-	var d: Dictionary = chassis_catalog[id]
+	# A class may start a car differently: "car_setups": {"x4": {"default_front_spring": "white"}}
+	var class_setup: Dictionary = get_class_rules().get("car_setups", {}).get(id, {})
+	var d: Dictionary = class_setup.merged(chassis_catalog[id])
 	chassis_name = str(d.get("name", id))
 	drivetrain = str(d.get("drivetrain", "FWD"))
 	is_formula = bool(d.get("formula", false))
@@ -338,7 +371,7 @@ func apply_chassis_preset(id: String) -> void:
 	_gear_for_motor()
 
 	# In a spec class cars are built down to the weight limit
-	if class_id != "open":
+	if class_id != "open" and not class_setup.has("mass_kg"):
 		mass_kg = get_min_mass_kg()
 	_enforce_class()
 

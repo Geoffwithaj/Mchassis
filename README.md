@@ -25,7 +25,7 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - Unconditionally-stable viscous + preload front differential (`1k` → `1M cSt` putty / `Spool`) + 2S LiPo motor curve + ESC punch & drag brake.
 - **Traction Rolling & Tire Sauce**: with glued sidewalls (the default) an M-05 pushes when the sauce isn't working and rolls when it is; the M-07 is more tolerant. Wheel positions use Tamiya's published 138 mm tread; centre-of-gravity heights are estimates.
 - **Weight & Balance**: ready-to-race weight and front weight % sliders. Defaults (M-05 57%, M-07 55%) follow owner-measured figures; the M-06 (42%) is an estimate.
-- **Racing Classes**: CARCAR **Modern Mini**, **Vintage Mini** and **Touring Front Wheel Drive**, **Touring Stock**, **Scale Spec GT (USGT)** and **Formula 1** limit chassis, motor, pinion, tires, bodies, weight and ride height to the club rules; **Open** allows everything. Rules live in `data/race_classes.json`.
+- **Racing Classes**: CARCAR **Modern Mini**, **Vintage Mini** and **Touring Front Wheel Drive**, **Touring Stock**, **Scale Spec GT (USGT)** and **Formula 1** limit chassis, motor, pinion, tires, bodies, weight and ride height to the club rules; **Open** allows every car with any motor, gearing, weight and ride height, and any tires and bodies that fit it. The setup sheet starts with the class, then its cars; changing class keeps your setup and fixes only what the new class doesn't allow. Rules live in `data/race_classes.json`.
 - **Chassis Presets**:
   - **Tamiya M-05 v2 Pro** (`S 210 / M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T/18T/20T` pinions)
   - **Tamiya M-06 Pro** (rear motor, **rear-wheel drive**, `S 210 / M 225 / L 239 mm`, `16T/18T/20T` pinions)

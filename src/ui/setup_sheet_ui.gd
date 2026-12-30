@@ -2,7 +2,7 @@ class_name SetupSheetUI
 extends CanvasLayer
 
 ## Live Tamiya-style Pit Setup Sheet.
-## Lets you swap racing class, chassis (M-chassis, touring, formula), wheelbase, tires, motor, gearing, diff oil, springs, shock oil,
+## Racing class first, then the cars it allows, then the car's setup: wheelbase, tires, motor, gearing, diff oil, springs, shock oil,
 ## droop, ride height, camber, toe, sway bars, sidewall CA glue, surface, and track.
 
 signal setup_changed(rebuild_car: bool, rebuild_track: bool)
@@ -22,12 +22,15 @@ const DIFF_OIL_OPTIONS: Array = [
 	{"label": "Locked Spool (Solid Axle)", "cst": 2500000.0, "spool": true}
 ]
 
+const CHOICE_COLORS := {"normal": Color(0.15, 0.18, 0.24), "hover": Color(0.20, 0.25, 0.34), "pressed": Color(0.16, 0.36, 0.64)}
+
 var _tracks: Array[Dictionary] = TrackData.list_tracks()
 var _cfg: ChassisConfig
 var _current_track_id: String = "carcar_a"
 var _panel: PanelContainer
 var _content_vb: VBoxContainer
 var _lbl_summary: Label
+var _lbl_notice: Label # What the last class change did to the setup
 var _building: bool = false
 
 
@@ -40,8 +43,13 @@ func _ready() -> void:
 func open_sheet(cfg: ChassisConfig, track_id: String) -> void:
 	_cfg = cfg
 	_current_track_id = track_id
-	_rebuild_controls()
+	_show_notice("")
 	visible = true
+	_rebuild_controls()
+	await get_tree().process_frame # Rows have no size until they are laid out
+	_focus_row("class:" + _cfg.class_id)
+	await get_tree().process_frame
+	(_content_vb.get_parent() as ScrollContainer).scroll_vertical = 0
 
 
 ## Narrows the panel on screens it would not fit.
@@ -109,16 +117,6 @@ func _build_shell() -> void:
 	btn_load.pressed.connect(_load_user_setup)
 	hdr.add_child(btn_load)
 
-	var btn_reset := Button.new()
-	btn_reset.text = "Baseline"
-	btn_reset.pressed.connect(func():
-		if _cfg != null:
-			_cfg.apply_chassis_preset(_cfg.chassis_id)
-			_rebuild_controls()
-			setup_changed.emit(true, false)
-	)
-	hdr.add_child(btn_reset)
-
 	var btn_close := Button.new()
 	btn_close.text = "Drive!"
 	btn_close.pressed.connect(close_sheet)
@@ -130,8 +128,16 @@ func _build_shell() -> void:
 	_lbl_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	outer_vb.add_child(_lbl_summary)
 
+	_lbl_notice = Label.new()
+	_lbl_notice.add_theme_font_size_override("font_size", 14)
+	_lbl_notice.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
+	_lbl_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_notice.visible = false
+	outer_vb.add_child(_lbl_notice)
+
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true # For gamepads
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer_vb.add_child(scroll)
 
@@ -145,13 +151,56 @@ func _rebuild_controls() -> void:
 	if _cfg == null:
 		return
 	_building = true
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused != null and _content_vb.is_ancestor_of(focused):
+		_focus_row.call_deferred(str(focused.get_meta("row", "")))
 	for c in _content_vb.get_children():
+		_content_vb.remove_child(c)
 		c.queue_free()
 
 	_update_summary()
 
-	# --- 1. TRACK & SURFACE ---
-	_add_section("1. Track & Surface")
+	# --- 1. CLASS & CAR ---
+	_add_section("1. Racing Class")
+	var class_labels: Dictionary = {}
+	for cid in _cfg.class_catalog:
+		var info: Dictionary = _cfg.class_catalog[cid]
+		class_labels[cid] = "%s\n%s" % [info["title"], info["summary"]]
+		if cid != "open":
+			class_labels[cid] += ", %d g minimum" % int(info["min_weight_g"])
+	_add_choices("class:", class_labels, _cfg.class_id, 2, func(id: String):
+		var changes: Array[String] = _cfg.change_class(id)
+		_show_notice("" if changes.is_empty() else "Changed to fit %s: %s." % [_cfg.get_class_rules()["title"], ", ".join(changes)])
+		_rebuild_controls()
+		setup_changed.emit(true, false)
+	)
+
+	var rules: Dictionary = _cfg.get_class_rules()
+	_add_section("2. Car")
+	var car_labels: Dictionary = {}
+	for cid in rules["chassis"]:
+		car_labels[cid] = str(_cfg.chassis_catalog[cid]["name"])
+	_add_choices("car:", car_labels, _cfg.chassis_id, 3, func(id: String):
+		_cfg.apply_chassis_preset(id)
+		_show_notice("")
+		_rebuild_controls()
+		setup_changed.emit(true, false)
+	)
+	var btn_reset := Button.new()
+	btn_reset.text = "Reset to the car's starting setup" if _cfg.class_id == "open" else "Reset to class setup"
+	btn_reset.custom_minimum_size = Vector2(0, 40)
+	btn_reset.mouse_filter = Control.MOUSE_FILTER_PASS
+	btn_reset.set_meta("row", "reset")
+	btn_reset.pressed.connect(func():
+		_cfg.apply_chassis_preset(_cfg.chassis_id)
+		_show_notice("Setup reset.")
+		_rebuild_controls()
+		setup_changed.emit(true, false)
+	)
+	_content_vb.add_child(btn_reset)
+
+	# --- 3. TRACK & SURFACE ---
+	_add_section("3. Track & Surface")
 	var trk_labels: Array[String] = []
 	var trk_idx: int = 0
 	for i in range(_tracks.size()):
@@ -177,33 +226,8 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(false, true)
 	)
 
-	# --- 2. CLASS, CHASSIS, WHEELBASE & TIRES ---
-	_add_section("2. Racing Class, Chassis, Wheelbase & Tires")
-	var class_ids: Array = _cfg.class_catalog.keys()
-	var class_labels: Array[String] = []
-	for cid in class_ids:
-		class_labels.append(str(_cfg.class_catalog[cid]["name"]))
-	_add_dropdown("Racing Class", class_labels, class_ids.find(_cfg.class_id), func(idx: int):
-		_cfg.apply_class(class_ids[idx])
-		_rebuild_controls()
-		setup_changed.emit(true, false)
-	)
-
-	var rules: Dictionary = _cfg.get_class_rules()
-	var ch_ids: Array = rules["chassis"]
-	var ch_labels: Array[String] = []
-	var ch_idx: int = 0
-	for i in range(ch_ids.size()):
-		var cid: String = ch_ids[i]
-		ch_labels.append(str(_cfg.chassis_catalog.get(cid, {}).get("name", cid)))
-		if cid == _cfg.chassis_id:
-			ch_idx = i
-	_add_dropdown("Chassis Model", ch_labels, ch_idx, func(idx: int):
-		_cfg.apply_chassis_preset(ch_ids[idx])
-		_rebuild_controls()
-		setup_changed.emit(true, false)
-	)
-
+	# --- 4. WHEELBASE, WEIGHT, BODY & TIRES ---
+	_add_section("4. Wheelbase, Weight, Body & Tires")
 	var wb_labels: Array[String] = []
 	var wb_idx: int = 0
 	for i in range(_cfg.wheelbase_options_mm.size()):
@@ -216,7 +240,7 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(true, false)
 	)
 
-	_add_slider("Car Weight (ready to race)", _cfg.get_min_mass_kg() * 1000.0, 1500.0, 10.0, _cfg.mass_kg * 1000.0, " g", func(v: float):
+	_add_slider("Car Weight" + _limit("min %d g" % roundi(_cfg.get_min_mass_kg() * 1000.0)), _cfg.get_min_mass_kg() * 1000.0, 1500.0, 10.0, _cfg.mass_kg * 1000.0, " g", func(v: float):
 		_cfg.mass_kg = v * 0.001
 		setup_changed.emit(false, false)
 	)
@@ -287,8 +311,8 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(false, false)
 	)
 
-	# --- 3. MOTOR, GEARING, DIFF & ESC ---
-	_add_section("3. Motor Class, Gearing, Diff & ESC")
+	# --- 5. MOTOR, GEARING, DIFF & ESC ---
+	_add_section("5. Motor Class, Gearing, Diff & ESC")
 	var mot_ids: Array = rules["motors"]
 	var mot_labels: Array[String] = []
 	var mot_idx: int = 0
@@ -312,7 +336,7 @@ func _rebuild_controls() -> void:
 		pin_labels.append("%dT Pinion  (FDR %.2f:1)" % [p, fdr])
 		if p == _cfg.pinion_teeth:
 			pin_idx = i
-	_add_dropdown("Pinion / FDR", pin_labels, pin_idx, func(idx: int):
+	_add_dropdown("Pinion / FDR" + _limit("max %dT" % int(pinions.max())), pin_labels, pin_idx, func(idx: int):
 		_cfg.pinion_teeth = int(pinions[idx])
 		_update_summary()
 		setup_changed.emit(false, false)
@@ -349,8 +373,8 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(false, false)
 	)
 
-	# --- 4. SUSPENSION & ALIGNMENT ---
-	_add_section("4. Suspension, Springs, Droop & Geometry")
+	# --- 6. SUSPENSION & ALIGNMENT ---
+	_add_section("6. Suspension, Springs, Droop & Geometry")
 	_add_spring_dropdown("Front Springs", "front", "front_spring")
 	_add_spring_dropdown("Centre Spring (Rear Pod)" if _cfg.is_formula else "Rear Springs", "rear", "rear_spring")
 	if _cfg.has_side_springs():
@@ -368,11 +392,11 @@ func _rebuild_controls() -> void:
 		_cfg.shock_oil_rear_cst = v
 		setup_changed.emit(false, false)
 	)
-	_add_slider("Front Ride Height", _cfg.get_min_ride_height_mm(), 7.5, 0.5, _cfg.ride_height_front_mm, " mm", func(v: float):
+	_add_slider("Front Ride Height" + _limit("min %.0f mm" % _cfg.get_min_ride_height_mm()), _cfg.get_min_ride_height_mm(), 7.5, 0.5, _cfg.ride_height_front_mm, " mm", func(v: float):
 		_cfg.ride_height_front_mm = v
 		setup_changed.emit(true, false)
 	)
-	_add_slider("Rear Ride Height", _cfg.get_min_ride_height_mm(), 7.5, 0.5, _cfg.ride_height_rear_mm, " mm", func(v: float):
+	_add_slider("Rear Ride Height" + _limit("min %.0f mm" % _cfg.get_min_ride_height_mm()), _cfg.get_min_ride_height_mm(), 7.5, 0.5, _cfg.ride_height_rear_mm, " mm", func(v: float):
 		_cfg.ride_height_rear_mm = v
 		setup_changed.emit(true, false)
 	)
@@ -469,6 +493,56 @@ func _load_user_setup() -> void:
 		setup_changed.emit(true, true)
 
 
+## A class limit to show beside the setting it affects.
+func _limit(text: String) -> String:
+	return "" if _cfg.class_id == "open" else " (%s)" % text
+
+
+func _show_notice(text: String) -> void:
+	_lbl_notice.text = text
+	_lbl_notice.visible = text != ""
+
+
+## Moves focus to a row by its name, so gamepad users keep their place when the sheet is rebuilt.
+func _focus_row(row: String) -> void:
+	for c in _content_vb.find_children("*", "Control", true, false):
+		if str(c.get_meta("row", "")) == row and row != "" and c.focus_mode != Control.FOCUS_NONE:
+			c.grab_focus()
+			return
+
+
+## A grid of buttons with one picked. Labels are by id; rows are named prefix + id.
+func _add_choices(prefix: String, labels: Dictionary, selected: String, columns: int, cb: Callable) -> void:
+	var grid := GridContainer.new()
+	grid.columns = columns if _panel.offset_right - _panel.offset_left > 600.0 else columns - 1
+	_content_vb.add_child(grid)
+	var group := ButtonGroup.new()
+	for id in labels:
+		var b := Button.new()
+		b.text = labels[id]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = id == selected
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(0, 40)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_FILL
+		b.mouse_filter = Control.MOUSE_FILTER_PASS # Lets a drag that starts on a button scroll the sheet
+		b.add_theme_font_size_override("font_size", 14)
+		for state in CHOICE_COLORS:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = CHOICE_COLORS[state]
+			sb.set_corner_radius_all(4)
+			sb.set_content_margin_all(6)
+			b.add_theme_stylebox_override(state, sb)
+		b.set_meta("row", prefix + id)
+		b.pressed.connect(func():
+			if id != selected:
+				cb.call(id)
+		)
+		grid.add_child(b)
+
+
 func _add_section(title_text: String) -> void:
 	var sep := HSeparator.new()
 	_content_vb.add_child(sep)
@@ -489,7 +563,16 @@ func _add_dropdown(label_text: String, items: Array[String], selected_idx: int, 
 	l.custom_minimum_size = Vector2(220, 26)
 	hb.add_child(l)
 
+	if items.size() == 1: # Nothing to choose
+		var only := Label.new()
+		only.text = items[0]
+		only.clip_text = true
+		only.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(only)
+		return
+
 	var ob := OptionButton.new()
+	ob.set_meta("row", label_text)
 	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ob.fit_to_longest_item = false
 	ob.clip_text = true
