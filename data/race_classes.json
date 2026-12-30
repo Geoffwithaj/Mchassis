@@ -29,18 +29,18 @@
     "body_kinds": ["fwd_touring"]
   },
   "touring_stock": {
-    "name": "CARCAR Touring Stock (21.5T, 1320 g, 5 mm ride height)",
+    "name": "CARCAR Touring Stock (21.5T, 1300 g, 5 mm ride height)",
     "chassis": ["a800r", "a800mmx", "x4", "t4", "mtc3", "mtc2r", "mi9", "mi8", "bd12", "bd11", "ms1", "rs1", "sp1", "sp2", "xq11", "xq10", "xq3s", "xq2s", "cero_ultra", "cero_sport", "s64", "tc8", "tc7_2", "trf421", "trf420x", "ta08", "tt02sr"],
     "motors": ["bl_21_5t"],
     "tires": ["tc_63_carpet"],
     "body_kinds": ["touring"],
     "banned_bodies": [],
     "max_pinion": 99,
-    "min_weight_g": 1320,
+    "min_weight_g": 1300,
     "min_ride_height_mm": 5.0
   },
   "touring_mod": {
-    "name": "CARCAR Touring Modified (open motor, 1320 g, 5 mm ride height)",
+    "name": "CARCAR Touring Modified (open motor, 1300 g, 5 mm ride height)",
     "chassis": ["a800r", "a800mmx", "x4", "t4", "mtc3", "mtc2r", "mi9", "mi8", "bd12", "bd11", "ms1", "rs1", "sp1", "sp2", "xq11", "xq10", "xq3s", "xq2s", "cero_ultra", "cero_sport", "s64", "tc8", "tc7_2", "trf421", "trf420x", "ta08", "tt02sr"],
     "motors": ["mod_6_5t", "mod_5_5t", "mod_4_5t", "bl_17_5t", "bl_21_5t"],
     "default_motor": "mod_6_5t",
@@ -48,7 +48,7 @@
     "body_kinds": ["touring"],
     "banned_bodies": [],
     "max_pinion": 99,
-    "min_weight_g": 1320,
+    "min_weight_g": 1300,
     "min_ride_height_mm": 5.0
   },
   "usgt": {

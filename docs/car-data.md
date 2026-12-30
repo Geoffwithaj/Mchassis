@@ -60,13 +60,15 @@ From the owner's experience at the club. This matters more than any single numbe
 |---|---|---|---|---|
 | Vintage Mini | 2200 Kv (Blue Orca / Orange Leopard), blinky | 1200 g | | M-03, M-04, M-05, M-06, 3Racing MG EVO, Yeah Racing M-07 conversion. Max 20T pinion |
 | Modern Mini | 21.5T fixed timing, blinky | 1200 g | | M-07, M-08, 3Racing MG EVO, Yeah Racing M-07 conversion. Max 24T pinion |
-| Touring Stock | 21.5T blinky | 1320 g | 5 mm | Rubber tires |
-| Touring Modified | No limit, boost and turbo allowed | 1320 g | 5 mm | Rubber tires |
+| Touring Stock | 21.5T blinky | 1300 g | 5 mm | Rubber tires |
+| Touring Modified | No limit, boost and turbo allowed | 1300 g | 5 mm | Rubber tires |
 | Touring Front Wheel Drive | 21.5T blinky | 1200 g | 5 mm | USGT tires, scale hatchback front-drive bodies only |
 | Scale Spec Grand Touring | 21.5T blinky | 1350 g | 5 mm | USGT tires, scale bodies only |
 | Formula 1 | 25.5T blinky | 1050 g | 4 mm | |
 | 1/12 Stock | 13.5T blinky | 730 g | 3 mm | Purple/blue stripe tires |
 | 1/12 Modified | No limit, blinky | 730 g | 3 mm | |
+
+Touring Stock and Modified use the 1300 g in the rules the owner pasted. Search results for the club's class page (December 2026) say 1320 g for both; the owner has been asked which is current.
 
 Both Mini classes: open 55 or 60 series M-chassis tires, any body except touring cars, Tamiya gear sets only (no speed gears; 28/80 for the MG EVO), an idler-gear transmission (no direct drive), and 8.4 V maximum. The track is 84 x 36 ft of black CRC carpet.
 
@@ -77,6 +79,8 @@ Both Mini classes: open 55 or 60 series M-chassis tires, any body except touring
     godot --headless --path . --import      # once, and after adding a class_name script
     godot --headless --path . -s tools/lap_test.gd -- class=vintage_mini chassis=m05 pinion=20 sauce=1 speed=1.15
     godot --path . --resolution 480x290 -s tools/body_sheet.gd -- out=bodies.png chassis=m05
+
+    godot --headless --path . -s tools/spin_test.gd -- class=formula1 chassis=x1 steer=0.6 speed=5 throttle=1.0
 
 Godot 4.3. The body sheet needs a display or `xvfb-run`. Runs are repeatable: the same data gives the same lap.
 
@@ -96,7 +100,7 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 
 The driver is tuned for front-wheel drive, so the M-06 runs at a gentler pace.
 
-Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.99 s, USGT (X4) 14.40 s, FWD touring 14.66 s. The formula car overshoots the planned speeds on the straights.
+Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.98 s, USGT (X4) 14.40 s, FWD touring 14.66 s. The formula car overshoots the planned speeds on the straights.
 
 Reference when pushed. These lap times only compare one setup with another; the behaviour is what to keep:
 
@@ -107,3 +111,14 @@ Reference when pushed. These lap times only compare one setup with another; the 
 | 50% | 1.15 | 14.11 s, lifts onto two wheels | 13.99 s, stays flat |
 | 100% | 1.15 | **rolls** | 13.87 s, briefly on two wheels |
 | 100% | 1.22 | **rolls** | **rolls** |
+
+Opening the throttle in a steady 5 m/s corner (`tools/spin_test.gd`, 60% steering, sauce 50%), largest slide angle:
+
+| Car | 40% | 60% | 80% | 100% throttle |
+|---|---|---|---|---|
+| Touring Stock, X4 | 3° | 3° | 3° | 3° |
+| Touring Modified, X4, 6.5T | 2° | **spins** | **spins** | **spins** |
+| Formula 1, X1 | 1° | 2° | 2° | **spins** |
+| Vintage Mini, M-06 | 3° | 9° | 17° | **spins** |
+
+Losing grip there is expected with that power, or with only the rear wheels driven. The jump from no slide to a full spin, with nothing catchable in between, may be too abrupt and is worth a look in the tire model.
