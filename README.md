@@ -1,9 +1,25 @@
-# M-Chassis & FWD RC Simulator (Godot 4)
+# M-Chassis RC Simulator
 
-A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GDScript)** for **Windows** and **Android**, engineered around the **Tamiya M-05**, **Tamiya M-07**, and **1:10 FWD Touring ("Frontie")**.
+A simulator of indoor RC racing at one club, **CARCAR in Calgary**, on its black carpet and to its class rules. It started with the Tamiya M-chassis Minis and now has 16 cars in six classes: two Mini classes, front-wheel-drive touring, touring stock, Scale Spec GT and Formula 1. The aim is that each car drives like the real one.
 
-## Included in Phase 1
-- **500 Hz Custom FWD Physics Solver (`dt = 0.002 s`)**:
+It's made in **Godot 4**, and runs on a Windows PC or in a browser on a phone, tablet or computer. The car physics run 500 times a second.
+
+**How accurate is it?** Sizes and gear ratios come from kit manuals where they could be found. Tire grip is chosen to match the club's lap times and how owners describe their cars, not measured. See `docs/`.
+
+## Run It on a Windows PC
+You don't need to know any programming, and Godot is free.
+
+1. **Get Godot.** Go to [godotengine.org/download](https://godotengine.org/download/windows/) and download the standard version, not the ".NET" one. Any version from 4.3 to 4.8 should work; 4.3 and 4.8 have been tested. Unzip it. There is nothing to install.
+2. **Get the simulator.** On this project's GitHub page, click the green **Code** button, then **Download ZIP**. Right-click the downloaded file, choose **Extract All**, and remember where the folder went.
+3. **Open it.** Start Godot and click **Import**. Find the folder you extracted, choose `project.godot` inside it, and confirm. If a newer Godot asks to convert or update the project, say yes. The first time takes a minute or so.
+4. **Drive.** Press **F5**. Press **Tab** in the simulator to choose a class and car.
+
+To use a radio, plug in its USB adapter and click **Radio Cal** at the top right.
+
+**To get the latest version:** repeat steps 2 to 4, extracting into a new folder. Your saved setup and radio settings are kept, because Windows stores them somewhere else.
+
+## What's in It
+- **500 Hz Custom Physics Solver (`dt = 0.002 s`)** for front, rear and four-wheel drive:
   - Real static front/rear weight bias, dynamic pitch/roll weight transfer, droop/downstops, ride height, anti-roll bars, and camber gain.
   - Combined-slip Pacejka Magic Formula tires with load sensitivity, **60D** (S-Grip / M-Grip / Hard) and **55D** low-profile slicks (plus 63 mm touring slicks), and **Front Sidewall CA Glue** toggle to tame black-carpet traction roll.
   - Unconditionally-stable viscous + preload front differential (`1k` → `1M cSt` putty / `Spool`) + 2S LiPo motor curve + ESC punch & drag brake.
@@ -18,7 +34,7 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
   - **3Racing Sakura MG EVO** (`S 210 / M 225 / L 239 mm`, the club's `28/80` gears) and **Yeah Racing CK-M07R** M-07 conversion (an M-07 that also takes `S 210 mm`), legal in both Mini classes
   - **1:10 FWD Touring ("Frontie")** (`257 mm` wheelbase, `188 mm` track, `63 mm` slicks)
   - **4WD touring** (Awesomatix A800R, Xray X4 '25, Mugen MTC3, Schumacher Mi9, Yokomo BD12, Tamiya TT-02 Type-SR) in `data/chassis_touring.json`, with coupled axles and separate front and rear diffs
-  - **Formula 1** (Xray X1 '25, Schumacher Icon 2, Tamiya F104 Pro II) in `data/chassis_formula.json`: rear-wheel drive pan cars with a rigid rear axle
+  - **Formula 1** (Xray X1 '25, Schumacher Icon 2, Tamiya F104 Pro II) in `data/chassis_formula.json`: rear-wheel drive pan cars with a solid rear axle on its own sprung pod (`data/rear_pods.json`, explained in `docs/f1-rear.md`)
   - Kits share a `base` preset and list only what differs. Wheelbase, width, spur and internal ratio are published figures where each kit's `notes` say so; centre of gravity, inertia and suspension figures are estimates, so expect similar kits to drive alike.
 - **Motors**: Silver Can / Torque-Tuned, 2200Kv Sensorless (Vintage Mini), 21.5T Blinky (TCS), 17.5T Blinky, and 25.5T Blinky (Formula 1). Touring and formula cars are re-geared to suit when you change motor.
 - **Body Shells & Paints**: 37 M-chassis bodies, from the Classic Mini (210 mm) through the Ford RS200, Honda CR-X and Mazda roadsters (225 mm) to the VW Golf GTI, Escort Mk.II and Porsche 911 (239 mm), plus a 1:10 touring hatch, 3 touring race shells, 7 scale GT bodies for USGT (`src/car/touring_bodies.gd`) and 3 formula cars (`src/car/formula_body.gd`). The setup sheet lists the bodies that fit the chassis, and picking one sets its wheelbase. 8 paints or any custom colour. Shapes are in real-car millimetres in `src/car/body_specs.gd` and `src/car/body_catalog.gd`; add a car by adding an entry to the catalog.
@@ -28,12 +44,6 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
 - **Controls & Cameras**:
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
   - **Driver's Stand (Rostrum)** with auto-zoom tracking, **Chase Cam**, and **Overhead Cam**.
-
-## How to Run (Windows)
-1. Download **Godot 4.3+ Standard** (non-.NET, free & open source) from [godotengine.org](https://godotengine.org/download).
-2. Open Godot → click **Import** → select `project.godot` in this folder.
-3. Press **F5** (Play) to drive immediately.
-4. Plug in your USB RC radio adapter and click **Radio Cal** in the top-right bar to map steering & throttle.
 
 ## Shortcuts & Controls
 - **Xbox / PlayStation / Bluetooth Gamepad (Windows & Android, plug-and-play):**
@@ -45,6 +55,8 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
 - **Keyboard:** `W/A/S/D` or Arrow Keys + `Space` · `Tab` / `Esc`: Pit Setup · `C`: Camera · `R`: Reset · `M`: Sound
 
 ## Exporting to Android
+Not tested. The browser version is the usual way to play on a phone.
+
 1. In Godot: **Editor → Manage Export Templates → Download and Install**.
 2. Install **JDK 17** and **Android SDK Command-Line Tools** (or Android Studio), and set their paths in **Editor → Editor Settings → Export → Android**.
 3. Go to **Project → Export → Add → Android** (enable `arm64-v8a`), then click **Export Project** to build an `.apk` for your Android device.
@@ -55,7 +67,7 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
 2. Run `web/build.sh path/to/godot`. The finished site is in `build/web` (about 8 MB).
 3. Put that folder on any web host, or try it locally with `python3 -m http.server -d build/web`.
 
-On a phone or tablet, slide the left thumb to steer and the right thumb up for throttle or down for brake. Each stick starts wherever the thumb lands. A connected gamepad or USB radio takes over from the on-screen controls. The start page is `web/shell.html`.
+On a phone or tablet, slide the left thumb to steer and the right thumb up for throttle or down for brake. The throttle has the longer travel, so part throttle is easier to hold. Each stick starts wherever the thumb lands. A connected gamepad or USB radio takes over from the on-screen controls. The start page is `web/shell.html`.
 
 ## Adding a CARCAR Layout
 Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
