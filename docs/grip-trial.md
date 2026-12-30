@@ -1,6 +1,8 @@
 # Touring tire grip trial
 
-December 30, 2026. A trial only: **no car or tire numbers have been changed.** It asks how much grip touring tires would need for the cars to compare with each other the way they do in `club-lap-times.md`.
+December 30, 2026. **Outcome:** the owner approved the 2.1 g tires, and x1.6 grip with half the tuck is now in `data/tire_presets.json`. The suggestion below, x1.8 with a quarter of the tuck, came later and is not used. In the tables, "now", x1 and today mean the tires before that change, so running these multipliers today would apply them twice.
+
+The trial asked how much grip touring tires would need for the cars to compare with each other the way they do in `club-lap-times.md`.
 
 ## Evidence
 
