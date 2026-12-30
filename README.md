@@ -7,6 +7,7 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
   - Real static front/rear weight bias, dynamic pitch/roll weight transfer, droop/downstops, ride height, anti-roll bars, and camber gain.
   - Combined-slip Pacejka Magic Formula tires with load sensitivity, **60D** (S-Grip / M-Grip / Hard) and **55D** low-profile slicks (plus 63 mm touring slicks), and **Front Sidewall CA Glue** toggle to tame black-carpet traction roll.
   - Unconditionally-stable viscous + preload front differential (`1k` → `1M cSt` putty / `Spool`) + 2S LiPo motor curve + ESC punch & drag brake.
+- **Weight & Balance**: ready-to-race weight and front weight % sliders. Defaults (M-05 57%, M-07 55%) follow owner-measured figures; the M-06 (42%) is an estimate.
 - **Racing Classes**: CARCAR **Modern Mini** and **Vintage Mini** limit chassis, motor, pinion, tires, bodies and weight to the club rules; **Open** allows everything. Rules live in `data/race_classes.json`.
 - **Chassis Presets**:
   - **Tamiya M-05 v2 Pro** (`S 210 / M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T/18T/20T` pinions)

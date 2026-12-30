@@ -211,6 +211,11 @@ func _rebuild_controls() -> void:
 		_cfg.mass_kg = v * 0.001
 		setup_changed.emit(false, false)
 	)
+	# Moves the CG between the axles, so the car model is rebuilt around it
+	_add_slider("Front Weight (battery, ballast)", 30.0, 70.0, 0.5, _cfg.front_weight_bias * 100.0, " %", func(v: float):
+		_cfg.front_weight_bias = v * 0.01
+		setup_changed.emit(true, false)
+	)
 
 	var bodies: Array = _cfg.get_legal_bodies()
 	var body_labels: Array[String] = []

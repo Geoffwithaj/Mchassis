@@ -358,6 +358,7 @@ func to_setup_dict() -> Dictionary:
 		"class_id": class_id,
 		"chassis_id": chassis_id,
 		"mass_kg": mass_kg,
+		"front_weight_bias": front_weight_bias,
 		"motor_id": motor_id,
 		"front_tire_id": front_tire_id,
 		"rear_tire_id": rear_tire_id,
@@ -407,6 +408,7 @@ func from_setup_dict(d: Dictionary) -> void:
 	if d.has("surface_id"):
 		apply_surface_preset(str(d["surface_id"]))
 	mass_kg = float(d.get("mass_kg", mass_kg))
+	front_weight_bias = clamp(float(d.get("front_weight_bias", front_weight_bias)), 0.30, 0.70)
 	wheelbase_mm = float(d.get("wheelbase_mm", wheelbase_mm))
 	pinion_teeth = int(d.get("pinion_teeth", pinion_teeth))
 	front_spring = str(d.get("front_spring", front_spring))
