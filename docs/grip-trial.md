@@ -55,7 +55,7 @@ Quickest laps at x1.8 and a quarter of the tuck, 50% sauce:
 | Car | Lap | Behind Touring Stock | At the club |
 |---|---|---|---|
 | Touring Stock: X4, A800R, MTC3, Mi9, BD12 | 10.70 to 10.75 s | | |
-| Touring Stock: TT-02 | 10.43 s | quicker | |
+| Touring Stock: TT-02 with an open front diff | 10.43 s | quicker | |
 | USGT, X4 | 11.16 s | 4% | 8% |
 | FWD touring | 10.89 s | 1% | 12% |
 | Formula 1, X1 | 13.35 s | 24% | 11% |
@@ -65,7 +65,7 @@ What it does not fix, or makes worse:
 
 - **Formula 1 would be too slow.** It keeps its present grip, so it falls from 1% behind to 24%. Its tires need the same look.
 - **FWD touring is far too quick.** It runs the USGT tire, so grip won't separate them; its chassis numbers have never been checked.
-- **The TT-02 is the quickest touring car,** which is not believable. It comes from its open front diff. With the front locked, as in the kit, and no anti-roll bars it laps in 10.77 s, level with the rest.
+- **The TT-02 is the quickest touring car,** which is not believable. It came from the open front diff it had during the trial. With the front locked, as in the kit, and no anti-roll bars it laps in 10.77 s, level with the rest.
 - The remaining Mini gap could equally be Mini tires with the wrong grip, driver skill or the layout.
 
 ## Setup comparisons at that level
