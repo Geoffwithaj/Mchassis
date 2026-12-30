@@ -67,3 +67,18 @@ The owner's idea: race against other cars, with drivers based on the real timing
 - Also needed: car to car contact, a grid start, positions and a results screen.
 
 Smaller first steps: a ghost of your own best lap, then one computer driver that you can't touch, then a full grid with contact.
+
+## 5. Physics: outside sources
+
+Checked December 30, 2026. Licenses were read from each project's own LICENSE file.
+
+| Source | License | Use |
+|---|---|---|
+| [Project Chrono](https://github.com/projectchrono/chrono) | BSD 3-clause | Research-grade vehicle and tire models. A referee for our solver, and code we may adapt |
+| [TUM Open-Car-Dynamics](https://github.com/TUMFTM/Open-Car-Dynamics) | Apache 2.0 | Full car model from a university racing team, full size |
+| [f1tenth_gym](https://github.com/f1tenth/f1tenth_gym) | MIT | 1/10 scale, but simple: one front and one rear wheel |
+| [ETH MAP-Controller](https://github.com/ETH-PBL/MAP-Controller) | GPL 3.0 | Read, don't copy |
+
+Papers with 1/10 cars measured on real floors: [MAP](https://arxiv.org/pdf/2209.04346), [MAP2](https://arxiv.org/pdf/2610.12196) (peak grip factor set to 0.87 from a force gauge), [on-track identification](https://arxiv.org/pdf/2411.17508) (tire curve from 30 seconds of driving). Their cars are heavier robots on hard floors, not glued tires on sauced carpet, so their grip numbers don't carry over. Their method does.
+
+**Measuring our own tires:** the steady version drives at a constant speed and slowly adds steering in a space about 6.5 x 6.5 m, while a small motion sensor on the car records how hard it corners and turns. That would replace our biggest guess, carpet grip.
