@@ -43,3 +43,12 @@ What it would probably need:
 - A dirt look, and perhaps dust.
 
 Ask first: which cars, and a lap circuit or a point to point stage?
+
+Existing projects to look at first (from search results on December 30, 2026; none opened yet, so check each license and how it handles loose surfaces):
+
+- Stunt Rally 3, https://github.com/stuntrally/stuntrally3: full size rally on gravel and loose surfaces, built on VDrift. GPL 3.0, so learn from it rather than copying code, unless the owner is happy with GPL for this project.
+- VDrift, https://github.com/vtereshkov/vdrift: GPL 3.0, same caution.
+- Godot-AdvancedVehicle, https://github.com/Dechode/Godot-AdvancedVehicle: Godot, MIT, Pacejka and brush tires. Last updated in 2022.
+- For feel only, not open source: RC Simulation 2.0 and RC:CM on Steam.
+
+No open source RC sim with dirt turned up.
