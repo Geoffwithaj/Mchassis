@@ -47,9 +47,24 @@ Resetting a car or picking another one uses its starting value. Setups saved wit
 
 ## Suggested retune
 
-- **Mini tires: 8% more grip, front and rear** (60D S-Grip 1.04 to about 1.12). Laps return to within 0.13 s of main.
+- **Mini tires: 6% more grip, front and rear** (60D S-Grip 1.04 to about 1.10), and the M-06's estimated centre of gravity from 29 to 30 mm. See below. This replaces the +8% first suggested, which left the M-05 pushing only mildly without sauce.
 - **F1 front tires: 2% more grip** (1.18 to about 1.20). Back to 60 to 64% throttle.
 - **Touring and USGT: nothing.** All five race cars and the TT-02 hold at 50 and 100% sauce, also at 1/2 width at 50%. Laps are about 0.1 s slower.
+
+## Mini proposal: +6%
+
+| Car | Lap | Behind the X4 (10.84 s) | Push, no sauce | Push, 50% | Rolls from | On throttle, 50% |
+|---|---|---|---|---|---|---|
+| M-05 | 13.16 s | 21% | 5.0° | 5.2° | 80% sauce | never |
+| M-06, 30 mm | 13.81 (at 29 mm) | 27% | 2.8 | 2.8 | 80% | rolls at 42% |
+| M-07 | 13.20 | 22% | | 6.1 | never | never |
+| M-08 | 13.98 | 29% | | 4.4 | never | never |
+
+The club shows 24% for Minis.
+
+- **Centre of gravity:** 2 mm more on the M-05 at +6% makes it roll from 30%, but its push without sauce drops to 1.0°. So leave the M-05 at 30 mm. With today's tires, even 3 mm more rolls neither the M-05 nor the M-06.
+- **Sidewall dig-in:** 30% more with today's tires doesn't roll any Mini.
+- **Doesn't match:** the M-07 doesn't roll even at 100% sauce, though owners say it can. The M-05 laps level with the M-07, though owners call it usually slower. An M-05 at 1/4 width doesn't roll at any sauce level.
 
 ## Does this separate the M-05 and M-06?
 
@@ -58,9 +73,9 @@ Not by itself: with today's tires no Mini rolls in a steady corner. With the Min
 | Mini tire grip | M-05 rolls from | M-06 | M-07 | M-08 |
 |---|---|---|---|---|
 | +5% | 100% sauce | never | never | never |
-| +6% | 80% | never | never | never |
+| **+6%** | 80% | never | never | never |
 | +7% | 60% | 90% | never | never |
-| **+8%** | 40% | 70% | never | never |
+| +8% | 40% | 70% | never | never |
 | +9% | 20% | 40% | never | never |
 | +10% | 0% | 20% | 90% | never |
 | +15% | 0% | 0% | 0% | 0% |
