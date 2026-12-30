@@ -16,7 +16,7 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
   - **Tamiya M-07 Concept / R** (`M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T–24T` pinions)
   - **1:10 FWD Touring ("Frontie")** (`257 mm` wheelbase, `188 mm` track, `63 mm` slicks)
 - **Motors**: Silver Can / Torque-Tuned, 2200Kv Sensorless (Vintage Mini), 21.5T Blinky (TCS), and 17.5T Blinky (Open).
-- **Body Shells & Paints**: 5 sculpted polycarbonate shells (**Classic Mini Cooper**, **Hot Hatch Sport**, **90s FWD Fastback / CR-X**, **Classic Roadster Coupe**, **1:10 FWD Touring TCR**) with 8 Tamiya PS-style Lexan colors, switchable live in the Pit Setup Sheet.
+- **Body Shells & Paints**: **Classic Mini** (210 mm), **Honda CR-X**, **Mazda Miata** and **Ford RS200** (225 mm), **VW Golf GTI Mk2** (239 mm) and a 1:10 touring hatch, in 8 paints or any custom colour. Picking a body sets the wheelbase it is made for, where the chassis allows. Shapes are defined in real-car millimetres in `src/car/body_specs.gd`.
 - **3 Circuits & 3 Surfaces**:
   - **CARCAR Calgary (28×11 m / 92×36 ft indoor CRC black carpet, default)** inside the Calgary Horseshoe Club hall, with a layout traced from a driver's-stand photo, plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.
   - Switchable surfaces: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.

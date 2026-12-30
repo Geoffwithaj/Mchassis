@@ -50,7 +50,7 @@ var pinion_options: Array = [16, 18, 20, 22, 24]
 var internal_gear_numerator: float = 115.56
 var body_color: Color = Color(0.90, 0.20, 0.18)
 var body_color_id: String = "rally_red"
-var body_style: String = "swift_hatch"
+var body_style: String = "vw_golf"
 
 # Tunable geometry & mass (setup sheet)
 var wheelbase_mm: float = 225.0
@@ -153,6 +153,15 @@ func get_legal_bodies() -> Array:
 	return BodyBuilder.BODY_ORDER.filter(func(b): return not b in banned)
 
 
+## Fits a body, setting the wheelbase it is made for (or the nearest the chassis has).
+func apply_body(id: String) -> void:
+	body_style = BodyBuilder.resolve_body(id)
+	var fits: float = BodySpecs.ALL[body_style]["fits_mm"]
+	for option in wheelbase_options_mm:
+		if abs(float(option) - fits) < abs(wheelbase_mm - fits):
+			wheelbase_mm = float(option)
+
+
 func get_min_mass_kg() -> float:
 	return float(get_class_rules().get("min_weight_g", 1100)) * 0.001
 
@@ -226,7 +235,7 @@ func apply_chassis_preset(id: String) -> void:
 	var col: Array = d.get("body_color", [0.85, 0.2, 0.2])
 	body_color = Color(float(col[0]), float(col[1]), float(col[2]))
 	body_color_id = str(d.get("body_color_id", "rally_red"))
-	body_style = str(d.get("body_style", "swift_hatch"))
+	body_style = str(d.get("body_style", "vw_golf"))
 
 	var def_tire: String = str(d.get("default_tire_preset", "tamiya_60d_sgrip"))
 	apply_front_tire_preset(def_tire)
@@ -448,6 +457,6 @@ func from_setup_dict(d: Dictionary) -> void:
 	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
 	tire_sauce = clamp(float(d.get("tire_sauce", tire_sauce)), 0.0, 1.0)
-	body_style = str(d.get("body_style", body_style))
+	body_style = BodyBuilder.resolve_body(str(d.get("body_style", body_style)))
 	body_color_id = str(d.get("body_color_id", body_color_id))
 	_enforce_class()

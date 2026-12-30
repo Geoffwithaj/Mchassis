@@ -1,26 +1,23 @@
 class_name BodyBuilder
 extends RefCounted
 
-## Procedural sculpted 3D polycarbonate RC body shell & 5-spoke wheel builder.
-## Generates smooth lofted cross-section meshes (SurfaceTool) with clearcoat Lexan paint,
-## flush sloped windows, wheel-arch flares aligned to active S/M/L wheelbase,
-## shell-specific headlights/grilles/wings, and 5-spoke alloy rims.
+## Builds the RC body shell and wheels.
+## Shell shapes come from BodySpecs (real-car dimensions). One smooth mesh is lofted per body with flared
+## wheel arches at the active wheelbase; body_shell.gdshader paints glass, lamps and panel gaps onto it.
 
-const BODY_ORDER: Array[String] = [
-	"mini_cooper",
-	"swift_hatch",
-	"roadster_coupe",
-	"civic_fastback",
-	"touring_fwd"
-]
+const BODY_ORDER: Array[String] = ["mini_cooper", "honda_crx", "mazda_miata", "vw_golf", "ford_rs200", "touring_fwd"]
 
 const BODY_LABELS := {
-	"mini_cooper": "Classic Mini Cooper (M-Chassis Icon)",
-	"swift_hatch": "Hot Hatch Sport (Swift / Yaris Style)",
-	"roadster_coupe": "Classic Roadster Coupe (Low-CG Aero)",
-	"civic_fastback": "90s FWD Fastback (CR-X / Civic Style)",
-	"touring_fwd": "1:10 FWD Touring (TCR Aero Hatch)"
+	"mini_cooper": "Classic Mini",
+	"honda_crx": "Honda CR-X",
+	"mazda_miata": "Mazda Miata (MX-5)",
+	"vw_golf": "VW Golf GTI Mk2",
+	"ford_rs200": "Ford RS200",
+	"touring_fwd": "1:10 FWD Touring Hatch"
 }
+
+# Bodies replaced by the ones above, for setups saved earlier
+const BODY_ALIASES := {"swift_hatch": "vw_golf", "roadster_coupe": "mazda_miata", "civic_fastback": "honda_crx"}
 
 const PAINT_ORDER: Array[String] = [
 	"tamiya_blue",
@@ -37,538 +34,653 @@ const PAINT_COLORS := {
 	"tamiya_blue": {"name": "Tamiya Racing Blue (PS-16)", "main": Color(0.08, 0.36, 0.86), "accent": Color(0.96, 0.96, 0.98), "rim": Color(0.94, 0.94, 0.96)},
 	"rally_red": {"name": "Italian Red (PS-2)", "main": Color(0.86, 0.12, 0.14), "accent": Color(0.96, 0.96, 0.98), "rim": Color(0.95, 0.95, 0.95)},
 	"champ_white": {"name": "Championship White (PS-1)", "main": Color(0.94, 0.94, 0.92), "accent": Color(0.86, 0.14, 0.14), "rim": Color(0.88, 0.16, 0.16)},
-	"fluoro_yellow": {"name": "Fluorescent Yellow (PS-27)", "main": Color(0.95, 0.84, 0.08), "accent": Color(0.10, 0.12, 0.16), "rim": Color(0.14, 0.14, 0.16)},
+	"fluoro_yellow": {"name": "Fluorescent Yellow (PS-27)", "main": Color(0.95, 0.84, 0.08), "accent": Color(0.10, 0.12, 0.16), "rim": Color(0.94, 0.94, 0.95)},
 	"racing_green": {"name": "British Racing Green (PS-9)", "main": Color(0.06, 0.34, 0.18), "accent": Color(0.96, 0.95, 0.88), "rim": Color(0.85, 0.72, 0.32)},
 	"gulf_blue": {"name": "Heritage Powder Blue", "main": Color(0.32, 0.70, 0.92), "accent": Color(0.96, 0.44, 0.08), "rim": Color(0.96, 0.44, 0.08)},
 	"tangerine": {"name": "Jägermeister Orange (PS-7)", "main": Color(0.95, 0.36, 0.06), "accent": Color(0.12, 0.12, 0.14), "rim": Color(0.94, 0.94, 0.95)},
-	"gunmetal": {"name": "Gunmetal Metallic (PS-23)", "main": Color(0.24, 0.27, 0.32), "accent": Color(0.20, 0.88, 0.45), "rim": Color(0.20, 0.88, 0.45)}
+	"gunmetal": {"name": "Gunmetal Metallic (PS-23)", "main": Color(0.24, 0.27, 0.32), "accent": Color(0.20, 0.88, 0.45), "rim": Color(0.72, 0.74, 0.78)}
+}
+
+const SHELL_SHADER: Shader = preload("res://src/car/body_shell.gdshader")
+
+# Points per half cross-section: lower side, cabin side, roof corner, roof / hood
+const N_LOWER := 10
+const N_CABIN := 6
+const N_CORNER := 4
+const N_TOP := 6
+const N_CAP := 9
+
+static var _mesh_cache: Dictionary = {} # Last shell built, so setup changes that keep its shape are free
+
+
+## Current id for a body, or the first body if it is unknown.
+static func resolve_body(id: String) -> String:
+	id = BODY_ALIASES.get(id, id)
+	return id if BODY_LABELS.has(id) else BODY_ORDER[0]
+
+
+## Paint colours for a PAINT_COLORS id, or for any custom colour given as "#rrggbb".
+static func get_paint(id: String) -> Dictionary:
+	if not id.begins_with("#"):
+		return PAINT_COLORS.get(id, PAINT_COLORS["rally_red"])
+	var main := Color.from_string(id, Color.WHITE)
+	var trim: Color = Color(0.10, 0.12, 0.16) if main.get_luminance() > 0.45 else Color(0.96, 0.96, 0.98)
+	return {"name": "Custom", "main": main, "accent": trim, "rim": Color(0.94, 0.94, 0.95)}
+
+
+## Name with the chassis wheelbase the body is sold for, e.g. "Ford RS200 (225mm)".
+static func get_body_label(id: String) -> String:
+	return "%s (%dmm)" % [BODY_LABELS[id], int(BodySpecs.ALL[id]["fits_mm"])]
+
+
+## Builds the shell into `parent`. Returns {shell: MeshInstance3D, material: ShaderMaterial}.
+static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
+	var style: String = resolve_body(cfg.body_style)
+	var spec: Dictionary = BodySpecs.ALL[style]
+	var map := ShellMap.new(spec, cfg)
+	var paint: Dictionary = get_paint(cfg.body_color_id)
+
+	var key: Array = [style, map.to_key()]
+	if _mesh_cache.get("key") != key:
+		_mesh_cache = {"key": key, "mesh": _build_shell_mesh(spec, map)}
+
+	# Shell space does not depend on the CG, so moving weight around only moves this node
+	var body := Node3D.new()
+	body.position = Vector3(0.0, -cfg.get_cg_height_m(), -cfg.get_front_axle_dist_m())
+	parent.add_child(body)
+
+	var shell := MeshInstance3D.new()
+	shell.mesh = _mesh_cache["mesh"]
+	var mat: ShaderMaterial = _make_shell_material(spec, map, paint)
+	shell.material_override = mat
+	body.add_child(shell)
+
+	_add_parts(body, style, map, paint)
+	return {"shell": shell, "material": mat}
+
+
+## Converts real-car millimetres to shell space (metres, origin on the ground under the front axle), stretching between the axles to the chassis wheelbase.
+class ShellMap:
+	var spec: Dictionary
+	var k: float
+	var kx: float
+	var wheelbase: float
+	var wb: float
+	var arch_radius: float
+	var axle_y: float
+	var flare: float
+	var nose: float
+	var tail: float
+
+	func _init(s: Dictionary, cfg: ChassisConfig) -> void:
+		spec = s
+		k = 0.001 / float(s["scale"])
+		wheelbase = s["wheelbase"]
+		wb = cfg.get_wheelbase_m()
+		var tire_r: float = max(cfg.get_tire_radius_m(true), cfg.get_tire_radius_m(false))
+		arch_radius = tire_r + 0.0035
+		axle_y = tire_r
+		flare = s["flare"]
+		# The flares just cover the tires
+		var widest: float = 0.0
+		for p in s["width"]:
+			widest = max(widest, float(p[1]))
+		kx = (cfg.get_overall_width_m() * 0.5 + 0.001 - flare) / widest
+		nose = s["top"][0][0]
+		tail = s["top"][-1][0]
+
+	func to_key() -> Array:
+		return [k, kx, wb, arch_radius]
+
+	func z(real: float) -> float:
+		if real < 0.0:
+			return real * k
+		if real > wheelbase:
+			return wb + (real - wheelbase) * k
+		return real / wheelbase * wb
+
+	func y(real: float) -> float:
+		return real * k
+
+	func at(x_real: float, y_real: float, z_real: float) -> Vector3:
+		return Vector3(x_real * kx, y(y_real), z(z_real))
+
+	## Curve value at z, with its corners rounded over +-soft millimetres.
+	func curve(name: String, zr: float, soft: float) -> float:
+		var pts: Array = spec[name]
+		var sum: float = 0.0
+		for i in range(-2, 3):
+			sum += _linear(pts, zr + float(i) * 0.5 * soft)
+		return sum * 0.2
+
+	static func _linear(pts: Array, zr: float) -> float:
+		if zr <= pts[0][0]:
+			return pts[0][1]
+		for i in range(1, pts.size()):
+			if zr <= pts[i][0]:
+				return lerp(float(pts[i - 1][1]), float(pts[i][1]), (zr - pts[i - 1][0]) / float(pts[i][0] - pts[i - 1][0]))
+		return pts[-1][1]
+
+
+## Half cross-section at z as [x, y, section position], from sill to centreline.
+static func _section(map: ShellMap, zr: float) -> PackedVector3Array:
+	var spec: Dictionary = map.spec
+	var w: float = map.curve("width", zr, 90.0)
+	var top: float = map.curve("top", zr, 28.0)
+	var belt: float = map.curve("belt", zr, 60.0)
+	var sill: float = spec["sill"]
+
+	# Rounded nose and tail edges
+	var edge_f: float = spec["round"][0]
+	var edge_r: float = spec["round"][1]
+	var cut: float = 0.0
+	if zr - map.nose < edge_f:
+		cut = edge_f * (1.0 - sqrt(max(0.0, 1.0 - pow(1.0 - (zr - map.nose) / edge_f, 2.0))))
+	elif map.tail - zr < edge_r:
+		cut = edge_r * (1.0 - sqrt(max(0.0, 1.0 - pow(1.0 - (map.tail - zr) / edge_r, 2.0))))
+	w -= cut
+	top -= cut
+	belt -= cut
+	sill += cut * 0.5
+
+	var pts := PackedVector3Array()
+	for i in range(N_LOWER):
+		var u: float = float(i) / float(N_LOWER - 1)
+		# Widest a little above the middle, tucking in towards the sill and shoulder
+		var x: float = w * (1.0 - 0.055 * pow(1.0 - u, 2.5) - 0.035 * pow(u, 4.0))
+		pts.append(Vector3(x, lerp(sill, belt, u), u * 0.999))
+	var x_belt: float = pts[-1].x
+	var crown: float = spec["crown"]
+	var y_edge: float = max(top - crown, belt + 8.0)
+	var h: float = y_edge - belt
+	var x_edge: float = x_belt - float(spec["inset"]) * clamp(h / 160.0, 0.0, 1.0) - float(spec["tumble"]) * h
+	var r: float = min(float(spec["corner"]), h * 0.8)
+	var base := Vector2(x_belt - float(spec["inset"]) * clamp(h / 160.0, 0.0, 1.0), belt)
+	var peak := Vector2(x_edge, y_edge)
+	var up: Vector2 = (peak - base).normalized()
+	var arc_start: Vector2 = peak - up * r
+	var arc_end := Vector2(x_edge - r, y_edge + crown * (1.0 - pow((x_edge - r) / x_edge, 2.0)))
+	for i in range(1, N_CABIN + 1):
+		var u: float = float(i) / float(N_CABIN)
+		var p: Vector2 = Vector2(x_belt, belt).lerp(arc_start, u) if u >= 1.0 else base.lerp(arc_start, u)
+		pts.append(Vector3(p.x, p.y, 1.0 + u * 0.9))
+	for i in range(1, N_CORNER + 1):
+		var u: float = float(i) / float(N_CORNER)
+		var p: Vector2 = arc_start.lerp(peak, u).lerp(peak.lerp(arc_end, u), u)
+		pts.append(Vector3(p.x, p.y, 1.9 + u * 0.2))
+	for i in range(1, N_TOP + 1):
+		var x: float = lerp(arc_end.x, 0.0, float(i) / float(N_TOP))
+		pts.append(Vector3(x, y_edge + crown * (1.0 - pow(x / x_edge, 2.0)), 2.1 + 0.9 * float(i) / float(N_TOP)))
+	return pts
+
+
+static func _ring_positions(map: ShellMap) -> Array[float]:
+	var zs: Array[float] = []
+	for f in [0.0, 0.04, 0.14, 0.3, 0.52, 0.78]:
+		zs.append(map.nose + float(map.spec["round"][0]) * f)
+	var z0: float = map.nose + float(map.spec["round"][0])
+	var z1: float = map.tail - float(map.spec["round"][1])
+	var n: int = int(ceil((z1 - z0) / 36.0))
+	for i in range(n + 1):
+		zs.append(lerp(z0, z1, float(i) / float(n)))
+	for f in [0.78, 0.52, 0.3, 0.14, 0.04, 0.0]:
+		zs.append(map.tail - float(map.spec["round"][1]) * f)
+	return zs
+
+
+static func _build_shell_mesh(spec: Dictionary, map: ShellMap) -> ArrayMesh:
+	# Rings of [x, y, section] plus z. The nose and tail faces are extra rings shrinking to the sill centre.
+	var rings: Array[PackedVector3Array] = []
+	var ring_z: Array[float] = _ring_positions(map)
+	for zr in ring_z:
+		rings.append(_section(map, zr))
+	var front: PackedVector3Array = rings[0]
+	var back: PackedVector3Array = rings[-1]
+	for i in range(1, N_CAP + 1):
+		var f: float = 1.0 - float(i) / float(N_CAP)
+		rings.push_front(_shrink(front, f))
+		ring_z.push_front(map.nose)
+		rings.append(_shrink(back, f))
+		ring_z.append(map.tail)
+
+	var half: int = front.size()
+	var cols: int = half * 2 - 1
+	var verts := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var glass_f: Array = spec["front_glass"]
+	for ri in range(rings.size()):
+		var zr: float = ring_z[ri]
+		var ring: PackedVector3Array = rings[ri]
+		var width: float = map.curve("width", zr, 90.0)
+		var nose_w: float = pow(clamp(1.0 - (zr - map.nose) / 700.0, 0.0, 1.0), 2.0) * float(spec["bow"][0])
+		var tail_w: float = pow(clamp(1.0 - (map.tail - zr) / 700.0, 0.0, 1.0), 2.0) * float(spec["bow"][1])
+		var screen_w: float = 0.0
+		if glass_f[1] > glass_f[0]:
+			var t: float = (zr - float(glass_f[0])) / float(glass_f[1] - glass_f[0])
+			screen_w = clamp(1.0 - abs(t - 0.35) / 1.1, 0.0, 1.0) * float(spec["bow"][2])
+		for c in range(cols):
+			var p: Vector3 = ring[c if c < half else cols - 1 - c]
+			var side: float = 1.0 if c < half else -1.0
+			var bend: float = pow(p.x / width, 2.0)
+			var zd: float = zr + bend * (nose_w - tail_w + screen_w * clamp(p.z - 1.0, 0.0, 1.0))
+			var v := Vector3(p.x * map.kx, map.y(p.y), map.z(zd))
+			if p.z < 1.0: # Flares swell out around the wheel openings
+				var dz: float = min(abs(v.z), abs(v.z - map.wb))
+				var d: float = Vector2(dz, max(v.y - map.axle_y, 0.0)).length() - map.arch_radius
+				v.x += map.flare * (1.0 - smoothstep(0.0, 0.011, d)) * min(p.x / width, 1.0)
+			v.x *= side
+			verts.append(v)
+			uv.append(Vector2(zr, p.y))
+			uv2.append(Vector2(p.x * side, p.z))
+
+	var indices := PackedInt32Array()
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	for ri in range(rings.size() - 1):
+		for c in range(cols - 1):
+			var a: int = ri * cols + c
+			for tri in [[a, a + cols, a + 1], [a + 1, a + cols, a + cols + 1]]:
+				var n: Vector3 = (verts[tri[2]] - verts[tri[0]]).cross(verts[tri[1]] - verts[tri[0]])
+				for i in tri:
+					indices.append(i)
+					normals[i] += n
+	for i in range(normals.size()):
+		normals[i] = normals[i].normalized()
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _shrink(ring: PackedVector3Array, f: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for p in ring:
+		out.append(Vector3(p.x * f, lerp(ring[0].y, p.y, f), p.z))
+	return out
+
+
+static func _make_shell_material(spec: Dictionary, map: ShellMap, paint: Dictionary) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = SHELL_SHADER
+	mat.set_shader_parameter("paint", paint["main"])
+	mat.set_shader_parameter("accent", paint["accent"])
+	for id in ["window_a", "window_b"]:
+		var pts := PackedVector2Array()
+		for p in spec[id]:
+			pts.append(Vector2(p[0], p[1]))
+		mat.set_shader_parameter(id + "_count", pts.size())
+		pts.resize(8)
+		mat.set_shader_parameter(id, pts)
+
+	# Glass runs to just inside the pillars
+	var glass_len := Vector2.ZERO
+	for i in range(2):
+		var g: Array = spec["front_glass" if i == 0 else "rear_glass"]
+		if g[0] == g[1]:
+			continue
+		var half_w: Array[float] = []
+		for zr in g:
+			half_w.append(_section(map, zr)[N_LOWER + N_CABIN + N_CORNER - 1].x - 12.0)
+		mat.set_shader_parameter("front_glass" if i == 0 else "rear_glass", Vector4(g[0], g[1], half_w[0], half_w[1]))
+		glass_len[i] = Vector2(g[1] - g[0], map.curve("top", g[1], 1.0) - map.curve("top", g[0], 1.0)).length()
+	mat.set_shader_parameter("glass_len", glass_len)
+
+	var boxes := PackedVector4Array()
+	var kinds := PackedVector4Array()
+	for d in spec["decals"]:
+		boxes.append(Vector4(d[1], d[2], d[3], d[4]))
+		kinds.append(Vector4(d[5], d[6], d[0], d[7]))
+	mat.set_shader_parameter("decal_count", boxes.size())
+	boxes.resize(30)
+	kinds.resize(30)
+	mat.set_shader_parameter("decal_box", boxes)
+	mat.set_shader_parameter("decal_kind", kinds)
+	var lines := PackedVector4Array()
+	for l in spec["lines"]:
+		lines.append(Vector4(l[0], l[1], l[2], l[3]))
+	mat.set_shader_parameter("line_count", lines.size())
+	lines.resize(12)
+	mat.set_shader_parameter("lines", lines)
+
+	mat.set_shader_parameter("stripes", _vec4(spec["stripes"]))
+	mat.set_shader_parameter("side_band", _vec4(spec.get("side_band", [0, 0, 0, 0])))
+	mat.set_shader_parameter("roof_zone", Vector2(spec["roof_zone"][0], spec["roof_zone"][1]))
+	mat.set_shader_parameter("nose_tail", Vector2(map.nose + float(spec["round"][0]) * 1.1, map.tail - float(spec["round"][1]) * 1.1))
+	mat.set_shader_parameter("arches", Vector4(0.0, map.wb, map.arch_radius, map.axle_y))
+	mat.set_shader_parameter("arch_trim", spec["arch_trim"])
+	return mat
+
+
+static func _vec4(a: Array) -> Vector4:
+	return Vector4(a[0], a[1], a[2], a[3])
+
+
+## Everything standing proud of the shell: mirrors, wings, lamp pods, cockpit, body posts.
+static func _add_parts(parent: Node3D, style: String, map: ShellMap, paint: Dictionary) -> void:
+	var paint_mat := _make_material(paint["main"], 0.22, 0.12)
+	paint_mat.clearcoat_enabled = true
+	paint_mat.clearcoat = 1.0
+	var accent_mat := _make_material(paint["accent"], 0.25, 0.1)
+	var trim_mat := _make_material(Color(0.03, 0.03, 0.035), 0.6, 0.0)
+	var chrome_mat := _make_material(Color(0.82, 0.84, 0.87), 0.16, 0.85)
+	var lamp_mat := _make_material(Color(0.95, 0.96, 0.92), 0.08, 0.0)
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color(1.0, 0.96, 0.85)
+	lamp_mat.emission_energy_multiplier = 0.4
+
+	# Chassis tub, seen through the wheel openings
+	parent.add_child(_make_box(Vector3(0.088, 0.018, map.wb + 0.030), Vector3(0.0, 0.017, map.wb * 0.5), trim_mat))
+
+	match style:
+		"mini_cooper":
+			_add_mirrors(parent, map, 620.0, 930.0, chrome_mat)
+		"honda_crx":
+			_add_mirrors(parent, map, 760.0, 930.0, paint_mat)
+			_add_blade(parent, map, 2890.0, 1000.0, 660.0, 150.0, 4.0, paint_mat)
+		"mazda_miata":
+			_add_mirrors(parent, map, 800.0, 920.0, paint_mat)
+			_add_cockpit(parent, map, trim_mat, paint_mat, chrome_mat, accent_mat)
+		"vw_golf":
+			_add_mirrors(parent, map, 720.0, 990.0, trim_mat)
+			_add_blade(parent, map, 2800.0, 1352.0, 540.0, 130.0, 10.0, trim_mat)
+		"ford_rs200":
+			_add_mirrors(parent, map, 640.0, 960.0, trim_mat)
+			# Roof scoop feeding the intercooler
+			_add_wedge(parent, map, Vector3(300.0, 1290.0, 1230.0), Vector3(270.0, 1395.0, 1290.0), Vector3(230.0, 1190.0, 1840.0), paint_mat)
+			parent.add_child(_make_box(Vector3(500.0 * map.kx, 62.0 * map.k, 0.0015), map.at(0.0, 1352.0, 1262.0), trim_mat))
+			_add_blade(parent, map, 3080.0, 1210.0, 770.0, 250.0, 9.0, paint_mat)
+			for side in [-1.0, 1.0]:
+				parent.add_child(_make_box(Vector3(0.0035, 0.026, 0.026), map.at(side * 740.0, 1100.0, 3070.0), paint_mat))
+			# Night-stage lamp pod
+			for x in [-330.0, -115.0, 115.0, 330.0]:
+				_add_lamp(parent, map.at(x, 765.0, -700.0), 0.0092, trim_mat, lamp_mat)
+		"touring_fwd":
+			_add_mirrors(parent, map, 780.0, 960.0, trim_mat)
+			_add_blade(parent, map, 3290.0, 1240.0, 830.0, 240.0, 9.0, trim_mat)
+			for side in [-1.0, 1.0]:
+				parent.add_child(_make_box(Vector3(0.002, 0.020, 0.028), map.at(side * 830.0, 1230.0, 3290.0), accent_mat))
+				parent.add_child(_make_box(Vector3(0.003, 0.028, 0.012), map.at(side * 420.0, 1100.0, 3270.0), trim_mat))
+
+	# Body posts with clips
+	for zr in [-30.0, map.wheelbase + 60.0]:
+		var deck: float = map.curve("top", zr, 28.0)
+		for side in [-1.0, 1.0]:
+			var post := MeshInstance3D.new()
+			var pc := CylinderMesh.new()
+			pc.top_radius = 0.0016
+			pc.bottom_radius = 0.0016
+			pc.height = 0.012
+			pc.radial_segments = 8
+			post.mesh = pc
+			post.position = map.at(side * 330.0, deck, zr) + Vector3(0.0, 0.003, 0.0)
+			post.material_override = trim_mat
+			parent.add_child(post)
+			parent.add_child(_make_box(Vector3(0.0008, 0.0008, 0.011), post.position + Vector3(side * 0.0018, 0.0015, 0.003), chrome_mat))
+
+
+static func _make_material(col: Color, rough: float, metal: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	m.metallic = metal
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+static func _add_mirrors(parent: Node3D, map: ShellMap, zr: float, yr: float, mat: Material) -> void:
+	var x: float = _section(map, zr)[N_LOWER - 1].x
+	for side in [-1.0, 1.0]:
+		var pod := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.0065
+		sm.height = 0.0085
+		sm.radial_segments = 14
+		sm.rings = 7
+		pod.mesh = sm
+		pod.position = map.at(side * x, yr, zr) + Vector3(side * 0.004, 0.0, 0.0)
+		pod.material_override = mat
+		parent.add_child(pod)
+
+
+## Wing or lip spoiler: a thin aerofoil across the car.
+static func _add_blade(parent: Node3D, map: ShellMap, zr: float, yr: float, half_x: float, chord: float, tilt_deg: float, mat: Material) -> void:
+	var m := MeshInstance3D.new()
+	var c := CylinderMesh.new() # Flattened below into an aerofoil-like section
+	c.top_radius = 0.5
+	c.bottom_radius = 0.5
+	c.height = 1.0
+	c.radial_segments = 20
+	m.mesh = c
+	m.material_override = mat
+	m.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-tilt_deg)) * Basis(Vector3(0.0, 0.0032, 0.0), Vector3(half_x * 2.0 * map.kx, 0.0, 0.0), Vector3(0.0, 0.0, -chord * map.k)), map.at(0.0, yr, zr))
+	parent.add_child(m)
+
+
+static func _add_lamp(parent: Node3D, pos: Vector3, radius: float, shell_mat: Material, lens_mat: Material) -> void:
+	for part in [[radius, 0.010, 0.0, shell_mat], [radius * 0.86, 0.0100, -0.0008, lens_mat]]:
+		var m := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = part[0]
+		c.bottom_radius = part[0]
+		c.height = part[1]
+		c.radial_segments = 20
+		m.mesh = c
+		m.rotation.x = PI * 0.5
+		m.position = pos + Vector3(0.0, 0.0, part[2])
+		m.material_override = part[3]
+		parent.add_child(m)
+
+
+## Tapered hump; each corner is (half width, y, z): front foot, front lip, rear end.
+static func _add_wedge(parent: Node3D, map: ShellMap, foot: Vector3, lip: Vector3, rear: Vector3, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var l: Array[Vector3] = [map.at(-lip.x, lip.y, lip.z), map.at(lip.x, lip.y, lip.z), map.at(rear.x, rear.y, rear.z), map.at(-rear.x, rear.y, rear.z)]
+	_add_quad(st, l[0], l[1], l[2], l[3])
+	for side in [-1.0, 1.0]:
+		var a: Vector3 = map.at(side * foot.x, foot.y, foot.z)
+		var b: Vector3 = map.at(side * lip.x, lip.y, lip.z)
+		var c: Vector3 = map.at(side * rear.x, rear.y, rear.z)
+		if side > 0.0:
+			_add_tri(st, a, c, b)
+		else:
+			_add_tri(st, a, b, c)
+	st.generate_normals()
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = mat
+	parent.add_child(m)
+
+
+## Open two-seater cabin: windscreen, seats, driver and roll hoop.
+static func _add_cockpit(parent: Node3D, map: ShellMap, trim_mat: Material, paint_mat: Material, chrome_mat: Material, helmet_mat: Material) -> void:
+	var screen_mat := _make_material(Color(0.10, 0.14, 0.17, 0.45), 0.05, 0.2)
+	screen_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var visor_mat := _make_material(Color(0.02, 0.03, 0.04), 0.05, 0.35)
+
+	# Curved windscreen: [from, to] across the car and up the screen for the glass and its frame
+	for part in [[-1.0, 1.0, 0.0, 0.94, screen_mat], [-1.0, -0.93, 0.0, 1.0, paint_mat], [0.93, 1.0, 0.0, 1.0, paint_mat], [-1.0, 1.0, 0.92, 1.0, paint_mat]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n: int = 10
+		var prev_low := Vector3.ZERO
+		var prev_high := Vector3.ZERO
+		for i in range(n + 1):
+			var u: float = lerp(float(part[0]), float(part[1]), float(i) / float(n))
+			var low: Vector3 = map.at(u * 700.0, 850.0, 620.0 + 150.0 * u * u)
+			var high: Vector3 = map.at(u * 570.0, 1185.0, 940.0 + 110.0 * u * u)
+			var p_low: Vector3 = low.lerp(high, part[2])
+			var p_high: Vector3 = low.lerp(high, part[3])
+			if i > 0:
+				_add_quad(st, prev_low, prev_high, p_high, p_low)
+			prev_low = p_low
+			prev_high = p_high
+		st.generate_normals()
+		var screen := MeshInstance3D.new()
+		screen.mesh = st.commit()
+		screen.material_override = part[4]
+		parent.add_child(screen)
+
+	for side in [-1.0, 1.0]:
+		var seat := _make_box(Vector3(0.036, 0.022, 0.009), map.at(side * 300.0, 930.0, 1640.0), trim_mat)
+		seat.rotation.x = 0.2
+		parent.add_child(seat)
+		var hoop := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.0125
+		tm.outer_radius = 0.0155
+		tm.rings = 20
+		tm.ring_segments = 8
+		hoop.mesh = tm
+		hoop.rotation.x = PI * 0.5
+		hoop.position = map.at(side * 300.0, 980.0, 1770.0)
+		hoop.material_override = chrome_mat
+		parent.add_child(hoop)
+
+	# Driver
+	var helmet := MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = 0.0125
+	hm.height = 0.026
+	hm.radial_segments = 20
+	hm.rings = 10
+	helmet.mesh = hm
+	helmet.position = map.at(-300.0, 1060.0, 1500.0)
+	helmet.material_override = helmet_mat
+	parent.add_child(helmet)
+	parent.add_child(_make_box(Vector3(0.019, 0.007, 0.006), helmet.position + Vector3(0.0, 0.001, -0.0105), visor_mat))
+	parent.add_child(_make_box(Vector3(0.034, 0.014, 0.016), map.at(-300.0, 900.0, 1530.0), trim_mat))
+	var wheel := MeshInstance3D.new()
+	var wm := TorusMesh.new()
+	wm.inner_radius = 0.0115
+	wm.outer_radius = 0.0135
+	wm.rings = 20
+	wm.ring_segments = 6
+	wheel.mesh = wm
+	wheel.rotation.x = deg_to_rad(65.0)
+	wheel.position = map.at(-300.0, 930.0, 1130.0)
+	wheel.material_override = trim_mat
+	parent.add_child(wheel)
+
+
+## Rim design per body: spokes, half width at the hub, half width at the rim (fractions of the rim radius)
+const RIMS := {
+	"mini_cooper": [8, 0.13, 0.10],
+	"honda_crx": [3, 0.30, 0.20],
+	"mazda_miata": [7, 0.13, 0.13],
+	"vw_golf": [16, 0.05, 0.045],
+	"ford_rs200": [4, 0.26, 0.22],
+	"touring_fwd": [10, 0.06, 0.05]
 }
 
 
-static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
-	## Builds the sculpted 3D shell into `parent` and returns {brake_mat: StandardMaterial3D}.
-	var wb: float = cfg.get_wheelbase_m()
-	var tw: float = cfg.get_overall_width_m()
-	var a_front: float = cfg.get_front_axle_dist_m()
-	var b_rear: float = cfg.get_rear_axle_dist_m()
-	var cg_h: float = cfg.get_cg_height_m()
-	var ride_h: float = 0.5 * (cfg.ride_height_front_mm + cfg.ride_height_rear_mm) * 0.001
-
-	var floor_y: float = -(cg_h - ride_h)
-	var body_center_z: float = 0.5 * (b_rear - a_front)
-	var style: String = cfg.body_style
-	if not BODY_LABELS.has(style):
-		style = "swift_hatch"
-
-	var paint_info: Dictionary = PAINT_COLORS.get(cfg.body_color_id, PAINT_COLORS["rally_red"])
-	var main_col: Color = paint_info["main"]
-	var accent_col: Color = paint_info["accent"]
-
-	# Glossy polycarbonate (Lexan) clearcoat paint material
-	var paint_mat := StandardMaterial3D.new()
-	paint_mat.albedo_color = main_col
-	paint_mat.metallic = 0.28
-	paint_mat.roughness = 0.18
-	paint_mat.clearcoat_enabled = true
-	paint_mat.clearcoat = 0.90
-	paint_mat.clearcoat_roughness = 0.08
-	paint_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	var accent_mat := StandardMaterial3D.new()
-	accent_mat.albedo_color = accent_col
-	accent_mat.metallic = 0.15
-	accent_mat.roughness = 0.22
-	accent_mat.clearcoat_enabled = true
-	accent_mat.clearcoat = 0.80
-	accent_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	var glass_mat := StandardMaterial3D.new()
-	glass_mat.albedo_color = Color(0.06, 0.09, 0.14)
-	glass_mat.metallic = 0.55
-	glass_mat.roughness = 0.08
-	glass_mat.clearcoat_enabled = true
-	glass_mat.clearcoat = 1.0
-	glass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	var trim_mat := StandardMaterial3D.new()
-	trim_mat.albedo_color = Color(0.09, 0.09, 0.11)
-	trim_mat.roughness = 0.65
-
-	var chrome_mat := StandardMaterial3D.new()
-	chrome_mat.albedo_color = Color(0.90, 0.92, 0.95)
-	chrome_mat.metallic = 0.85
-	chrome_mat.roughness = 0.18
-
-	var head_mat := StandardMaterial3D.new()
-	head_mat.albedo_color = Color(1.0, 0.98, 0.88)
-	head_mat.emission_enabled = true
-	head_mat.emission = Color(1.0, 0.96, 0.80)
-	head_mat.emission_energy_multiplier = 2.0
-
-	var brake_mat := StandardMaterial3D.new()
-	brake_mat.albedo_color = Color(0.90, 0.10, 0.10)
-	brake_mat.emission_enabled = true
-	brake_mat.emission = Color(0.98, 0.12, 0.10)
-	brake_mat.emission_energy_multiplier = 0.6
-
-	# Length overhang & width proportional to chassis wheelbase & track
-	var total_len: float = wb + (0.095 if style == "mini_cooper" else (0.122 if style == "touring_fwd" else 0.112))
-	# The shell has no wheel openings, so it sits just inside the tire faces
-	var half_w: float = tw * 0.5 - 0.004
-	var base_y: float = floor_y + 0.008
-
-	# 1. Lower Chassis Tub / Undertray (dark fiberglass/carbon look)
-	var tub := _make_box(Vector3(tw * 0.66, 0.012, total_len * 0.92), Vector3(0.0, floor_y + 0.007, body_center_z), trim_mat)
-	parent.add_child(tub)
-
-	# 2. Sculpted Lofted Polycarbonate Shell
-	var profile: Dictionary = _get_shell_profile(style)
-	var slices: Array = profile["slices"]
-	var body_mesh := _build_lofted_shell(slices, total_len, half_w, base_y, body_center_z)
-	var body_inst := MeshInstance3D.new()
-	body_inst.mesh = body_mesh
-	body_inst.material_override = paint_mat
-	parent.add_child(body_inst)
-
-	# 3. Flush Sloped Windows (Windshield, Rear Glass, Side Windows) built directly from cabin slices
-	var win_mesh := _build_window_meshes(slices, profile["win_front_idx"], profile["win_rear_idx"], total_len, half_w, base_y, body_center_z)
-	var win_inst := MeshInstance3D.new()
-	win_inst.mesh = win_mesh
-	win_inst.material_override = glass_mat
-	parent.add_child(win_inst)
-
-	# 4. Racing Livery Stripes & Contrast Roof (gives unmistakable front/rear orientation from the stand!)
-	var roof_s0: Dictionary = slices[profile["roof_start_idx"]]
-	var roof_s1: Dictionary = slices[profile["roof_end_idx"]]
-	var rz0: float = body_center_z + float(roof_s0["z"]) * total_len
-	var rz1: float = body_center_z + float(roof_s1["z"]) * total_len
-	var roof_y: float = base_y + max(float(roof_s0["yr"]), float(roof_s1["yr"])) + 0.0018
-	var roof_w: float = min(float(roof_s0["wr"]), float(roof_s1["wr"])) * half_w * 1.85
-	var roof_len: float = abs(rz1 - rz0) * 0.92
-
-	if style == "mini_cooper":
-		# Classic Mini full contrasting roof + twin bonnet racing stripes!
-		parent.add_child(_make_box(Vector3(roof_w, 0.004, roof_len), Vector3(0.0, roof_y, 0.5 * (rz0 + rz1)), accent_mat))
-		for sx in [-0.022, 0.022]:
-			parent.add_child(_make_box(Vector3(0.015, 0.003, total_len * 0.24), Vector3(sx, base_y + float(slices[2]["yr"]) + 0.002, body_center_z - total_len * 0.34), accent_mat))
-	else:
-		# Sport twin center racing stripe along hood & roof
-		var hood_s: Dictionary = slices[2]
-		var hood_y: float = base_y + float(hood_s["yr"]) + 0.0025
-		for sx in [-0.014, 0.014]:
-			parent.add_child(_make_box(Vector3(0.012, 0.003, total_len * 0.25), Vector3(sx, hood_y, body_center_z - total_len * 0.33), accent_mat))
-			parent.add_child(_make_box(Vector3(0.012, 0.003, roof_len * 0.94), Vector3(sx, roof_y, 0.5 * (rz0 + rz1)), accent_mat))
-
-	# 5. Wheel-Arch Fender Flares (aligned dynamically to exact active S/M/L wheelbase!)
-	var t_rad_f: float = cfg.get_tire_radius_m(true)
-	var t_rad_r: float = cfg.get_tire_radius_m(false)
-	var arch_xs: Array[float] = [-half_w + 0.002, half_w - 0.002]
-	for ax_idx in range(2):
-		var az: float = -a_front if ax_idx == 0 else b_rear
-		var tr: float = t_rad_f if ax_idx == 0 else t_rad_r
-		var arch_y: float = floor_y + tr * 1.15
-		for side_x in arch_xs:
-			# Subtle black fender lip flare framing each wheel arch
-			var flare := _make_box(Vector3(0.008, 0.009, tr * 2.15), Vector3(side_x, arch_y + tr * 0.42, az), trim_mat)
-			parent.add_child(flare)
-
-	# 6. Front Splitter, Grille & Shell-Specific Headlights
-	var nose_z: float = body_center_z - total_len * 0.50
-	var tail_z: float = body_center_z + total_len * 0.50
-	var nose_belt_y: float = base_y + float(slices[1]["yb"])
-	var tail_belt_y: float = base_y + float(slices[slices.size() - 2]["yb"])
-
-	# Front aero splitter (deeper on Swift & Touring TCR)
-	var split_d: float = 0.022 if (style == "touring_fwd" or style == "swift_hatch") else 0.010
-	parent.add_child(_make_box(Vector3(half_w * 1.88, 0.005, split_d), Vector3(0.0, base_y + 0.002, nose_z - split_d * 0.25), trim_mat))
-
-	# Front Grille
-	var grille_w: float = half_w * (0.78 if style == "mini_cooper" else 1.05)
-	var grille_h: float = 0.018 if style == "mini_cooper" else 0.015
-	var grille_mat: Material = chrome_mat if style == "mini_cooper" else trim_mat
-	parent.add_child(_make_box(Vector3(grille_w, grille_h, 0.008), Vector3(0.0, base_y + 0.017, nose_z - 0.002), grille_mat))
-
-	# Headlights (Round chrome-ring lamps for Mini & Roadster; aggressive swept lamps for Hatch/Fastback/TCR)
-	var round_lamps: bool = (style == "mini_cooper" or style == "roadster_coupe")
-	for side in [-1.0, 1.0]:
-		var lx: float = side * half_w * 0.66
-		if round_lamps:
-			var bezel := MeshInstance3D.new()
-			var bc := CylinderMesh.new()
-			bc.top_radius = 0.012
-			bc.bottom_radius = 0.012
-			bc.height = 0.008
-			bc.radial_segments = 16
-			bezel.mesh = bc
-			bezel.rotation.x = PI * 0.5
-			bezel.position = Vector3(lx, nose_belt_y - 0.003, nose_z + 0.001)
-			bezel.material_override = chrome_mat
-			parent.add_child(bezel)
-
-			var lens := MeshInstance3D.new()
-			var lc := CylinderMesh.new()
-			lc.top_radius = 0.0095
-			lc.bottom_radius = 0.0095
-			lc.height = 0.009
-			lc.radial_segments = 16
-			lens.mesh = lc
-			lens.rotation.x = PI * 0.5
-			lens.position = Vector3(lx, nose_belt_y - 0.003, nose_z - 0.001)
-			lens.material_override = head_mat
-			parent.add_child(lens)
-		else:
-			var hl := _make_box(Vector3(0.030, 0.011, 0.010), Vector3(lx, nose_belt_y - 0.002, nose_z + 0.002), head_mat)
-			hl.rotation.y = side * -0.18
-			parent.add_child(hl)
-
-		# Rear Taillights
-		var tl := _make_box(Vector3(0.032, 0.012, 0.008), Vector3(side * half_w * 0.64, tail_belt_y - 0.002, tail_z - 0.001), brake_mat)
-		parent.add_child(tl)
-
-	# 7. Side Mirrors (mounted near A-pillar)
-	var mirror_z: float = body_center_z + float(slices[profile["win_front_idx"]]["z"]) * total_len + 0.015
-	var mirror_y: float = base_y + float(slices[profile["win_front_idx"]]["yb"]) + 0.008
-	for side in [-1.0, 1.0]:
-		var mir := _make_box(Vector3(0.014, 0.009, 0.012), Vector3(side * (half_w + 0.005), mirror_y, mirror_z), accent_mat)
-		parent.add_child(mir)
-
-	# 8. Rear Diffuser + Shell-Specific Wing / Spoiler with Endplates
-	parent.add_child(_make_box(Vector3(half_w * 1.45, 0.010, 0.014), Vector3(0.0, base_y + 0.005, tail_z - 0.002), trim_mat))
-	_add_rear_wing(parent, style, half_w, base_y, roof_y, tail_belt_y, tail_z, trim_mat, accent_mat)
-
-	# 9. Tiny Authentic RC Body Post Pins (4 chrome pins on hood & rear!)
-	var pin_f_y: float = base_y + float(slices[2]["yr"]) + 0.006
-	var pin_r_y: float = base_y + float(slices[slices.size() - 3]["yr"]) + 0.006
-	for side in [-1.0, 1.0]:
-		parent.add_child(_make_box(Vector3(0.003, 0.010, 0.003), Vector3(side * 0.032, pin_f_y, -a_front + 0.008), chrome_mat))
-		parent.add_child(_make_box(Vector3(0.003, 0.010, 0.003), Vector3(side * 0.032, pin_r_y, b_rear - 0.006), chrome_mat))
-
-	return {"brake_mat": brake_mat}
-
-
+## Tire and rim, turning about X. Both faces are finished, so one wheel fits either side.
 static func build_wheel_mesh(parent: Node3D, cfg: ChassisConfig, is_front: bool) -> void:
-	## Builds a detailed RC tire + recessed 5-spoke alloy wheel sized to 60D / 55D / 63mm.
 	var t_rad: float = cfg.get_tire_radius_m(is_front)
-	var t_wid: float = cfg.get_tire_width_m(is_front)
-	var is_60d: bool = t_rad > 0.0285
-	var paint_info: Dictionary = PAINT_COLORS.get(cfg.body_color_id, PAINT_COLORS["rally_red"])
-	var rim_col: Color = paint_info["rim"]
+	var half_w: float = cfg.get_tire_width_m(is_front) * 0.5
+	var paint: Dictionary = get_paint(cfg.body_color_id)
+	var tire_mat := _make_material(Color(0.035, 0.035, 0.038), 0.9, 0.0)
+	var rim_mat := _make_material(paint["rim"], 0.28, 0.2)
+	var dark_mat := _make_material(Color(0.05, 0.05, 0.055), 0.6, 0.1)
+	var nut_mat := _make_material(Color(0.35, 0.37, 0.42), 0.3, 0.7)
 
-	var tire_mat := StandardMaterial3D.new()
-	tire_mat.albedo_color = Color(0.08, 0.08, 0.09)
-	tire_mat.roughness = 0.86
+	# Taller sidewall on 60D than on low-profile tires
+	var rim: float = t_rad * (0.68 if t_rad > 0.0285 else 0.78)
+	_add_lathe(parent, [[-half_w * 0.86, rim], [-half_w * 0.98, rim * 1.08], [-half_w, lerp(rim, t_rad, 0.55)], [-half_w * 0.9, t_rad * 0.965], [-half_w * 0.72, t_rad],
+		[half_w * 0.72, t_rad], [half_w * 0.9, t_rad * 0.965], [half_w, lerp(rim, t_rad, 0.55)], [half_w * 0.98, rim * 1.08], [half_w * 0.86, rim]], tire_mat)
+	_add_lathe(parent, [[-half_w * 0.35, 0.0], [-half_w * 0.35, rim]], dark_mat)
+	_add_lathe(parent, [[half_w * 0.35, 0.0], [half_w * 0.35, rim]], dark_mat)
 
-	var rim_mat := StandardMaterial3D.new()
-	rim_mat.albedo_color = rim_col
-	rim_mat.metallic = 0.35
-	rim_mat.roughness = 0.25
-
-	var hub_mat := StandardMaterial3D.new()
-	hub_mat.albedo_color = Color(0.14, 0.14, 0.16)
-	hub_mat.metallic = 0.6
-	hub_mat.roughness = 0.3
-
-	# Main rubber tread cylinder
-	var tire := MeshInstance3D.new()
-	var tcyl := CylinderMesh.new()
-	tcyl.top_radius = t_rad
-	tcyl.bottom_radius = t_rad
-	tcyl.height = t_wid * 0.88
-	tcyl.radial_segments = 28
-	tire.mesh = tcyl
-	tire.rotation.z = PI * 0.5
-	tire.material_override = tire_mat
-	parent.add_child(tire)
-
-	# Slightly chamfered tire sidewalls (gives rounded real-rubber shoulder profile)
-	for sx in [-1.0, 1.0]:
-		var sw := MeshInstance3D.new()
-		var swc := CylinderMesh.new()
-		swc.top_radius = t_rad * (0.94 if sx > 0.0 else 1.0)
-		swc.bottom_radius = t_rad * (1.0 if sx > 0.0 else 0.94)
-		swc.height = t_wid * 0.12
-		swc.radial_segments = 24
-		sw.mesh = swc
-		sw.rotation.z = PI * 0.5
-		sw.position.x = sx * t_wid * 0.48
-		sw.material_override = tire_mat
-		parent.add_child(sw)
-
-	# Outer rim barrel (smaller wheel ratio on tall-sidewall 60D, larger wheel on low-profile 55D/63mm)
-	var rim_rad: float = t_rad * (0.64 if is_60d else 0.77)
-	var barrel := MeshInstance3D.new()
-	var bc := CylinderMesh.new()
-	bc.top_radius = rim_rad
-	bc.bottom_radius = rim_rad
-	bc.height = t_wid * 0.96
-	bc.radial_segments = 24
-	barrel.mesh = bc
-	barrel.rotation.z = PI * 0.5
-	barrel.material_override = hub_mat
-	parent.add_child(barrel)
-
-	# Colored outer rim lip ring
-	var lip := MeshInstance3D.new()
-	var lc := CylinderMesh.new()
-	lc.top_radius = rim_rad * 1.02
-	lc.bottom_radius = rim_rad * 1.02
-	lc.height = t_wid * 0.12
-	lc.radial_segments = 24
-	lip.mesh = lc
-	lip.rotation.z = PI * 0.5
-	lip.material_override = rim_mat
-	# Place lip on both faces so FL/FR/RL/RR all look sharp from outside
-	var lip_r := lip.duplicate() as MeshInstance3D
-	lip.position.x = -t_wid * 0.46
-	lip_r.position.x = t_wid * 0.46
-	parent.add_child(lip)
-	parent.add_child(lip_r)
-
-	# 5-Spoke Alloy Star (visible wheel spin & diff action!)
-	for k in range(5):
-		var ang: float = float(k) * TAU / 5.0
-		var spoke := MeshInstance3D.new()
-		var sb := BoxMesh.new()
-		sb.size = Vector3(t_wid + 0.002, rim_rad * 0.95, 0.0038)
-		spoke.mesh = sb
-		spoke.position = Vector3(0.0, cos(ang) * rim_rad * 0.44, sin(ang) * rim_rad * 0.44)
-		spoke.rotation.x = ang
-		spoke.material_override = rim_mat
-		parent.add_child(spoke)
-
-	# Center Lock Nut
-	var nut := MeshInstance3D.new()
-	var nc := CylinderMesh.new()
-	nc.top_radius = rim_rad * 0.24
-	nc.bottom_radius = rim_rad * 0.24
-	nc.height = t_wid + 0.004
-	nc.radial_segments = 12
-	nut.mesh = nc
-	nut.rotation.z = PI * 0.5
-	nut.material_override = hub_mat
-	parent.add_child(nut)
-
-
-static func _add_rear_wing(
-	parent: Node3D,
-	style: String,
-	half_w: float,
-	base_y: float,
-	roof_y: float,
-	tail_belt_y: float,
-	tail_z: float,
-	trim_mat: Material,
-	accent_mat: Material
-) -> void:
-	if style == "mini_cooper":
-		# Classic subtle roof-edge hatchback lip spoiler
-		parent.add_child(_make_box(Vector3(half_w * 1.48, 0.006, 0.022), Vector3(0.0, roof_y + 0.002, tail_z - 0.016), accent_mat))
-		return
-
-	var is_roof_wing: bool = (style == "swift_hatch" or style == "civic_fastback")
-	var wing_y: float = (roof_y + 0.008) if is_roof_wing else (tail_belt_y + 0.032)
-	var wing_z: float = tail_z - (0.014 if is_roof_wing else 0.010)
-	var wing_w: float = half_w * (1.76 if style == "touring_fwd" else 1.66)
-	var chord: float = 0.034 if style == "touring_fwd" else 0.026
-
-	# Main airfoil blade
-	var blade := _make_box(Vector3(wing_w, 0.005, chord), Vector3(0.0, wing_y, wing_z), trim_mat)
-	blade.rotation.x = deg_to_rad(11.0)
-	parent.add_child(blade)
-
-	# Side endplates & solid wing mounting uprights down to the hatch/trunk deck
+	var design: Array = RIMS[resolve_body(cfg.body_style)]
 	for side in [-1.0, 1.0]:
-		parent.add_child(_make_box(Vector3(0.004, 0.020, chord * 1.25), Vector3(side * wing_w * 0.5, wing_y + 0.002, wing_z), accent_mat))
-		var strut_h: float = max(wing_y - (tail_belt_y - 0.004), 0.012)
-		parent.add_child(_make_box(Vector3(0.004, strut_h, 0.012), Vector3(side * wing_w * 0.28, wing_y - strut_h * 0.5, wing_z - 0.004), trim_mat))
+		# Rolled lip and barrel
+		_add_lathe(parent, [[side * half_w * 0.86, rim * 1.01], [side * half_w * 0.95, rim * 0.985], [side * half_w * 0.93, rim * 0.92], [side * half_w * 0.35, rim * 0.88]], rim_mat)
+		var spokes := SurfaceTool.new()
+		spokes.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var x_hub: float = side * half_w * 0.72
+		var x_rim: float = side * half_w * 0.84
+		for i in range(design[0]):
+			var ang: float = TAU * float(i) / float(design[0])
+			var out := Vector3(0.0, cos(ang), sin(ang))
+			var across := Vector3(0.0, -sin(ang), cos(ang))
+			var back := Vector3(-side * half_w * 0.22, 0.0, 0.0)
+			var a: Vector3 = out * rim * 0.14 - across * rim * float(design[1]) + Vector3(x_hub, 0.0, 0.0)
+			var b: Vector3 = out * rim * 0.14 + across * rim * float(design[1]) + Vector3(x_hub, 0.0, 0.0)
+			var c: Vector3 = out * rim * 0.93 + across * rim * float(design[2]) + Vector3(x_rim, 0.0, 0.0)
+			var d: Vector3 = out * rim * 0.93 - across * rim * float(design[2]) + Vector3(x_rim, 0.0, 0.0)
+			for q in [[a, b, c, d], [a, d, d + back, a + back], [b + back, c + back, c, b]]:
+				if side > 0.0:
+					_add_quad(spokes, q[3], q[2], q[1], q[0])
+				else:
+					_add_quad(spokes, q[0], q[1], q[2], q[3])
+		spokes.generate_normals()
+		var m := MeshInstance3D.new()
+		m.mesh = spokes.commit()
+		m.material_override = rim_mat
+		parent.add_child(m)
+		_add_lathe(parent, [[side * half_w * 0.6, rim * 0.27], [side * half_w * 0.8, rim * 0.25], [side * half_w * 0.8, 0.0]], rim_mat)
+		_add_lathe(parent, [[side * half_w * 0.8, rim * 0.13], [side * half_w * 1.0, rim * 0.12], [side * half_w * 1.0, 0.0]], nut_mat, 6)
 
 
-static func _get_shell_profile(style: String) -> Dictionary:
-	## Cross-section slices from nose (z=-0.50) to tail (z=+0.50).
-	## Each slice: {z, yb (belt height), yr (roof/hood height), wb (bottom w frac), wm (belt w frac), wr (top w frac)}
-	if style == "mini_cooper":
-		return {
-			"win_front_idx": 3, "win_rear_idx": 6,
-			"roof_start_idx": 4, "roof_end_idx": 5,
-			"slices": [
-				{"z": -0.50, "yb": 0.026, "yr": 0.030, "wb": 0.74, "wm": 0.80, "wr": 0.68},
-				{"z": -0.45, "yb": 0.044, "yr": 0.050, "wb": 0.90, "wm": 0.98, "wr": 0.84},
-				{"z": -0.24, "yb": 0.048, "yr": 0.056, "wb": 0.95, "wm": 1.00, "wr": 0.88},
-				{"z": -0.18, "yb": 0.052, "yr": 0.060, "wb": 0.96, "wm": 1.00, "wr": 0.86}, # cowl
-				{"z": -0.06, "yb": 0.054, "yr": 0.104, "wb": 0.96, "wm": 1.00, "wr": 0.74}, # roof front
-				{"z":  0.34, "yb": 0.054, "yr": 0.102, "wb": 0.96, "wm": 1.00, "wr": 0.74}, # roof rear
-				{"z":  0.46, "yb": 0.050, "yr": 0.056, "wb": 0.92, "wm": 0.96, "wr": 0.84}, # rear hatch sill
-				{"z":  0.50, "yb": 0.028, "yr": 0.034, "wb": 0.78, "wm": 0.84, "wr": 0.72}
-			]
-		}
-	elif style == "roadster_coupe":
-		return {
-			"win_front_idx": 3, "win_rear_idx": 6,
-			"roof_start_idx": 4, "roof_end_idx": 5,
-			"slices": [
-				{"z": -0.50, "yb": 0.018, "yr": 0.022, "wb": 0.72, "wm": 0.78, "wr": 0.64},
-				{"z": -0.42, "yb": 0.036, "yr": 0.041, "wb": 0.90, "wm": 0.98, "wr": 0.84},
-				{"z": -0.18, "yb": 0.044, "yr": 0.049, "wb": 0.95, "wm": 1.00, "wr": 0.88},
-				{"z": -0.08, "yb": 0.046, "yr": 0.052, "wb": 0.95, "wm": 1.00, "wr": 0.84}, # long hood cowl
-				{"z":  0.08, "yb": 0.048, "yr": 0.086, "wb": 0.95, "wm": 1.00, "wr": 0.68}, # low sleek roof
-				{"z":  0.24, "yb": 0.048, "yr": 0.082, "wb": 0.94, "wm": 0.99, "wr": 0.66}, # fastback drop
-				{"z":  0.42, "yb": 0.046, "yr": 0.050, "wb": 0.90, "wm": 0.95, "wr": 0.80}, # rear deck
-				{"z":  0.50, "yb": 0.026, "yr": 0.032, "wb": 0.74, "wm": 0.80, "wr": 0.68}
-			]
-		}
-	elif style == "civic_fastback":
-		return {
-			"win_front_idx": 3, "win_rear_idx": 6,
-			"roof_start_idx": 4, "roof_end_idx": 5,
-			"slices": [
-				{"z": -0.50, "yb": 0.019, "yr": 0.023, "wb": 0.76, "wm": 0.82, "wr": 0.70},
-				{"z": -0.43, "yb": 0.038, "yr": 0.042, "wb": 0.92, "wm": 0.99, "wr": 0.86},
-				{"z": -0.22, "yb": 0.045, "yr": 0.050, "wb": 0.95, "wm": 1.00, "wr": 0.88},
-				{"z": -0.15, "yb": 0.048, "yr": 0.054, "wb": 0.96, "wm": 1.00, "wr": 0.86},
-				{"z":  0.02, "yb": 0.050, "yr": 0.090, "wb": 0.96, "wm": 1.00, "wr": 0.72},
-				{"z":  0.22, "yb": 0.052, "yr": 0.088, "wb": 0.96, "wm": 1.00, "wr": 0.72},
-				{"z":  0.47, "yb": 0.054, "yr": 0.060, "wb": 0.92, "wm": 0.96, "wr": 0.84}, # Kammback hatch
-				{"z":  0.50, "yb": 0.028, "yr": 0.034, "wb": 0.78, "wm": 0.84, "wr": 0.74}
-			]
-		}
-	elif style == "touring_fwd":
-		return {
-			"win_front_idx": 3, "win_rear_idx": 6,
-			"roof_start_idx": 4, "roof_end_idx": 5,
-			"slices": [
-				{"z": -0.50, "yb": 0.020, "yr": 0.024, "wb": 0.80, "wm": 0.86, "wr": 0.72},
-				{"z": -0.43, "yb": 0.038, "yr": 0.043, "wb": 0.95, "wm": 1.02, "wr": 0.88},
-				{"z": -0.22, "yb": 0.044, "yr": 0.050, "wb": 0.98, "wm": 1.02, "wr": 0.90},
-				{"z": -0.14, "yb": 0.046, "yr": 0.052, "wb": 0.98, "wm": 1.02, "wr": 0.88},
-				{"z":  0.03, "yb": 0.048, "yr": 0.086, "wb": 0.98, "wm": 1.02, "wr": 0.74},
-				{"z":  0.24, "yb": 0.050, "yr": 0.085, "wb": 0.98, "wm": 1.02, "wr": 0.74},
-				{"z":  0.45, "yb": 0.052, "yr": 0.058, "wb": 0.94, "wm": 0.98, "wr": 0.86},
-				{"z":  0.50, "yb": 0.026, "yr": 0.032, "wb": 0.80, "wm": 0.86, "wr": 0.74}
-			]
-		}
-	else:
-		# swift_hatch (M-07 Hot Hatch Sport)
-		return {
-			"win_front_idx": 3, "win_rear_idx": 6,
-			"roof_start_idx": 4, "roof_end_idx": 5,
-			"slices": [
-				{"z": -0.50, "yb": 0.022, "yr": 0.026, "wb": 0.76, "wm": 0.84, "wr": 0.70},
-				{"z": -0.44, "yb": 0.042, "yr": 0.047, "wb": 0.92, "wm": 1.00, "wr": 0.86},
-				{"z": -0.24, "yb": 0.048, "yr": 0.054, "wb": 0.95, "wm": 1.00, "wr": 0.88},
-				{"z": -0.17, "yb": 0.050, "yr": 0.058, "wb": 0.96, "wm": 1.00, "wr": 0.86},
-				{"z": -0.02, "yb": 0.052, "yr": 0.096, "wb": 0.96, "wm": 1.00, "wr": 0.74},
-				{"z":  0.30, "yb": 0.054, "yr": 0.094, "wb": 0.96, "wm": 1.00, "wr": 0.74},
-				{"z":  0.46, "yb": 0.052, "yr": 0.058, "wb": 0.92, "wm": 0.97, "wr": 0.84},
-				{"z":  0.50, "yb": 0.028, "yr": 0.034, "wb": 0.78, "wm": 0.84, "wr": 0.72}
-			]
-		}
+## Revolves [x, radius] points around the X axis, with a hard edge between segments that turn sharply.
+static func _add_lathe(parent: Node3D, profile: Array, mat: Material, segments: int = 32) -> void:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for i in range(profile.size() - 1):
+		var p0 := Vector2(profile[i][0], profile[i][1])
+		var p1 := Vector2(profile[i + 1][0], profile[i + 1][1])
+		var n: Vector2 = Vector2(p0.y - p1.y, p1.x - p0.x).normalized()
+		if n.y < -0.001 or (abs(n.y) <= 0.001 and signf(n.x) != signf(p0.x)):
+			n = -n
+		var n0: Vector2 = n
+		var n1: Vector2 = n
+		if i > 0:
+			n0 = _soften(n, Vector2(profile[i - 1][0], profile[i - 1][1]), p0)
+		if i < profile.size() - 2:
+			n1 = _soften(n, p1, Vector2(profile[i + 2][0], profile[i + 2][1]))
+		var first: int = verts.size()
+		for k in range(segments + 1):
+			var ang: float = TAU * float(k) / float(segments)
+			var radial := Vector3(0.0, cos(ang), sin(ang))
+			verts.append(Vector3(p0.x, 0.0, 0.0) + radial * p0.y)
+			normals.append(Vector3(n0.x, 0.0, 0.0) + radial * n0.y)
+			verts.append(Vector3(p1.x, 0.0, 0.0) + radial * p1.y)
+			normals.append(Vector3(n1.x, 0.0, 0.0) + radial * n1.y)
+		for k in range(segments):
+			var a: int = first + k * 2
+			# Clockwise seen from the side the normal points to
+			var facing: float = (verts[a + 1] - verts[a]).cross(verts[a + 2] - verts[a]).dot(normals[a] + normals[a + 1])
+			if is_zero_approx(facing):
+				facing = (verts[a + 1] - verts[a + 2]).cross(verts[a + 3] - verts[a + 2]).dot(normals[a] + normals[a + 1])
+			indices.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3] if facing > 0.0 else [a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat
+	parent.add_child(m)
 
 
-static func _slice_ring(s: Dictionary, total_len: float, half_w: float, base_y: float, center_z: float) -> Array[Vector3]:
-	var z: float = center_z + float(s["z"]) * total_len
-	var yb: float = base_y + float(s["yb"])
-	var yr: float = base_y + float(s["yr"])
-	var wb: float = float(s["wb"]) * half_w
-	var wm: float = float(s["wm"]) * half_w
-	var wr: float = float(s["wr"]) * half_w
-	var crown: float = 0.0045
-	return [
-		Vector3(-wb, base_y, z),         # 0: Left sill
-		Vector3(-wm, yb, z),             # 1: Left beltline
-		Vector3(-wr, yr - crown, z),     # 2: Left roof/hood corner
-		Vector3(0.0, yr, z),             # 3: Center top crown
-		Vector3(wr, yr - crown, z),      # 4: Right roof/hood corner
-		Vector3(wm, yb, z),              # 5: Right beltline
-		Vector3(wb, base_y, z)           # 6: Right sill
-	]
-
-
-static func _build_lofted_shell(slices: Array, total_len: float, half_w: float, base_y: float, center_z: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var rings: Array = []
-	for s in slices:
-		rings.append(_slice_ring(s, total_len, half_w, base_y, center_z))
-
-	# Stitch loft quads between consecutive cross-section rings
-	for i in range(rings.size() - 1):
-		var r0: Array = rings[i]
-		var r1: Array = rings[i + 1]
-		for j in range(r0.size() - 1):
-			_add_quad(st, r0[j], r0[j + 1], r1[j + 1], r1[j])
-
-	# Front nose cap
-	var rf: Array = rings[0]
-	var fc := Vector3(0.0, base_y + 0.014, rf[0].z - 0.002)
-	for j in range(rf.size() - 1):
-		_add_tri(st, fc, rf[j + 1], rf[j])
-
-	# Rear tail cap
-	var rr: Array = rings[rings.size() - 1]
-	var rc := Vector3(0.0, base_y + 0.016, rr[0].z + 0.002)
-	for j in range(rr.size() - 1):
-		_add_tri(st, rc, rr[j], rr[j + 1])
-
-	st.generate_normals()
-	return st.commit()
-
-
-static func _build_window_meshes(
-	slices: Array,
-	front_idx: int,
-	rear_idx: int,
-	total_len: float,
-	half_w: float,
-	base_y: float,
-	center_z: float
-) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var rf0: Array = _slice_ring(slices[front_idx], total_len, half_w, base_y, center_z)
-	var rf1: Array = _slice_ring(slices[front_idx + 1], total_len, half_w, base_y, center_z)
-	var rr0: Array = _slice_ring(slices[rear_idx - 1], total_len, half_w, base_y, center_z)
-	var rr1: Array = _slice_ring(slices[rear_idx], total_len, half_w, base_y, center_z)
-
-	# 1. Crowned Front Windshield (follows 3-point crown rf[2]-rf[3]-rf[4] cleanly with zero body poke-through!)
-	var wf_off := Vector3(0.0, 0.0022, -0.0022)
-	var wf_bl: Vector3 = rf0[2].lerp(rf0[3], 0.14) + wf_off
-	var wf_bc: Vector3 = rf0[3] + wf_off
-	var wf_br: Vector3 = rf0[4].lerp(rf0[3], 0.14) + wf_off
-	var wf_tl: Vector3 = rf1[2].lerp(rf1[3], 0.14) + wf_off
-	var wf_tc: Vector3 = rf1[3] + wf_off
-	var wf_tr: Vector3 = rf1[4].lerp(rf1[3], 0.14) + wf_off
-	_add_quad(st, wf_bl, wf_tl, wf_tc, wf_bc)
-	_add_quad(st, wf_bc, wf_tc, wf_tr, wf_br)
-
-	# 2. Crowned Rear Hatch / Fastback Glass (follows 3-point crown rr[2]-rr[3]-rr[4])
-	var wr_off := Vector3(0.0, 0.0022, 0.0022)
-	var wr_tl: Vector3 = rr0[2].lerp(rr0[3], 0.16) + wr_off
-	var wr_tc: Vector3 = rr0[3] + wr_off
-	var wr_tr: Vector3 = rr0[4].lerp(rr0[3], 0.16) + wr_off
-	var wr_bl: Vector3 = rr1[2].lerp(rr1[3], 0.16) + wr_off
-	var wr_bc: Vector3 = rr1[3] + wr_off
-	var wr_br: Vector3 = rr1[4].lerp(rr1[3], 0.16) + wr_off
-	_add_quad(st, wr_tl, wr_bl, wr_bc, wr_tc)
-	_add_quad(st, wr_tc, wr_bc, wr_br, wr_tr)
-
-	# 3. Left & Right Tumblehome Side Windows (following cabin slope cleanly)
-	for side_is_left in [true, false]:
-		var bi: int = 1 if side_is_left else 5
-		var ti: int = 2 if side_is_left else 4
-		var nx: float = -0.0022 if side_is_left else 0.0022
-		var p_fb: Vector3 = rf0[bi].lerp(rf1[bi], 0.35) + Vector3(nx, 0.004, 0.0)
-		var p_ft: Vector3 = rf1[ti] + Vector3(nx, -0.003, 0.008)
-		var p_rt: Vector3 = rr0[ti] + Vector3(nx, -0.003, -0.008)
-		var p_rb: Vector3 = rr0[bi].lerp(rr1[bi], 0.45) + Vector3(nx, 0.004, 0.0)
-		if side_is_left:
-			_add_quad(st, p_fb, p_ft, p_rt, p_rb)
-		else:
-			_add_quad(st, p_rb, p_rt, p_ft, p_fb)
-
-	st.generate_normals()
-	return st.commit()
+## Averages a segment's normal with its neighbour's unless the corner between them is sharp.
+static func _soften(n: Vector2, q0: Vector2, q1: Vector2) -> Vector2:
+	var other: Vector2 = Vector2(q0.y - q1.y, q1.x - q0.x).normalized()
+	if other.dot(n) < 0.0:
+		other = -other
+	return (n + other).normalized() if other.dot(n) > 0.6 else n
 
 
 static func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:

@@ -40,8 +40,8 @@
     "ackermann": 0.35,
     "camber_gain_deg_per_mm": 0.22,
     "body_color": [0.12, 0.45, 0.88],
-    "body_color_id": "tamiya_blue",
-    "body_style": "mini_cooper",
+    "body_color_id": "champ_white",
+    "body_style": "ford_rs200",
     "notes": "Classic front-heavy monocoque M-chassis. Higher CG gives lively turn-in and demands front tire/ride-height tuning on high-bite black carpet."
   },
   "m06": {
@@ -87,7 +87,7 @@
     "camber_gain_deg_per_mm": 0.22,
     "body_color": [0.95, 0.84, 0.08],
     "body_color_id": "fluoro_yellow",
-    "body_style": "roadster_coupe",
+    "body_style": "mazda_miata",
     "notes": "Rear motor, rear-wheel drive. Gearing per Tamiya (5.8:1 on 20T). Weight split and CG height are estimates."
   },
   "m07": {
@@ -132,7 +132,7 @@
     "camber_gain_deg_per_mm": 0.28,
     "body_color": [0.90, 0.20, 0.18],
     "body_color_id": "rally_red",
-    "body_style": "swift_hatch",
+    "body_style": "honda_crx",
     "notes": "Lower CG, longer arms, stiffer tub, and wider gearing window (16T-24T). More planted rear and much higher traction-roll threshold than M-05."
   },
   "fwd_tc": {

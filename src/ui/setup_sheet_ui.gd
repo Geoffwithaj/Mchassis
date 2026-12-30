@@ -222,11 +222,12 @@ func _rebuild_controls() -> void:
 	var body_idx: int = 0
 	for i in range(bodies.size()):
 		var bid: String = bodies[i]
-		body_labels.append(str(BodyBuilder.BODY_LABELS[bid]))
+		body_labels.append(BodyBuilder.get_body_label(bid))
 		if bid == _cfg.body_style:
 			body_idx = i
 	_add_dropdown("Body Shell", body_labels, body_idx, func(idx: int):
-		_cfg.body_style = bodies[idx]
+		_cfg.apply_body(bodies[idx])
+		_rebuild_controls()
 		setup_changed.emit(true, false)
 	)
 
@@ -237,10 +238,23 @@ func _rebuild_controls() -> void:
 		paint_labels.append(str(BodyBuilder.PAINT_COLORS[pid]["name"]))
 		if pid == _cfg.body_color_id:
 			paint_idx = i
-	_add_dropdown("Body Paint (PS Lexan)", paint_labels, paint_idx, func(idx: int):
-		_cfg.body_color_id = BodyBuilder.PAINT_ORDER[idx]
+	var custom_paint: bool = _cfg.body_color_id.begins_with("#")
+	paint_labels.append("Custom colour...")
+	if custom_paint:
+		paint_idx = paint_labels.size() - 1
+	_add_dropdown("Body Paint", paint_labels, paint_idx, func(idx: int):
+		if idx < BodyBuilder.PAINT_ORDER.size():
+			_cfg.body_color_id = BodyBuilder.PAINT_ORDER[idx]
+		else: # Start from the current paint
+			_cfg.body_color_id = "#" + (BodyBuilder.get_paint(_cfg.body_color_id)["main"] as Color).to_html(false)
+		_rebuild_controls()
 		setup_changed.emit(true, false)
 	)
+	if custom_paint:
+		_add_color_picker("Custom Colour", BodyBuilder.get_paint(_cfg.body_color_id)["main"], func(c: Color):
+			_cfg.body_color_id = "#" + c.to_html(false)
+			setup_changed.emit(true, false)
+		)
 
 	var tire_ids: Array = rules["tires"]
 	var tire_labels: Array[String] = []
@@ -510,6 +524,25 @@ func _add_slider(label_text: String, mn: float, mx: float, step_val: float, curr
 		if not _building:
 			cb.call(v)
 	)
+
+
+func _add_color_picker(label_text: String, current: Color, cb: Callable) -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	_content_vb.add_child(hb)
+
+	var l := Label.new()
+	l.text = label_text
+	l.custom_minimum_size = Vector2(220, 32)
+	hb.add_child(l)
+
+	var picker := ColorPickerButton.new()
+	picker.color = current
+	picker.edit_alpha = false
+	picker.custom_minimum_size = Vector2(0, 32)
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker.color_changed.connect(cb)
+	hb.add_child(picker)
 
 
 func _add_checkbox(label_text: String, checked: bool, cb: Callable) -> void:

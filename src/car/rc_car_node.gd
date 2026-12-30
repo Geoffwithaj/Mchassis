@@ -10,7 +10,7 @@ var _body_root: Node3D
 var _wheel_pivots: Array[Node3D] = []
 var _wheel_spinners: Array[Node3D] = []
 var _brake_lights: Array[MeshInstance3D] = []
-var _brake_mat: StandardMaterial3D
+var _shell_mat: ShaderMaterial
 
 # Procedural electric motor whine synthesizer
 var _audio_player: AudioStreamPlayer
@@ -47,11 +47,11 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 	_body_root.name = "CarVisualRoot"
 	add_child(_body_root)
 
-	# 1. Sculpted polycarbonate body shell (Mini Cooper, Swift Hatch, Roadster, Fastback, Touring TCR)
+	# 1. Body shell. It keeps its own mesh, as its shader needs the second UV set
 	var shell_info: Dictionary = BodyBuilder.build_body_shell(_body_root, cfg)
-	_brake_mat = shell_info["brake_mat"] as StandardMaterial3D
+	_shell_mat = shell_info["material"]
 
-	MeshBatcher.merge_children(_body_root)
+	MeshBatcher.merge_children(_body_root, shell_info["shell"])
 
 	# 2. Build the 4 Detailed 5-Spoke Wheels (accurately sized to 60D / 55D / 63mm!)
 	var tw: float = cfg.get_track_width_m()
@@ -103,9 +103,9 @@ func sync_from_state(state: VehicleState, cfg: ChassisConfig) -> void:
 			_wheel_spinners[i].rotation.x = -state.wheel_angle[i]
 
 	# Brake light glow when braking or strong drag brake
-	if _brake_mat != null:
+	if _shell_mat != null:
 		var braking: bool = state.esc_output < -0.05 or (abs(state.esc_output) < 0.05 and state.speed_mps > 2.0 and cfg.esc_drag_brake > 0.08)
-		_brake_mat.emission_energy_multiplier = 3.2 if braking else 0.5
+		_shell_mat.set_shader_parameter("brake_glow", 3.2 if braking else 0.5)
 
 	_update_motor_audio(state, cfg)
 
