@@ -6,6 +6,9 @@ extends RefCounted
 
 const BARRIER_HALF_WIDTH := 0.045  # 90mm wide PVC / click-track divider boards
 
+const CARCAR_LAYOUTS_PATH := "res://data/carcar_layouts.json"
+const CURB_POINT_SPACING := 0.2    # Curved curbs are smoothed into straight pieces about this long (m)
+
 var track_id: String = "indoor_technical"
 var track_name: String = "Technical Indoor CRC Carpet"
 var default_surface_id: String = "crc_black_carpet"
@@ -31,6 +34,11 @@ var _active_walls: Array = []
 var _active_discs: Array = []
 var _near_bounds: bool = true
 
+# Which barrier_strips are curved red/white curbing (the rest are straight white pipe)
+var curb_strips: Array = []
+# Blocked-off infield covered with tarp: Array of PackedVector2Array outlines (visual only)
+var tarps: Array[PackedVector2Array] = []
+
 # Raised circular apex discs (curbs): Array of {pos: Vector2, radius: float, height: float}
 var apex_discs: Array = []
 
@@ -45,10 +53,22 @@ var timing_gates: Array = []
 var has_club_props: bool = false
 
 
+## Every selectable circuit as {id, label}, club layouts first.
+static func list_tracks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var layouts: Dictionary = _load_carcar_layouts()
+	for id in layouts:
+		out.append({"id": id, "label": layouts[id]["name"]})
+	out.append({"id": "indoor_technical", "label": "Technical Indoor CRC Carpet (24x14m)"})
+	out.append({"id": "club_flowing", "label": "Flowing Club Circuit (32x18m)"})
+	return out
+
+
 static func create_preset(id: String) -> TrackData:
 	var td := TrackData.new()
-	if id == "local_club_carpet":
-		td._build_local_club_carpet()
+	var layouts: Dictionary = _load_carcar_layouts()
+	if layouts.has(id):
+		td._build_carcar(id, layouts[id])
 	elif id == "club_flowing":
 		td._build_club_flowing()
 	else:
@@ -57,92 +77,81 @@ static func create_preset(id: String) -> TrackData:
 	return td
 
 
-func _build_local_club_carpet() -> void:
-	## True-to-scale CARCAR Calgary (Calgary Horseshoe Club) CRC Black Carpet (~19.0m x 10.4m / ~62x34 ft):
-	## - Orange driver's stand sits right at the near carpet edge (+Z = +6.1m, eye height 2.75m)
-	## - Full-width 2.05m-wide far straight along the pit-table side (-Z), running Left-to-Right
-	##   from the driver's stand (= Right-to-Left from the pit tables -> clockwise!)
-	## - Tight, realistic ~2.1-2.6m indoor club carpet lanes so 1:10 M-chassis scale & lap times feel real.
-	track_id = "local_club_carpet"
-	track_name = "CARCAR Calgary — CRC Black Carpet (19x10.4m)"
+static func _load_carcar_layouts() -> Dictionary:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(CARCAR_LAYOUTS_PATH))
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return parsed
+	push_error("Missing or invalid layouts file: %s" % CARCAR_LAYOUTS_PATH)
+	return {}
+
+
+## CARCAR Calgary at the Calgary Horseshoe Club: the hall and carpet stay put, the layout comes from JSON.
+func _build_carcar(id: String, d: Dictionary) -> void:
+	track_id = id
+	track_name = d["name"]
 	default_surface_id = "crc_black_carpet"
 	has_club_props = true
+	half_width = d["half_width"]
+	half_depth = d["half_depth"]
+	corner_chamfer = d["corner_chamfer"]
 
-	half_width = 9.5
-	half_depth = 5.2
-	corner_chamfer = 1.65
-
-	# Spawn just before the infield timing loop (in front of stand, climbing up-left into center)
-	spawn_pos = Vector3(3.8, 0.0, 2.85)
-	spawn_yaw_rad = 0.25  # Points (-0.25, 0, -0.97) up the diagonal chute across the loop
-	rostrum_pos = Vector3(0.0, 2.75, 6.25)
+	var spawn: Vector2 = _vec2(d["spawn"])
+	var heading: Vector2 = _vec2(d["spawn_heading"])
+	spawn_pos = Vector3(spawn.x, 0.0, spawn.y)
+	spawn_yaw_rad = atan2(-heading.x, -heading.y)
+	# Eye height of a driver on the 1.3 m deck; the stand sits right of centre
+	rostrum_pos = Vector3(1.4, 2.95, half_depth + 0.85)
 	rostrum_look_center = Vector3(0.0, 0.0, -0.6)
 
-	barrier_strips.clear()
-	apex_discs.clear()
-	direction_arrows.clear()
-	timing_gates.clear()
+	for strip in d["pipes"].values():
+		barrier_strips.append(_points(strip))
+	var curbs: Dictionary = {}
+	for curb_name in d["curbs"]:
+		curbs[curb_name] = _smooth(_points(d["curbs"][curb_name]))
+		barrier_strips.append(curbs[curb_name])
+		curb_strips.append(curbs[curb_name])
 
-	# 1. Long far-straight inner PVC divider (2.05m-wide pit-side main straight, L->R from stand)
-	barrier_strips.append([
-		Vector2(-7.1, -3.15),
-		Vector2(6.9, -3.15)
-	])
+	# A tarp outline mixes corner points with the names of curbs it follows
+	for outline in d["tarps"]:
+		var poly := PackedVector2Array()
+		for item in outline:
+			var pts: Array[Vector2] = []
+			if item is String:
+				pts.assign(curbs[item])
+			else:
+				pts.append(_vec2(item))
+			for pt in pts:
+				if poly.is_empty() or not (pt.is_equal_approx(poly[-1]) or pt.is_equal_approx(poly[0])):
+					poly.append(pt)
+		tarps.append(poly)
 
-	# 2. Wall 1 (Driver-Right): diagonal pipe from far straight toward stand-right
-	#    Car sweeps down far-right outer lane (+Z), loops under (4.7, +2.3), and climbs up-left (-Z)
-	barrier_strips.append([
-		Vector2(6.9, -3.15),
-		Vector2(4.7, 2.3)
-	])
+	for a in d["arrows"]:
+		direction_arrows.append({"pos": _vec2(a[0]), "dir": _vec2(a[1])})
+	for g in d["gates"]:
+		timing_gates.append({"a": _vec2(g[0]), "b": _vec2(g[1]), "forward": _vec2(g[2])})
 
-	# 3. Wall 2 (Center, directly in front of the orange driver's stand):
-	#    Signature horizontal L-hook / switchback from stand wall up into center infield
-	barrier_strips.append([
-		Vector2(2.2, 5.2),
-		Vector2(2.2, 1.45),
-		Vector2(-0.55, 1.45),
-		Vector2(-0.55, -1.0)
-	])
 
-	# 4. Wall 3 (Driver-Left): angled divider from far straight toward stand-left
-	#    Car drops down center-left (+Z), loops under (-5.9, +2.25), and sweeps up far-left carousel (-Z)
-	barrier_strips.append([
-		Vector2(-3.55, -3.15),
-		Vector2(-3.55, 0.15),
-		Vector2(-5.9, 2.25)
-	])
+static func _vec2(a: Array) -> Vector2:
+	return Vector2(a[0], a[1])
 
-	# Curved apex discs at all PVC pipe ends & corners (scaled cleanly to ~0.26m radius)
-	var disc_coords: Array[Vector2] = [
-		Vector2(-7.1, -3.15),
-		Vector2(6.9, -3.15),
-		Vector2(4.7, 2.3),
-		Vector2(2.2, 1.45),
-		Vector2(-0.55, 1.45),
-		Vector2(-0.55, -1.0),
-		Vector2(-3.55, -3.15),
-		Vector2(-3.55, 0.15),
-		Vector2(-5.9, 2.25)
-	]
-	for p in disc_coords:
-		apex_discs.append({"pos": p, "radius": 0.26, "height": 0.012})
 
-	# Painted directional chevrons showing continuous clockwise flow (L->R on far straight from stand)
-	direction_arrows.append({"pos": Vector2(0.5, -4.18), "dir": Vector2(1.0, 0.0)})
-	direction_arrows.append({"pos": Vector2(8.1, 0.2), "dir": Vector2(0.0, 1.0)})
-	direction_arrows.append({"pos": Vector2(3.8, 0.3), "dir": Vector2(-0.28, -0.96)})
-	direction_arrows.append({"pos": Vector2(-0.3, -2.05), "dir": Vector2(-1.0, 0.0)})
-	direction_arrows.append({"pos": Vector2(-2.05, 0.8), "dir": Vector2(0.0, 1.0)})
-	direction_arrows.append({"pos": Vector2(-7.9, 0.2), "dir": Vector2(0.0, -1.0)})
+static func _points(raw: Array) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for p in raw:
+		out.append(_vec2(p))
+	return out
 
-	# Timing gates:
-	# 0 = Start/Finish timing loop (infield chute between center L-hook and right diagonal pipe)
-	# 1 = Sector 1 (center-left chute), 2 = Sector 2 (pit-side far straight), 3 = Sector 3 (far-right sweeper)
-	timing_gates.append({"a": Vector2(2.2, 1.7), "b": Vector2(4.95, 1.7), "forward": Vector2(-0.25, -0.97)})
-	timing_gates.append({"a": Vector2(-3.55, 0.15), "b": Vector2(-0.55, 0.15), "forward": Vector2(0.0, 1.0)})
-	timing_gates.append({"a": Vector2(0.0, -5.2), "b": Vector2(0.0, -3.15), "forward": Vector2(1.0, 0.0)})
-	timing_gates.append({"a": Vector2(6.9, 0.2), "b": Vector2(9.5, 0.2), "forward": Vector2(0.0, 1.0)})
+
+## Rounds a curb through its control points (Catmull-Rom).
+static func _smooth(pts: Array[Vector2]) -> Array[Vector2]:
+	var out: Array[Vector2] = [pts[0]]
+	for i in range(pts.size() - 1):
+		var before: Vector2 = pts[max(i - 1, 0)]
+		var after: Vector2 = pts[min(i + 2, pts.size() - 1)]
+		var steps: int = max(1, roundi(pts[i].distance_to(pts[i + 1]) / CURB_POINT_SPACING))
+		for k in range(1, steps + 1):
+			out.append(pts[i].cubic_interpolate(pts[i + 1], before, after, float(k) / steps))
+	return out
 
 
 func _build_indoor_technical() -> void:

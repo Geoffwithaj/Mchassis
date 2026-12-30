@@ -69,8 +69,25 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	cap_mat.albedo_color = stripe_col
 	cap_mat.roughness = 0.45
 
-	for seg in track.wall_segments:
-		_add_barrier_segment(seg["a"], seg["b"], barrier_mat, cap_mat)
+	for strip in track.barrier_strips:
+		if not strip in track.curb_strips:
+			for i in range(strip.size() - 1):
+				_add_barrier_segment(strip[i], strip[i + 1], barrier_mat, cap_mat)
+	var perimeter: Array[Vector2] = track.get_outer_perimeter_points()
+	for i in range(perimeter.size()):
+		_add_barrier_segment(perimeter[i], perimeter[(i + 1) % perimeter.size()], barrier_mat, cap_mat)
+
+	var curb_red := StandardMaterial3D.new()
+	curb_red.albedo_color = Color(0.78, 0.10, 0.10)
+	curb_red.roughness = 0.5
+	for strip in track.curb_strips:
+		_add_striped_curb(strip, curb_red, barrier_mat)
+
+	var tarp_mat := StandardMaterial3D.new()
+	tarp_mat.albedo_color = Color(0.13, 0.68, 0.76)
+	tarp_mat.roughness = 0.6
+	for outline in track.tarps:
+		_add_tarp(outline, tarp_mat)
 
 	# 4. Bright Orange / Yellow Circular Apex Discs (Curbs)
 	var disc_mat := StandardMaterial3D.new()
@@ -116,17 +133,17 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 
 
 func _add_carcar_building(track: TrackData) -> void:
-	## True-to-scale CARCAR Calgary / Calgary Horseshoe Club indoor hall (~19x10.4m carpet):
+	## True-to-scale CARCAR Calgary / Calgary Horseshoe Club indoor hall (28x11m carpet):
 	##   +X (Right from stand) : Off-white wall, red exit door, AB/Horseshoe/CA crests + LiveRC timing TV
 	##   -Z (Far pit side)     : Pit tables, interior white-framed lounge windows & blue doors
 	##   -X (Left from stand)  : Hanging Canadian provincial flags, divider fence, concrete horseshoe club wing
 	##   +Z (Behind stand)     : Brown wainscot, Rocky Mountains mural, 5.8m orange stand right at carpet edge
 	##   +Y (Ceiling)          : Dark speckled acoustic ceiling with bright fluorescent tube strip banks
 	var wall_h: float = 4.6
-	var right_x: float = track.half_width + 2.2       # +11.7m (close off-white wall on right)
-	var left_x: float = -track.half_width - 21.0      # -30.5m (open horseshoe club wing on left)
-	var far_z: float = -track.half_depth - 4.8        # -10.0m (behind pit tables + lounge windows)
-	var near_z: float = track.half_depth + 2.9        # +8.1m (tight behind the orange driver's stand)
+	var right_x: float = track.half_width + 0.7       # Off-white wall right beside the carpet
+	var left_x: float = -track.half_width - 21.0      # Open horseshoe club wing on left
+	var far_z: float = -track.half_depth - 4.8        # Behind pit tables + lounge windows
+	var near_z: float = track.half_depth + 2.9        # Tight behind the orange driver's stand
 	var hall_w: float = right_x - left_x
 	var hall_d: float = near_z - far_z
 	var hall_cx: float = 0.5 * (right_x + left_x)
@@ -189,7 +206,7 @@ func _add_carcar_building(track: TrackData) -> void:
 	_add_box(Vector3(hall_w, 1.20, 0.34), Vector3(hall_cx, 0.60, far_z + 0.04), brown_wainscot)
 	# Continuous white window band across the pit/lounge wall
 	_add_box(Vector3(hall_w - 2.0, 1.45, 0.12), Vector3(hall_cx, 2.05, far_z + 0.16), white_frame)
-	for wi in range(-12, 6):
+	for wi in range(-16, 7):
 		var wx: float = float(wi) * 1.95
 		if wi % 5 == 0:
 			# Blue lounge door
@@ -253,7 +270,7 @@ func _add_carcar_building(track: TrackData) -> void:
 	_add_box(Vector3(track.half_width * 2.0 + 0.8, 0.01, 3.8), Vector3(0.0, -0.008, -track.half_depth - 2.1), pit_mat_green)
 
 	var table_z: float = -track.half_depth - 1.25
-	for i in range(-3, 4):
+	for i in range(-5, 6):
 		var tx: float = float(i) * 2.45
 		_add_box(Vector3(1.90, 0.06, 0.74), Vector3(tx, 0.74, table_z), table_top_mat)
 		for lx in [-0.82, 0.82]:
@@ -306,7 +323,7 @@ func _add_carcar_building(track: TrackData) -> void:
 	cone_mat.albedo_color = Color(0.98, 0.38, 0.06)
 	cone_mat.roughness = 0.45
 	var cone_z: float = track.half_depth + 0.38
-	for i in range(-3, 4):
+	for i in range(-4, 5):
 		var cone := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.035
@@ -425,6 +442,45 @@ func _add_barrier_segment(a: Vector2, b: Vector2, mat: Material, cap_mat: Materi
 	cap.rotation.y = angle
 	cap.material_override = cap_mat
 	_track_root.add_child(cap)
+
+
+## Curved barrier with alternating red and white blocks, like the club's corner curbing.
+func _add_striped_curb(points: Array, red: Material, white: Material) -> void:
+	const STRIPE := 0.1
+	var is_red: bool = true
+	for i in range(points.size() - 1):
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i + 1]
+		var pieces: int = max(1, roundi(a.distance_to(b) / STRIPE))
+		for k in range(pieces):
+			var p0: Vector2 = a.lerp(b, float(k) / pieces)
+			var p1: Vector2 = a.lerp(b, float(k + 1) / pieces)
+			var mid: Vector2 = (p0 + p1) * 0.5
+			var width: float = TrackData.BARRIER_HALF_WIDTH * 2.0
+			var box := _add_box(Vector3(width, 0.085, p0.distance_to(p1) + 0.012), Vector3(mid.x, 0.0425, mid.y), red if is_red else white)
+			box.rotation.y = atan2(p1.x - p0.x, p1.y - p0.y)
+			is_red = not is_red
+
+
+func _add_tarp(outline: PackedVector2Array, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tris: PackedInt32Array = Geometry2D.triangulate_polygon(outline)
+	for t in range(0, tris.size(), 3):
+		var a: Vector2 = outline[tris[t]]
+		var b: Vector2 = outline[tris[t + 1]]
+		var c: Vector2 = outline[tris[t + 2]]
+		if (b - a).cross(c - a) < 0.0: # Godot front faces are clockwise seen from above
+			var swap: Vector2 = b
+			b = c
+			c = swap
+		for p in [a, b, c]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(p.x, 0.006, p.y))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = mat
+	_track_root.add_child(m)
 
 
 func _add_start_finish_gate(gate: Dictionary, with_gantry: bool = true) -> void:

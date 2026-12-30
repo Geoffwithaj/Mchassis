@@ -23,6 +23,7 @@ var auto_zoom: bool = true
 
 var _rostrum_pos: Vector3 = Vector3(0.0, 3.0, 10.6)
 var _rostrum_center: Vector3 = Vector3.ZERO
+var _overhead_height: float = 16.5
 var _smooth_target: Vector3 = Vector3.ZERO
 var _initialized: bool = false
 
@@ -30,6 +31,7 @@ var _initialized: bool = false
 func configure_for_track(track: TrackData) -> void:
 	_rostrum_pos = track.rostrum_pos
 	_rostrum_center = track.rostrum_look_center
+	_overhead_height = 1.12 * max(track.half_width / 0.867, track.half_depth / 0.488)
 	_initialized = false
 
 
@@ -82,8 +84,9 @@ func update_camera(state: VehicleState, dt: float) -> void:
 			fov = lerp(fov, 48.0, 1.0 - exp(-8.0 * dt))
 
 		Mode.OVERHEAD:
-			var desired_pos := Vector3(car_pos.x * 0.35, 16.5, car_pos.z * 0.35 + 1.5)
+			# Fixed height that fits the whole carpet at 16:9 and the 52 degree FOV below
+			var desired_pos := Vector3(0.0, _overhead_height, 1.5)
 			global_position = global_position.lerp(desired_pos, 1.0 - exp(-6.0 * dt))
-			_smooth_target = _smooth_target.lerp(Vector3(car_pos.x * 0.35, 0.0, car_pos.z * 0.35), 1.0 - exp(-6.0 * dt))
+			_smooth_target = _smooth_target.lerp(Vector3.ZERO, 1.0 - exp(-6.0 * dt))
 			look_at(_smooth_target, Vector3.UP)
 			fov = lerp(fov, 52.0, 1.0 - exp(-8.0 * dt))

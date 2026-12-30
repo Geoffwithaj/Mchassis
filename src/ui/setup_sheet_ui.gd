@@ -22,14 +22,9 @@ const DIFF_OIL_OPTIONS: Array = [
 	{"label": "Locked Spool (Solid Front)", "cst": 2500000.0, "spool": true}
 ]
 
-const TRACK_OPTIONS: Array = [
-	{"id": "local_club_carpet", "label": "CARCAR Calgary — CRC Black Carpet (19x10.4m)"},
-	{"id": "indoor_technical", "label": "Technical Indoor CRC Carpet (24x14m)"},
-	{"id": "club_flowing", "label": "Flowing Club Circuit (32x18m)"}
-]
-
+var _tracks: Array[Dictionary] = TrackData.list_tracks()
 var _cfg: ChassisConfig
-var _current_track_id: String = "local_club_carpet"
+var _current_track_id: String = "carcar_a"
 var _panel: PanelContainer
 var _content_vb: VBoxContainer
 var _lbl_summary: Label
@@ -150,12 +145,12 @@ func _rebuild_controls() -> void:
 	_add_section("1. Track & Surface")
 	var trk_labels: Array[String] = []
 	var trk_idx: int = 0
-	for i in range(TRACK_OPTIONS.size()):
-		trk_labels.append(TRACK_OPTIONS[i]["label"])
-		if TRACK_OPTIONS[i]["id"] == _current_track_id:
+	for i in range(_tracks.size()):
+		trk_labels.append(_tracks[i]["label"])
+		if _tracks[i]["id"] == _current_track_id:
 			trk_idx = i
 	_add_dropdown("Circuit Layout", trk_labels, trk_idx, func(idx: int):
-		_current_track_id = TRACK_OPTIONS[idx]["id"]
+		_current_track_id = _tracks[idx]["id"]
 		setup_changed.emit(false, true)
 	)
 

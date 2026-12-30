@@ -69,8 +69,8 @@ func _ready() -> void:
 	if OS.has_feature("android") and _radio.get_connected_devices().is_empty():
 		_hud.set_touch_enabled(true)
 
-	# Load default Local Club CRC Black Carpet circuit & M-07 225mm 60D baseline
-	_load_track("local_club_carpet", true)
+	# Load default CARCAR club circuit & M-07 225mm 60D baseline
+	_load_track("carcar_a", true)
 	_car_node.rebuild_visuals(_cfg)
 	_reset_car_to_grid()
 	_hud.update_badge(_cfg, _track)

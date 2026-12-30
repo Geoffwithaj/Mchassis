@@ -14,7 +14,7 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
 - **Motor Classes**: Silver Can / Torque-Tuned, 21.5T Blinky (TCS), and 17.5T Blinky (Open).
 - **Body Shells & Paints**: 5 sculpted polycarbonate shells (**Classic Mini Cooper**, **Hot Hatch Sport**, **90s FWD Fastback / CR-X**, **Classic Roadster Coupe**, **1:10 FWD Touring TCR**) with 8 Tamiya PS-style Lexan colors, switchable live in the Pit Setup Sheet.
 - **3 Circuits & 3 Surfaces**:
-  - **CARCAR Calgary (19×10.4 m indoor CRC black carpet, default)** inside the Calgary Horseshoe Club hall, plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.
+  - **CARCAR Calgary (28×11 m / 92×36 ft indoor CRC black carpet, default)** inside the Calgary Horseshoe Club hall, with a layout traced from a driver's-stand photo, plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.
   - Switchable surfaces: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.
 - **Controls & Cameras**:
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and Android touch fallback.
@@ -40,3 +40,9 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
 2. Install **JDK 17** and **Android SDK Command-Line Tools** (or Android Studio), and set their paths in **Editor → Editor Settings → Export → Android**.
 3. Go to **Project → Export → Add → Android** (enable `arm64-v8a`), then click **Export Project** to build an `.apk` for your Android device.
 4. Connect your RC USB adapter via a USB-C OTG dongle (or use the automatic on-screen touch sliders).
+
+## Adding a CARCAR Layout
+Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
+- `pipes`: straight white barriers. `curbs`: curved red/white barriers, smoothed through their points.
+- `tarps`: covered infield (visual only), outlined by points and/or curb names.
+- `gates`: `[end, end, travel direction]`. The first is start/finish; the rest must be crossed in order for a lap to count.
