@@ -22,6 +22,9 @@ const DIFF_OIL_OPTIONS: Array = [
 	{"label": "Locked Spool (Solid Axle)", "cst": 2500000.0, "spool": true}
 ]
 
+## Quarters of the front tire sauced, from the inside edge
+const SAUCE_WIDTHS: Array[String] = ["None", "Inner 1/4", "Inner 1/2", "Inner 3/4", "Full"]
+
 const CHOICE_COLORS := {"normal": Color(0.15, 0.18, 0.24), "hover": Color(0.20, 0.25, 0.34), "pressed": Color(0.16, 0.36, 0.64)}
 
 var _tracks: Array[Dictionary] = TrackData.list_tracks()
@@ -306,6 +309,11 @@ func _rebuild_controls() -> void:
 		_cfg.tire_sauce = v * 0.01
 		setup_changed.emit(false, false)
 	)
+	_add_dropdown("Front Sauce Width", SAUCE_WIDTHS, roundi(_cfg.sauce_front_width * 4.0), func(idx: int):
+		_cfg.sauce_front_width = idx * 0.25
+		setup_changed.emit(false, false)
+	)
+	_add_help("In a corner the outside front tire leans on its outer edge, so a dry outer edge pushes more and rolls less.")
 	_add_checkbox("Front Tire Sidewall CA Glue (reduces black-carpet traction roll)", _cfg.front_sidewall_glue, func(on: bool):
 		_cfg.front_sidewall_glue = on
 		setup_changed.emit(false, false)
@@ -551,6 +559,15 @@ func _add_section(title_text: String) -> void:
 	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
 	_content_vb.add_child(l)
+
+
+func _add_help(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.modulate = Color(1, 1, 1, 0.65)
+	_content_vb.add_child(lbl)
 
 
 func _add_dropdown(label_text: String, items: Array[String], selected_idx: int, cb: Callable) -> void:

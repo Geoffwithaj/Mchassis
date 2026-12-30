@@ -1,5 +1,6 @@
 {
   "m05": {
+    "default_sauce_front_width": 0.5,
     "id": "m05",
     "name": "Tamiya M-05 v2 Pro",
     "drivetrain": "FWD",
@@ -45,6 +46,7 @@
     "notes": "Classic front-heavy monocoque M-chassis. Higher CG gives lively turn-in and demands front tire/ride-height tuning on high-bite black carpet."
   },
   "m06": {
+    "default_sauce_front_width": 0.5,
     "id": "m06",
     "name": "Tamiya M-06 Pro (RWD)",
     "drivetrain": "RWD",
@@ -91,6 +93,7 @@
     "notes": "Rear motor, rear-wheel drive. Gearing per Tamiya (5.8:1 on 20T). Weight split and CG height are estimates."
   },
   "m07": {
+    "default_sauce_front_width": 0.5,
     "id": "m07",
     "name": "Tamiya M-07 Concept / R",
     "drivetrain": "FWD",
@@ -136,6 +139,7 @@
     "notes": "Lower CG, longer arms, stiffer tub, and wider gearing window (16T-24T). More planted rear and much higher traction-roll threshold than M-05."
   },
   "fwd_tc": {
+    "default_sauce_front_width": 0.5,
     "id": "fwd_tc",
     "name": "1:10 FWD Touring (Frontie)",
     "drivetrain": "FWD",
@@ -181,6 +185,7 @@
     "notes": "Full-size 190mm FWD touring car (Frontie). Ultra-front weight bias, low CG, wide track, and 63mm tires deliver high cornering speed and stability."
   },
   "m08": {
+    "default_sauce_front_width": 0.25,
     "id": "m08",
     "base": "m07",
     "name": "Tamiya M-08 Concept (RWD)",
@@ -205,6 +210,7 @@
     "notes": "Rear-midship motor, rear-wheel drive, M-07 generation suspension and gear diff. Weight split from owners who measured 43/57 and 42/58. Ratios published for the M-08R: 5.776:1 on 20T, 4.813:1 on 24T. Tamiya is reported to list eight ratios, one for each pinion from 17T to 24T. CG height is assumed to match the M-07."
   },
   "mg_evo": {
+    "default_sauce_front_width": 0.5,
     "id": "mg_evo",
     "base": "m07",
     "name": "3Racing Sakura MG EVO",
