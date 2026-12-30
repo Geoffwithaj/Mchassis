@@ -1,6 +1,6 @@
 # Physics check: matching tire forces
 
-December 30, 2026. **On a trial copy only** (`claude/awesome-albattani-g6wexd-forces`). No tire or car numbers were changed.
+December 30, 2026. In the game since release 3. No tire or car numbers were changed.
 
 ## What was wrong
 
