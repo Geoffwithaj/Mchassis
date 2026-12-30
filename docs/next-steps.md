@@ -82,3 +82,9 @@ Checked December 30, 2026. Licenses were read from each project's own LICENSE fi
 Papers with 1/10 cars measured on real floors: [MAP](https://arxiv.org/pdf/2209.04346), [MAP2](https://arxiv.org/pdf/2610.12196) (peak grip factor set to 0.87 from a force gauge), [on-track identification](https://arxiv.org/pdf/2411.17508) (tire curve from 30 seconds of driving). Their cars are heavier robots on hard floors, not glued tires on sauced carpet, so their grip numbers don't carry over. Their method does.
 
 **Measuring our own tires:** the steady version drives at a constant speed and slowly adds steering in a space about 6.5 x 6.5 m, while a small motion sensor on the car records how hard it corners and turns. That would replace our biggest guess, carpet grip.
+
+## 6. M-05 against the real one
+
+- The owner's real M-05 "was easy to make trade ends until I dialed back the steering". The sim's M-05 pushes and can't be made to spin by lifting off, braking or flicking at 4 to 6 m/s (tested on 6aaf96d). Look at this again after the force fix, and before any more Mini tuning.
+- Unknown: whether it swapped ends off the throttle, on the brakes or on turn-in, and how the tires were sauced that day.
+- The owner hasn't driven their M-07 on the track, so there is no real comparison for it yet.
