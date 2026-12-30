@@ -16,8 +16,19 @@ const SPRING_RATES_N_PER_MM := {
 const SAUCE_MAX_GRIP_GAIN := 0.19  # Extra grip when the sauce works well
 
 const CHASSIS_FILES: Array[String] = ["res://data/chassis_presets.json", "res://data/chassis_touring.json", "res://data/chassis_formula.json"]
-## Removed cars whose saved setups move to the nearest car still in the sim.
-const REPLACED_CHASSIS := {"m03": "m05", "m04": "m06"}
+## Removed cars whose saved setups move to the nearest car still in the sim, with the
+## internal_gear_numerator they had so the overall gearing carries over (0 = keep the pinion).
+const REPLACED_CHASSIS := {
+	"m03": ["m05", 0.0], "m04": ["m06", 0.0],
+	"a800mmx": ["a800r", 182.4], "t4": ["x4", 209.0], "mtc2r": ["mtc3", 209.0], "mi8": ["mi9", 154.5],
+	"bd11": ["bd12", 209.0], "ms1": ["bd12", 209.0], "rs1": ["bd12", 172.0], "sp1": ["x4", 209.0],
+	"sp2": ["x4", 209.0], "xq11": ["x4", 209.0], "xq10": ["x4", 182.4], "xq3s": ["x4", 209.0],
+	"xq2s": ["x4", 180.5], "cero_ultra": ["x4", 212.8], "cero_sport": ["x4", 212.8], "s64": ["x4", 212.8],
+	"tc8": ["x4", 174.8], "tc7_2": ["x4", 174.0], "trf421": ["x4", 214.6], "trf420x": ["x4", 214.6],
+	"ta08": ["x4", 131.3], "a12f": ["x1", 80.0], "exotek_f1": ["x1", 80.0], "exotek_f1_cw": ["x1", 80.0],
+	"rapide_evo3": ["x1", 80.0], "rapide_evo2": ["x1", 80.0], "trf103": ["f104", 93.0], "yr10f": ["x1", 80.0],
+	"rsf1": ["x1", 80.0]
+}
 
 # Drag area and downforce area (m^2) by body kind. Minis and FWD cars were tuned first; the rest are estimates
 const BODY_AERO := {
@@ -518,9 +529,15 @@ func from_setup_dict(d: Dictionary) -> void:
 		class_id = "open"
 	var saved_chassis: String = str(d.get("chassis_id", chassis_id))
 	if REPLACED_CHASSIS.has(saved_chassis):
-		saved_chassis = REPLACED_CHASSIS[saved_chassis]
+		var old_numerator: float = REPLACED_CHASSIS[saved_chassis][1]
+		saved_chassis = REPLACED_CHASSIS[saved_chassis][0]
+		var car: Dictionary = chassis_catalog[saved_chassis]
 		d = d.duplicate()
 		d.erase("front_weight_bias")
+		if d.has("pinion_teeth") and old_numerator > 0.0:
+			d["pinion_teeth"] = roundi(float(d["pinion_teeth"]) * float(car["internal_gear_numerator"]) / old_numerator)
+		if not car["wheelbase_options_mm"].any(func(w): return is_equal_approx(float(w), float(d.get("wheelbase_mm", 0.0)))):
+			d.erase("wheelbase_mm")
 	if not chassis_catalog.has(saved_chassis):
 		# The car has since been removed, and the rest of the setup only suited it
 		apply_class(class_id)
