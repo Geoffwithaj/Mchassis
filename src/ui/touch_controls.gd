@@ -4,6 +4,7 @@ extends Control
 ## On-screen steering and throttle for phones and tablets. Each side is a self-centring stick that starts
 ## wherever the thumb lands, so both can be held at once and there is nothing to aim for.
 ##   left side: slide left / right to steer     right side: slide up for throttle, down for brake
+##   Reverse: a button beside the throttle, held to back up
 
 signal touched()
 
@@ -11,6 +12,7 @@ const TRAVEL := 95.0        # Thumb travel for full lock / full brake, in UI uni
 const TRAVEL_THROTTLE := 140.0 # Longer, so there is room to hold part throttle
 const ZONE_TOP := 0.36      # Touches above this fraction of the screen are left to the buttons
 const NO_FINGER := -1
+const REVERSE_RADIUS := 38.0
 
 const BASE := Color(0.85, 0.92, 1.0, 0.13)
 const EDGE := Color(0.85, 0.92, 1.0, 0.45)
@@ -22,6 +24,10 @@ var active: bool = false : set = set_active
 var steer: float = 0.0
 var drive: float = 0.0      # +1 full throttle .. -1 full brake
 
+var reverse: bool:
+	get: return _finger_reverse != NO_FINGER
+
+var _finger_reverse: int = NO_FINGER
 var _finger_steer: int = NO_FINGER
 var _finger_drive: int = NO_FINGER
 var _origin_steer := Vector2.ZERO
@@ -44,12 +50,13 @@ func set_active(on: bool) -> void:
 
 
 func is_held() -> bool:
-	return _finger_steer != NO_FINGER or _finger_drive != NO_FINGER
+	return _finger_steer != NO_FINGER or _finger_drive != NO_FINGER or reverse
 
 
 func release() -> void:
 	_finger_steer = NO_FINGER
 	_finger_drive = NO_FINGER
+	_finger_reverse = NO_FINGER
 	steer = 0.0
 	drive = 0.0
 	queue_redraw()
@@ -66,13 +73,17 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			touched.emit()
 			if active and event.position.y > size.y * ZONE_TOP:
-				if event.position.x < size.x * 0.5:
+				if event.position.distance_to(_reverse_centre()) < REVERSE_RADIUS + 6.0:
+					_finger_reverse = event.index
+				elif event.position.x < size.x * 0.5:
 					if _finger_steer == NO_FINGER:
 						_finger_steer = event.index
 						_origin_steer = event.position
 				elif _finger_drive == NO_FINGER:
 					_finger_drive = event.index
 					_origin_drive = event.position
+		elif event.index == _finger_reverse:
+			_finger_reverse = NO_FINGER
 		elif event.index == _finger_steer:
 			_finger_steer = NO_FINGER
 			steer = 0.0
@@ -90,6 +101,10 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 
 
+func _reverse_centre() -> Vector2:
+	return Vector2(size.x - 200.0, size.y - 110.0)
+
+
 func _draw() -> void:
 	var rest_y: float = size.y - 135.0
 	var s: Vector2 = _origin_steer if _finger_steer != NO_FINGER else Vector2(145.0, rest_y)
@@ -98,8 +113,11 @@ func _draw() -> void:
 	_draw_slot(d - Vector2(0.0, TRAVEL_THROTTLE), d + Vector2(0.0, TRAVEL))
 	draw_circle(s + Vector2(steer * TRAVEL, 0.0), 32.0, KNOB)
 	draw_circle(d - Vector2(0.0, drive * (TRAVEL_THROTTLE if drive > 0.0 else TRAVEL)), 32.0, KNOB if abs(drive) < 0.02 else (KNOB_THROTTLE if drive > 0.0 else KNOB_BRAKE))
+	var font := get_theme_default_font()
+	draw_circle(_reverse_centre(), REVERSE_RADIUS, KNOB_BRAKE if reverse else Color(0.10, 0.13, 0.18, 0.45))
+	draw_arc(_reverse_centre(), REVERSE_RADIUS, 0.0, TAU, 40, EDGE, 2.0, true)
+	draw_string(font, _reverse_centre() + Vector2(-REVERSE_RADIUS, 5.0), "Reverse", HORIZONTAL_ALIGNMENT_CENTER, REVERSE_RADIUS * 2.0, 15, Color(0.92, 0.96, 1.0, 0.9))
 	if not is_held():
-		var font := get_theme_default_font()
 		draw_string(font, s + Vector2(-60.0, -52.0), "Steer", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 15, EDGE)
 		draw_string(font, d + Vector2(-190.0, -TRAVEL_THROTTLE + 6.0), "Throttle", HORIZONTAL_ALIGNMENT_RIGHT, 140.0, 15, EDGE)
 		draw_string(font, d + Vector2(-190.0, TRAVEL + 6.0), "Brake", HORIZONTAL_ALIGNMENT_RIGHT, 140.0, 15, EDGE)

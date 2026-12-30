@@ -31,6 +31,7 @@ var wall_segments: Array = []
 
 # Subsets of wall_segments / apex_discs near the car (see set_active_region)
 var _active_walls: Array = []
+var _active_points := PackedVector2Array() # Ends and joints of _active_walls
 var _active_discs: Array = []
 var _near_bounds: bool = true
 
@@ -48,6 +49,9 @@ var direction_arrows: Array = []
 # Timing gates (Start/Finish + Sectors): Array of {a: Vector2, b: Vector2, forward: Vector2}
 # Index 0 is Start/Finish; 1..N-1 are sequential sector checkpoints
 var timing_gates: Array = []
+
+# Rough centre line round the lap, for the scripted driver in tools/ (may be empty)
+var driving_line: Array[Vector2] = []
 
 # Optional club venue props (pit tables along far edge, safety cones along stand wall)
 var has_club_props: bool = false
@@ -127,6 +131,7 @@ func _build_carcar(id: String, d: Dictionary) -> void:
 
 	for a in d["arrows"]:
 		direction_arrows.append({"pos": _vec2(a[0]), "dir": _vec2(a[1])})
+	driving_line = _points(d.get("driving_line", []))
 	for g in d["gates"]:
 		timing_gates.append({"a": _vec2(g[0]), "b": _vec2(g[1]), "forward": _vec2(g[2])})
 
@@ -379,14 +384,23 @@ func set_active_region(x: float, z: float, reach: float) -> void:
 		if p.distance_to(disc["pos"]) < float(disc["radius"]) + reach:
 			_active_discs.append(disc)
 	_active_walls.clear()
+	_active_points.clear()
 	for seg in wall_segments:
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, seg["a"], seg["b"])) < BARRIER_HALF_WIDTH + reach:
 			_active_walls.append(seg)
+			if not _active_points.has(seg["a"]):
+				_active_points.append(seg["a"])
+			if not _active_points.has(seg["b"]):
+				_active_points.append(seg["b"])
 	_near_bounds = abs(x) + reach > half_width - 0.1 or abs(z) + reach > half_depth - 0.1
 
 
 func has_active_discs() -> bool:
 	return not _active_discs.is_empty()
+
+
+func get_active_wall_points() -> PackedVector2Array:
+	return _active_points
 
 
 func has_active_walls() -> bool:

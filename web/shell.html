@@ -71,8 +71,8 @@ else new Engine(config).startGame({
 }).then(() => {
 	cover.classList.add('ready');
 	note.textContent = coarse
-		? 'Slide your left thumb to steer. Slide your right thumb up for throttle, down for brake.'
-		: 'Drive with WASD or the arrow keys, a gamepad, or a USB radio. Tab opens the pit setup sheet.';
+		? 'Slide your left thumb to steer. Slide your right thumb up for throttle, down for brake. Hold Reverse if you get stuck.'
+		: 'Drive with WASD or the arrow keys, a gamepad, or a USB radio. Hold X to reverse. Tab opens the pit setup sheet.';
 	cover.addEventListener('click', start);
 	$('go').focus();
 }, fail);

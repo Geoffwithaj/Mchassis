@@ -38,8 +38,8 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - Kits share a `base` preset and list only what differs. Wheelbase, width, spur and internal ratio are published figures where each kit's `notes` say so; centre of gravity, inertia and suspension figures are estimates, so expect similar kits to drive alike.
 - **Motors**: Silver Can / Torque-Tuned, 2200Kv Sensorless (Vintage Mini), 21.5T Blinky (TCS), 17.5T Blinky, and 25.5T Blinky (Formula 1). Touring and formula cars are re-geared to suit when you change motor.
 - **Body Shells & Paints**: 37 M-chassis bodies, from the Classic Mini (210 mm) through the Ford RS200, Honda CR-X and Mazda roadsters (225 mm) to the VW Golf GTI, Escort Mk.II and Porsche 911 (239 mm), plus a 1:10 touring hatch, 3 touring race shells, 7 scale GT bodies for USGT (`src/car/touring_bodies.gd`) and 3 formula cars (`src/car/formula_body.gd`). The setup sheet lists the bodies that fit the chassis, and picking one sets its wheelbase. 8 paints or any custom colour. Shapes are in real-car millimetres in `src/car/body_specs.gd` and `src/car/body_catalog.gd`; add a car by adding an entry to the catalog.
-- **3 Circuits & 3 Surfaces**:
-  - **CARCAR Calgary (84×36 ft / 25.6×11 m indoor CRC black carpet, default)** inside the Calgary Horseshoe Club hall, with a layout traced from a driver's-stand photo, plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.
+- **6 Circuits & 3 Surfaces**:
+  - **CARCAR Calgary (84×36 ft / 25.6×11 m indoor CRC black carpet)** inside the Calgary Horseshoe Club hall, with four layouts (A to D) traced from club photos. Parts the photos don't show are made up; each layout's `notes` in `data/carcar_layouts.json` say which. Plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.
   - Switchable surfaces: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.
 - **Controls & Cameras**:
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
@@ -50,9 +50,10 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - `Left Stick`: Steering (supports Dual Rate, Expo & Trim in **Radio Cal**)
   - `RT` (Right Trigger): Proportional Throttle
   - `LT` (Left Trigger): Proportional Brake (Race Mode: Forward / Brake only by default; optional Reverse toggle in Pit Setup)
+  - `X` (hold): Reverse, to back out when you get stuck
   - `Y`: Cycle camera · `B`: Reset car to grid · `Start / Menu`: Pit Setup Sheet
 - **USB RC Transmitter:** Plug in your USB adapter, open **Radio Cal**, and map wheel & trigger endpoints.
-- **Keyboard:** `W/A/S/D` or Arrow Keys + `Space` · `Tab` / `Esc`: Pit Setup · `C`: Camera · `R`: Reset · `M`: Sound
+- **Keyboard:** `W/A/S/D` or Arrow Keys + `Space` · `X` (hold): Reverse · `Tab` / `Esc`: Pit Setup · `C`: Camera · `R`: Reset · `M`: Sound
 
 ## Exporting to Android
 Not tested. The browser version is the usual way to play on a phone.
@@ -67,7 +68,7 @@ Not tested. The browser version is the usual way to play on a phone.
 2. Run `web/build.sh path/to/godot`. The finished site is in `build/web` (about 8 MB).
 3. Put that folder on any web host, or try it locally with `python3 -m http.server -d build/web`.
 
-On a phone or tablet, slide the left thumb to steer and the right thumb up for throttle or down for brake. The throttle has the longer travel, so part throttle is easier to hold. Each stick starts wherever the thumb lands. A connected gamepad or USB radio takes over from the on-screen controls. The start page is `web/shell.html`.
+On a phone or tablet, slide the left thumb to steer and the right thumb up for throttle or down for brake. The throttle has the longer travel, so part throttle is easier to hold. Each stick starts wherever the thumb lands. Hold **Reverse**, beside the throttle, to back up. A connected gamepad or USB radio takes over from the on-screen controls. The start page is `web/shell.html`.
 
 ## Adding a CARCAR Layout
 Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
@@ -75,4 +76,10 @@ Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id
 The carpet, pipes, walls and mural are textures in `assets/track`, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow). Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
 - `pipes`: straight white barriers. `curbs`: curved red/white barriers, smoothed through their points.
 - `tarps`: covered infield (visual only), outlined by points and/or curb names.
+- Leave no pipe end bare: finish it with a closed curb, and block off corners that lead nowhere, so cars don't get caught.
+- `driving_line`: a rough centre line round the lap, for the test tools only.
 - `gates`: `[end, end, travel direction]`. The first is start/finish; the rest must be crossed in order for a lap to count.
+
+Then check it, using your Godot program in place of `godot`:
+- `godot --headless --path . -s tools/hangup_test.gd -- track=carcar_b` drives into every barrier and lists places a car can't get out of.
+- `godot --headless --path . -s tools/lap_test.gd -- track=carcar_b time=50` drives laps and prints the times.

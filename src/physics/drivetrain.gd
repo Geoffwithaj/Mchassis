@@ -5,6 +5,10 @@ extends RefCounted
 ## Supports FWD (M-05, M-07, 1:10 FWD Touring), RWD (M-06, Formula 1) and AWD (touring cars), where the
 ## belts or shaft tie the front and rear axles together and each has its own diff or spool.
 
+const REVERSE_SPEED := 1.4    # Reverse button: top speed (m/s)
+const REVERSE_ENGAGE := 0.4   # Fastest the car may still be rolling forward when it engages (m/s)
+const REVERSE_BRAKE := 0.35    # Share of full braking while it waits for that
+const REVERSE_TORQUE := 0.45  # Share of the motor's stall torque
 const DRIVE_EFFICIENCY := 0.90
 const WHEEL_INERTIA_FREE := 0.000018   # Single un-driven wheel+tire rotational inertia (kg*m^2)
 const DRIVEN: Dictionary = {"FWD": [0, 1], "RWD": [2, 3], "AWD": [0, 1, 2, 3]}
@@ -54,7 +58,14 @@ static func step_drivetrain(
 	# (brake / drag brake). They are kept apart because a brake must stop a wheel, never reverse it.
 	var motor_torque: float = 0.0
 	var holding_torque: float = 0.0
-	if state.esc_output > 0.01:
+	if throttle_cmd < 0.0 and state.esc_output < 0.0:
+		# Reverse button: slows the car lightly, and backs up once it has nearly stopped
+		var wheel_speed: float = avg_wheel_omega * (r_front if driven_indices[0] < 2 else r_rear)
+		if wheel_speed < REVERSE_ENGAGE:
+			motor_torque = state.esc_output * stall_torque * REVERSE_TORQUE * clamp(1.0 + wheel_speed / REVERSE_SPEED, 0.0, 1.0)
+		else:
+			holding_torque = brake_torque * max(cfg.esc_drag_brake, REVERSE_BRAKE)
+	elif state.esc_output > 0.01:
 		var back_emf_frac: float = clamp(motor_omega / max(no_load_omega, 1.0), -0.5, 1.2)
 		var raw_t: float = state.esc_output * stall_torque * (1.0 - back_emf_frac)
 		motor_torque = clamp(raw_t, -brake_torque, max_torque * cfg.esc_punch)

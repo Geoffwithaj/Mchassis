@@ -15,6 +15,7 @@ const WEB_PAD_MAPPING := "standard,Standard Gamepad Mapping,leftx:a0,lefty:a1,ri
 var steer: float = 0.0       # [-1 = Full Left, +1 = Full Right]
 var throttle: float = 0.0    # [0..1]
 var brake: float = 0.0       # [0..1]
+var reverse: bool = false    # Reverse button held. Throttle and brake come first
 var active_source: String = "Keyboard"
 
 # USB Radio / Gamepad calibration settings
@@ -45,6 +46,7 @@ var touch_active: bool = false
 var touch_steer: float = 0.0
 var touch_throttle: float = 0.0
 var touch_brake: float = 0.0
+var touch_reverse: bool = false
 
 # Smoothed keyboard state so keyboard driving feels controllable too
 var _kb_steer: float = 0.0
@@ -155,7 +157,13 @@ func get_device_label() -> String:
 	return "%s [%s]" % [Input.get_joy_name(dev), mode_tag]
 
 
+## Throttle for the solver: below 0 while reversing.
+func get_drive() -> float:
+	return -1.0 if reverse and throttle < 0.05 and brake < 0.05 else throttle
+
+
 func poll(dt: float, ui_blocking_keyboard: bool) -> void:
+	reverse = touch_reverse or (Input.is_key_pressed(KEY_X) and not ui_blocking_keyboard)
 	# 1. Keyboard input (always available as fallback when not typing in UI)
 	var kb_s_target: float = 0.0
 	var kb_t_target: float = 0.0
@@ -209,6 +217,7 @@ func poll(dt: float, ui_blocking_keyboard: bool) -> void:
 			lt = _apply_deadzone(lt, 0.03)
 			throttle = _apply_expo_unipolar(rt, throttle_expo)
 			brake = lt
+			reverse = reverse or Input.is_joy_button_pressed(dev, JOY_BUTTON_X)
 			active_source = "Gamepad (LT/RT)"
 			return
 

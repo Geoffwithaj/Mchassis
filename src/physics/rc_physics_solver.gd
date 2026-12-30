@@ -70,6 +70,7 @@ var _last_force_w: Vector3
 
 
 ## Advances the car by frame_dt and returns the simulated time (s), which the lap clock should use.
+## throttle_cmd is 0..1, or below 0 while the reverse button is held.
 func step(
 	state: VehicleState,
 	cfg: ChassisConfig,
@@ -498,42 +499,61 @@ func _resolve_track_walls(state: VehicleState, track: TrackData) -> void:
 	if track == null or not track.has_active_walls():
 		return
 	var basis := Basis(state.orientation)
-	var inv_mass: float = 1.0 / _mass
-	var inv_iy: float = _inv_inertia.y
-	var restitution: float = 0.22
-	var wall_friction: float = 0.30
 
 	for pt_local in _bumper_local:
 		var r_w: Vector3 = basis * pt_local
 		var p_w: Vector3 = state.position + r_w
 		var hit: Dictionary = track.query_wall_collision(Vector2(p_w.x, p_w.z), 0.018)
 		if bool(hit.get("hit", false)):
-			state.wall_contact = true
 			var n2: Vector2 = hit["normal"]
-			var pen: float = float(hit["penetration"])
-			var n_w := Vector3(n2.x, 0.0, n2.y)
+			_hit_wall(state, r_w, Vector3(n2.x, 0.0, n2.y), float(hit["penetration"]))
 
-			# Positional separation
-			state.position += n_w * pen * 0.85
+	# The bumper corners alone would let a pipe end slide in between them and trap the car
+	var half: Vector3 = _bumper_local[3]
+	var reach := Vector2(half.x, half.z) + Vector2.ONE * TrackData.BARRIER_HALF_WIDTH
+	for pt in track.get_active_wall_points():
+		var dx: float = pt.x - state.position.x
+		var dz: float = pt.y - state.position.z
+		var x: float = basis.x.x * dx + basis.x.z * dz
+		var z: float = basis.z.x * dx + basis.z.z * dz
+		var pen_x: float = reach.x - abs(x)
+		var pen_z: float = reach.y - abs(z)
+		if pen_x <= 0.0 or pen_z <= 0.0:
+			continue
+		var n_w: Vector3 = basis.x * -signf(x) if pen_x < pen_z else basis.z * -signf(z)
+		n_w.y = 0.0
+		_hit_wall(state, basis * Vector3(clamp(x, -half.x, half.x), 0.0, clamp(z, -half.z, half.z)), n_w.normalized(), min(pen_x, pen_z))
 
-			# Relative velocity at bumper corner
-			var v_pt: Vector3 = state.velocity + state.angular_velocity.cross(r_w)
-			var vn: float = v_pt.dot(n_w)
-			if vn < 0.0:
-				var r_cross_n: float = r_w.x * n_w.z - r_w.z * n_w.x
-				var denom: float = inv_mass + (r_cross_n * r_cross_n) * inv_iy
-				var j: float = -(1.0 + restitution) * vn / max(denom, 0.0001)
-				var imp: Vector3 = n_w * j
-				state.velocity += imp * inv_mass
-				state.angular_velocity.y += (r_w.cross(imp)).y * inv_iy
 
-				# Tangential PVC board scrub (smooth sliding, no snagging)
-				var v_tan: Vector3 = Vector3(v_pt.x, 0.0, v_pt.z) - n_w * vn
-				var vt_mag: float = v_tan.length()
-				if vt_mag > 0.02:
-					var jt: float = min(j * wall_friction, vt_mag / max(inv_mass, 0.0001) * 0.4)
-					var t_dir: Vector3 = v_tan / vt_mag
-					state.velocity -= t_dir * (jt * inv_mass)
+## Pushes the car out of a barrier along n_w and bounces it at the contact point r_w (from the car's centre).
+func _hit_wall(state: VehicleState, r_w: Vector3, n_w: Vector3, pen: float) -> void:
+	var inv_mass: float = 1.0 / _mass
+	var inv_iy: float = _inv_inertia.y
+	var restitution: float = 0.22
+	var wall_friction: float = 0.30
+	state.wall_contact = true
+
+	# Positional separation
+	state.position += n_w * pen * 0.85
+
+	# Relative velocity at the contact
+	var v_pt: Vector3 = state.velocity + state.angular_velocity.cross(r_w)
+	var vn: float = v_pt.dot(n_w)
+	if vn < 0.0:
+		var r_cross_n: float = r_w.x * n_w.z - r_w.z * n_w.x
+		var denom: float = inv_mass + (r_cross_n * r_cross_n) * inv_iy
+		var j: float = -(1.0 + restitution) * vn / max(denom, 0.0001)
+		var imp: Vector3 = n_w * j
+		state.velocity += imp * inv_mass
+		state.angular_velocity.y += (r_w.cross(imp)).y * inv_iy
+
+		# Tangential PVC board scrub (smooth sliding, no snagging)
+		var v_tan: Vector3 = Vector3(v_pt.x, 0.0, v_pt.z) - n_w * vn
+		var vt_mag: float = v_tan.length()
+		if vt_mag > 0.02:
+			var jt: float = min(j * wall_friction, vt_mag / max(inv_mass, 0.0001) * 0.4)
+			var t_dir: Vector3 = v_tan / vt_mag
+			state.velocity -= t_dir * (jt * inv_mass)
 
 
 func _update_telemetry(state: VehicleState, cfg: ChassisConfig, basis: Basis, total_force_w: Vector3) -> void:

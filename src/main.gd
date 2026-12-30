@@ -6,6 +6,7 @@ extends Node3D
 ## lap timer, live telemetry HUD, Tamiya-style pit setup sheet, and radio calibration wizard.
 
 const MARSHAL_AUTO_FLIP_SECONDS := 1.4
+const STUCK_HINT_SECONDS := 1.0
 const MAX_TOUCH_PIXELS := 1.3e6 # 3D resolution limit on phones and tablets
 
 var _cfg: ChassisConfig
@@ -24,6 +25,7 @@ var _cal_ui: CalibrationUI
 var _sun: DirectionalLight3D
 var _world_env: WorldEnvironment
 var _touch_mode: bool = false
+var _stuck_time: float = 0.0
 
 
 func _ready() -> void:
@@ -233,6 +235,15 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 	_hud.update_badge(_cfg, _track)
 
 
+## Points out the reverse button once the car has been pushing against something for a moment.
+func _watch_for_stuck_car(delta: float) -> void:
+	var stuck: bool = _state.wall_contact and _state.speed_mps < 0.15 and _radio.throttle > 0.1
+	_stuck_time = _stuck_time + delta if stuck else 0.0
+	if _stuck_time > STUCK_HINT_SECONDS:
+		_stuck_time = 0.0
+		_hud.show_alert("Stuck? Hold %s to back up" % ("Reverse" if _hud.touch.active else "X"), Color(0.65, 0.88, 1.0), 2.5)
+
+
 func _process(delta: float) -> void:
 	var ui_open: bool = _setup_ui.visible or _cal_ui.visible
 
@@ -245,7 +256,8 @@ func _process(delta: float) -> void:
 
 	# Pause car physics while user is editing pit setup or calibrating radio
 	if not ui_open:
-		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.throttle, _radio.brake, delta)
+		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.get_drive(), _radio.brake, delta)
+		_watch_for_stuck_car(delta)
 
 		# Automatic track marshal flip if traction-rolled onto roof
 		if _state.is_flipped and _state.flipped_timer >= MARSHAL_AUTO_FLIP_SECONDS:

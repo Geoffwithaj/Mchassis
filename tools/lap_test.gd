@@ -2,10 +2,12 @@ extends SceneTree
 ## Drives 26 s of the CARCAR layout through the real physics with a scripted driver and prints one line.
 ##   godot --headless --path . -s tools/lap_test.gd -- class=modern_mini chassis=m07 pinion=24
 ## Options: speed=1.0 (fraction of the planned speeds; raise it to push harder)  sauce=0.5  body=<id>
+##          track=<id> (any other track is driven round its driving_line)  grip=1.2 (g to plan that for)
 ##          front_tire=<id>  rear_tire=<id>  motor=<id>  line=20t|24t (planned for 9.35 or 10.4 m/s top speed)
 ## The driver is tuned for the M-chassis front-drive cars. Lines are for carcar_a at 84 x 36 ft:
 ## x, z, speed every 1/240 of a lap. Replace them if the layout changes.
 
+const LinePlanner := preload("res://tools/line_planner.gd")
 const STEP := 0.005
 
 
@@ -30,19 +32,20 @@ func _initialize() -> void:
 	cfg._enforce_class()
 	cfg.tire_sauce = float(o["sauce"])
 
-	var here: String = get_script().resource_path.get_base_dir()
-	var file := FileAccess.open("%s/carcar_a_line_%s.csv" % [here, o.get("line", "24t" if cfg.pinion_teeth > 20 else "20t")], FileAccess.READ)
+	var track_id: String = o.get("track", "carcar_a")
+	var track: TrackData = TrackData.create_preset(track_id)
 	var pts: Array[Vector2] = []
 	var plan: Array[float] = []
-	while not file.eof_reached():
-		var row: PackedStringArray = file.get_csv_line()
-		if row.size() >= 3:
-			pts.append(Vector2(float(row[0]), float(row[1])))
-			plan.append(float(row[2]) * float(o["speed"]))
+	if track_id == "carcar_a":
+		_load_line(o.get("line", "24t" if cfg.pinion_teeth > 20 else "20t"), pts, plan)
+	else:
+		pts = LinePlanner.smooth_line(track)
+		plan = LinePlanner.plan_speeds(pts, float(o.get("grip", "1.2")), 0.35, 9.0)
+	for i in range(plan.size()):
+		plan[i] *= float(o["speed"])
 	var n: int = pts.size()
 
-	var track: TrackData = TrackData.create_preset("carcar_a")
-	var start := Vector2(-5.0, -4.1)
+	var start := Vector2(-5.0, -4.1) if track_id == "carcar_a" else Vector2(track.spawn_pos.x, track.spawn_pos.z)
 	var at: int = 0
 	for i in range(n):
 		if pts[i].distance_to(start) < pts[at].distance_to(start):
@@ -60,7 +63,7 @@ func _initialize() -> void:
 	var two_wheels: int = 0
 	var max_g: float = 0.0
 	var off_line: float = 0.0
-	for _k in range(int(26.0 / STEP)):
+	for _k in range(int(float(o.get("time", "26")) / STEP)):
 		var p := Vector2(car.position.x, car.position.z)
 		for _j in range(8):
 			if p.distance_squared_to(pts[(at + 1) % n]) < p.distance_squared_to(pts[at]):
@@ -87,3 +90,12 @@ func _initialize() -> void:
 			laps.append(snapped(event.lap_time, 0.01))
 	print("%s %s %dT %s speed=%s sauce=%s | laps=%s wall=%d flip=%d two_wheels=%d max_g=%.2f off_line=%.2f" % [o["class"], o["chassis"], cfg.pinion_teeth, cfg.motor_id, o["speed"], o["sauce"], laps, walls, tipped, two_wheels, max_g, off_line])
 	quit()
+
+
+func _load_line(which: String, pts: Array[Vector2], plan: Array[float]) -> void:
+	var file := FileAccess.open("%s/carcar_a_line_%s.csv" % [get_script().resource_path.get_base_dir(), which], FileAccess.READ)
+	while not file.eof_reached():
+		var row: PackedStringArray = file.get_csv_line()
+		if row.size() >= 3:
+			pts.append(Vector2(float(row[0]), float(row[1])))
+			plan.append(float(row[2]))
