@@ -29,8 +29,10 @@ var chassis_catalog: Dictionary = {}
 var motor_catalog: Dictionary = {}
 var tire_catalog: Dictionary = {}
 var surface_catalog: Dictionary = {}
+var class_catalog: Dictionary = {}
 
 # Active preset IDs
+var class_id: String = "modern_mini"
 var chassis_id: String = "m07"
 var motor_id: String = "bl_21_5t"
 var front_tire_id: String = "tamiya_60d_sgrip"
@@ -104,8 +106,8 @@ func load_catalogs() -> void:
 	motor_catalog = _load_json("res://data/motor_presets.json")
 	tire_catalog = _load_json("res://data/tire_presets.json")
 	surface_catalog = _load_json("res://data/surface_presets.json")
-	apply_chassis_preset("m07")
-	apply_motor_preset("bl_21_5t")
+	class_catalog = _load_json("res://data/race_classes.json")
+	apply_class(class_id)
 	apply_surface_preset("crc_black_carpet")
 
 
@@ -121,6 +123,53 @@ func _load_json(path: String) -> Dictionary:
 		return parsed
 	push_error("Invalid JSON in: %s" % path)
 	return {}
+
+
+func get_class_rules() -> Dictionary:
+	return class_catalog.get(class_id, {})
+
+
+## Switches racing class, moving to the class's first legal chassis and motor if the current ones are not.
+func apply_class(id: String) -> void:
+	if not class_catalog.has(id):
+		return
+	class_id = id
+	var rules: Dictionary = get_class_rules()
+	apply_chassis_preset(chassis_id if chassis_id in rules["chassis"] else rules["chassis"][0])
+	apply_motor_preset(motor_id if motor_id in rules["motors"] else rules["motors"][0])
+
+
+func get_legal_pinions() -> Array:
+	var max_pinion: int = int(get_class_rules().get("max_pinion", 99))
+	return pinion_options.filter(func(p): return int(p) <= max_pinion)
+
+
+func get_legal_bodies() -> Array:
+	var banned: Array = get_class_rules().get("banned_bodies", [])
+	return BodyBuilder.BODY_ORDER.filter(func(b): return not b in banned)
+
+
+func get_min_mass_kg() -> float:
+	return float(get_class_rules().get("min_weight_g", 1100)) * 0.001
+
+
+## Brings anything the class does not allow back within the rules.
+func _enforce_class() -> void:
+	var rules: Dictionary = get_class_rules()
+	if rules.is_empty():
+		return
+	mass_kg = max(mass_kg, get_min_mass_kg())
+	var pinions: Array = get_legal_pinions()
+	if not pinion_teeth in pinions.map(func(p): return int(p)):
+		pinion_teeth = int(pinions.back())
+	if not body_style in get_legal_bodies():
+		body_style = get_legal_bodies()[0]
+	if not front_tire_id in rules["tires"]:
+		apply_front_tire_preset(rules["tires"][0])
+	if not rear_tire_id in rules["tires"]:
+		apply_rear_tire_preset(rules["tires"][0])
+	if not motor_id in rules["motors"]:
+		apply_motor_preset(rules["motors"][0])
 
 
 func apply_chassis_preset(id: String) -> void:
@@ -177,6 +226,12 @@ func apply_chassis_preset(id: String) -> void:
 	var def_tire: String = str(d.get("default_tire_preset", "tamiya_60d_sgrip"))
 	apply_front_tire_preset(def_tire)
 	apply_rear_tire_preset(def_tire)
+	_apply_esc_defaults()
+
+	# In a spec class cars are built down to the weight limit
+	if class_id != "open":
+		mass_kg = get_min_mass_kg()
+	_enforce_class()
 
 
 func apply_motor_preset(id: String) -> void:
@@ -184,7 +239,13 @@ func apply_motor_preset(id: String) -> void:
 		return
 	motor_id = id
 	motor_data = motor_catalog[id]
-	esc_drag_brake = float(motor_data.get("default_drag_brake", 0.12))
+	_apply_esc_defaults()
+
+
+func _apply_esc_defaults() -> void:
+	# Rear-wheel drive runs far less drag brake: braking only the rear axle spins the car
+	var scale: float = float(chassis_catalog.get(chassis_id, {}).get("drag_brake_scale", 1.0))
+	esc_drag_brake = float(motor_data.get("default_drag_brake", 0.12)) * scale
 	esc_punch = float(motor_data.get("default_punch", 0.92))
 
 
@@ -287,14 +348,16 @@ func get_inertia_tensor() -> Vector3:
 func get_theoretical_top_speed_kmh() -> float:
 	var no_load_rpm: float = float(motor_data.get("no_load_rpm", 17200.0))
 	var wheel_rpm: float = no_load_rpm / get_fdr()
-	var circ_m: float = TAU * get_tire_radius_m(true)
+	var circ_m: float = TAU * get_tire_radius_m(drivetrain != "RWD")
 	var mps: float = (wheel_rpm / 60.0) * circ_m
 	return mps * 3.6
 
 
 func to_setup_dict() -> Dictionary:
 	return {
+		"class_id": class_id,
 		"chassis_id": chassis_id,
+		"mass_kg": mass_kg,
 		"motor_id": motor_id,
 		"front_tire_id": front_tire_id,
 		"rear_tire_id": rear_tire_id,
@@ -329,6 +392,10 @@ func to_setup_dict() -> Dictionary:
 
 
 func from_setup_dict(d: Dictionary) -> void:
+	# Setups saved before classes existed may hold any combination of parts
+	class_id = str(d.get("class_id", "open"))
+	if not class_catalog.has(class_id):
+		class_id = "open"
 	if d.has("chassis_id"):
 		apply_chassis_preset(str(d["chassis_id"]))
 	if d.has("motor_id"):
@@ -339,6 +406,7 @@ func from_setup_dict(d: Dictionary) -> void:
 		apply_rear_tire_preset(str(d["rear_tire_id"]))
 	if d.has("surface_id"):
 		apply_surface_preset(str(d["surface_id"]))
+	mass_kg = float(d.get("mass_kg", mass_kg))
 	wheelbase_mm = float(d.get("wheelbase_mm", wheelbase_mm))
 	pinion_teeth = int(d.get("pinion_teeth", pinion_teeth))
 	front_spring = str(d.get("front_spring", front_spring))
@@ -365,3 +433,4 @@ func from_setup_dict(d: Dictionary) -> void:
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
 	body_style = str(d.get("body_style", body_style))
 	body_color_id = str(d.get("body_color_id", body_color_id))
+	_enforce_class()

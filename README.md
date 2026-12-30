@@ -7,11 +7,13 @@ A custom **500 Hz** front-wheel-drive RC racing simulator built in **Godot 4 (GD
   - Real static front/rear weight bias, dynamic pitch/roll weight transfer, droop/downstops, ride height, anti-roll bars, and camber gain.
   - Combined-slip Pacejka Magic Formula tires with load sensitivity, **60D** (S-Grip / M-Grip / Hard) and **55D** low-profile slicks (plus 63 mm touring slicks), and **Front Sidewall CA Glue** toggle to tame black-carpet traction roll.
   - Unconditionally-stable viscous + preload front differential (`1k` → `1M cSt` putty / `Spool`) + 2S LiPo motor curve + ESC punch & drag brake.
+- **Racing Classes**: CARCAR **Modern Mini** and **Vintage Mini** limit chassis, motor, pinion, tires, bodies and weight to the club rules; **Open** allows everything. Rules live in `data/race_classes.json`.
 - **Chassis Presets**:
   - **Tamiya M-05 v2 Pro** (`S 210 / M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T/18T/20T` pinions)
+  - **Tamiya M-06 Pro** (rear motor, **rear-wheel drive**, `S 210 / M 225 / L 239 mm`, `16T/18T/20T` pinions)
   - **Tamiya M-07 Concept / R** (`M 225 / L 239 mm`, default `M 225 mm` & `60D S-Grip`, `16T–24T` pinions)
   - **1:10 FWD Touring ("Frontie")** (`257 mm` wheelbase, `188 mm` track, `63 mm` slicks)
-- **Motor Classes**: Silver Can / Torque-Tuned, 21.5T Blinky (TCS), and 17.5T Blinky (Open).
+- **Motors**: Silver Can / Torque-Tuned, 2200Kv Sensorless (Vintage Mini), 21.5T Blinky (TCS), and 17.5T Blinky (Open).
 - **Body Shells & Paints**: 5 sculpted polycarbonate shells (**Classic Mini Cooper**, **Hot Hatch Sport**, **90s FWD Fastback / CR-X**, **Classic Roadster Coupe**, **1:10 FWD Touring TCR**) with 8 Tamiya PS-style Lexan colors, switchable live in the Pit Setup Sheet.
 - **3 Circuits & 3 Surfaces**:
   - **CARCAR Calgary (28×11 m / 92×36 ft indoor CRC black carpet, default)** inside the Calgary Horseshoe Club hall, with a layout traced from a driver's-stand photo, plus **Technical Indoor CRC Carpet (24×14 m)** and **Flowing Club Circuit (32×18 m)**.

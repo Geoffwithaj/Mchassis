@@ -228,7 +228,7 @@ func show_alert(msg: String, color: Color = Color(1.0, 0.80, 0.20), duration: fl
 
 func update_badge(cfg: ChassisConfig, track: TrackData) -> void:
 	var tire_tag: String = str(cfg.front_tire_data.get("diameter_mm", 60.0)) + "D"
-	var motor_tag: String = "Silver" if cfg.motor_id == "silver_can" else ("21.5T" if cfg.motor_id == "bl_21_5t" else "17.5T")
+	var motor_tag: String = str(cfg.motor_data.get("short", cfg.motor_id))
 	var surf_tag: String = "Black Carpet" if cfg.surface_id == "crc_black_carpet" else ("Grey Carpet" if cfg.surface_id == "grey_carpet" else "Asphalt")
 	_lbl_car_badge.text = "%s (%dmm | %s | %s) — %s" % [
 		cfg.chassis_id.to_upper(), int(cfg.wheelbase_mm), tire_tag, motor_tag, surf_tag
@@ -286,7 +286,7 @@ func _refresh_text(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, rad
 
 	_lbl_telemetry.text = (
 		"Weight F/R: %4.1f%% / %4.1f%%   |   Lat/Long: %+.2fG / %+.2fG\n" +
-		"Front Diff (%s): Δ%4d RPM   |   Front Slip: %4.1f° (%3.0f%%)\n" +
+		"Diff (%s): Δ%4d RPM   |   Front Slip: %4.1f° (%3.0f%%)\n" +
 		"Roll: %+4.1f°  Pitch: %+4.1f°   |   FDR: %.2f (%dT)\n" +
 		"%d FPS"
 	) % [

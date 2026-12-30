@@ -1,6 +1,7 @@
 {
   "silver_can": {
     "id": "silver_can",
+    "short": "Silver",
     "name": "Silver Can / Torque-Tuned (540 Brushed)",
     "no_load_rpm": 15500.0,
     "stall_torque_nm": 0.068,
@@ -12,8 +13,23 @@
     "sound_pitch_base": 0.85,
     "notes": "Classic momentum racing. Smooth power delivery that rarely overpowers front tires on carpet."
   },
+  "bl_2200kv": {
+    "id": "bl_2200kv",
+    "name": "2200Kv Sensorless (Blue Orca / Orange Leopard)",
+    "short": "2200Kv",
+    "no_load_rpm": 17160.0,
+    "stall_torque_nm": 0.165,
+    "max_torque_nm": 0.145,
+    "brake_torque_nm": 0.180,
+    "default_drag_brake": 0.12,
+    "default_punch": 0.88,
+    "rotor_inertia": 0.0000050,
+    "sound_pitch_base": 1.0,
+    "notes": "Vintage Mini class motor. RPM is 2200 Kv at 7.8 V under race load; torque is assumed equal to the 21.5T until measured."
+  },
   "bl_21_5t": {
     "id": "bl_21_5t",
+    "short": "21.5T",
     "name": "21.5T Brushless (Blinky / TCS Spec)",
     "no_load_rpm": 17200.0,
     "stall_torque_nm": 0.165,
@@ -27,6 +43,7 @@
   },
   "bl_17_5t": {
     "id": "bl_17_5t",
+    "short": "17.5T",
     "name": "17.5T Brushless (Blinky / Open FWD)",
     "no_load_rpm": 21800.0,
     "stall_torque_nm": 0.235,

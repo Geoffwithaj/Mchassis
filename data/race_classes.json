@@ -1,0 +1,29 @@
+{
+  "modern_mini": {
+    "name": "CARCAR Modern Mini (21.5T, 24T max, 1200 g)",
+    "chassis": ["m07"],
+    "motors": ["bl_21_5t"],
+    "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med"],
+    "banned_bodies": ["touring_fwd"],
+    "max_pinion": 24,
+    "min_weight_g": 1200
+  },
+  "vintage_mini": {
+    "name": "CARCAR Vintage Mini (2200Kv, 20T max, 1200 g)",
+    "chassis": ["m05", "m06"],
+    "motors": ["bl_2200kv"],
+    "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med"],
+    "banned_bodies": ["touring_fwd"],
+    "max_pinion": 20,
+    "min_weight_g": 1200
+  },
+  "open": {
+    "name": "Open (no rules)",
+    "chassis": ["m05", "m06", "m07", "fwd_tc"],
+    "motors": ["silver_can", "bl_2200kv", "bl_21_5t", "bl_17_5t"],
+    "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med", "tc_63_carpet"],
+    "banned_bodies": [],
+    "max_pinion": 99,
+    "min_weight_g": 1100
+  }
+}

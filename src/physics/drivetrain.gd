@@ -2,7 +2,7 @@ class_name Drivetrain
 extends RefCounted
 
 ## Electric RC motor + ESC + unconditionally-stable viscous/preload differential model.
-## Supports FWD (M-05, M-07, 1:10 FWD Touring) and easily extends to RWD / AWD.
+## Supports FWD (M-05, M-07, 1:10 FWD Touring), RWD (M-06) and AWD.
 
 const DRIVE_EFFICIENCY := 0.90
 const WHEEL_INERTIA_FREE := 0.000018   # Single un-driven wheel+tire rotational inertia (kg*m^2)
@@ -111,13 +111,12 @@ static func step_drivetrain(
 		for idx in driven_indices:
 			state.wheel_omega[idx] += change
 
-	# 2. Apply exact unconditionally-stable viscous + preload front differential coupling!
+	# 2. Apply exact unconditionally-stable viscous + preload differential coupling!
 	#    Works cleanly from 1,000 cSt (light oil) up to 1,000,000+ cSt (putty) or locked Spool.
-	if cfg.drivetrain == "FWD" or cfg.drivetrain == "AWD":
-		_solve_axle_diff(state, 0, 1, i_driven_wheel, cfg.diff_oil_cst, cfg.diff_preload_nm, cfg.diff_spool, dt)
-		state.diff_delta_rpm = abs(state.wheel_omega[0] - state.wheel_omega[1]) * 60.0 / TAU
-	if cfg.drivetrain == "RWD" or cfg.drivetrain == "AWD":
-		_solve_axle_diff(state, 2, 3, i_driven_wheel, 5000.0, 0.008, false, dt)
+	for left in ([0, 2] if cfg.drivetrain == "AWD" else [driven_indices[0]]):
+		_solve_axle_diff(state, left, left + 1, i_driven_wheel, cfg.diff_oil_cst, cfg.diff_preload_nm, cfg.diff_spool, dt)
+	var l: int = driven_indices[0]
+	state.diff_delta_rpm = abs(state.wheel_omega[l] - state.wheel_omega[l + 1]) * 60.0 / TAU
 
 	# 3. Update visual wheel spin angles
 	for i in range(4):

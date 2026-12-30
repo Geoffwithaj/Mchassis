@@ -2,7 +2,7 @@ class_name SetupSheetUI
 extends CanvasLayer
 
 ## Live Tamiya-style M-Chassis & FWD Pit Setup Sheet.
-## Lets you swap chassis (M-05, M-07, 1:10 FWD), wheelbase (S/M/L), 60D/55D/63mm tires,
+## Lets you swap racing class, chassis (M-05, M-06, M-07, 1:10 FWD), wheelbase (S/M/L), 60D/55D/63mm tires,
 ## motor class (Silver Can / 21.5T / 17.5T), gearing, diff oil, springs, shock oil,
 ## droop, ride height, camber, toe, sway bars, sidewall CA glue, surface, and track.
 
@@ -19,7 +19,7 @@ const DIFF_OIL_OPTIONS: Array = [
 	{"label": "300,000 cSt (Heavy / M-07 Carpet)", "cst": 300000.0, "spool": false},
 	{"label": "500,000 cSt (Very Heavy)", "cst": 500000.0, "spool": false},
 	{"label": "1,000,000 cSt (Diff Putty)", "cst": 1000000.0, "spool": false},
-	{"label": "Locked Spool (Solid Front)", "cst": 2500000.0, "spool": true}
+	{"label": "Locked Spool (Solid Axle)", "cst": 2500000.0, "spool": true}
 ]
 
 var _tracks: Array[Dictionary] = TrackData.list_tracks()
@@ -168,9 +168,20 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(false, true)
 	)
 
-	# --- 2. CHASSIS, WHEELBASE & TIRES ---
-	_add_section("2. Chassis, Wheelbase & Tires")
-	var ch_ids: Array[String] = ["m05", "m07", "fwd_tc"]
+	# --- 2. CLASS, CHASSIS, WHEELBASE & TIRES ---
+	_add_section("2. Racing Class, Chassis, Wheelbase & Tires")
+	var class_ids: Array = _cfg.class_catalog.keys()
+	var class_labels: Array[String] = []
+	for cid in class_ids:
+		class_labels.append(str(_cfg.class_catalog[cid]["name"]))
+	_add_dropdown("Racing Class", class_labels, class_ids.find(_cfg.class_id), func(idx: int):
+		_cfg.apply_class(class_ids[idx])
+		_rebuild_controls()
+		setup_changed.emit(true, false)
+	)
+
+	var rules: Dictionary = _cfg.get_class_rules()
+	var ch_ids: Array = rules["chassis"]
 	var ch_labels: Array[String] = []
 	var ch_idx: int = 0
 	for i in range(ch_ids.size()):
@@ -196,15 +207,21 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(true, false)
 	)
 
+	_add_slider("Car Weight (ready to race)", _cfg.get_min_mass_kg() * 1000.0, 1500.0, 10.0, _cfg.mass_kg * 1000.0, " g", func(v: float):
+		_cfg.mass_kg = v * 0.001
+		setup_changed.emit(false, false)
+	)
+
+	var bodies: Array = _cfg.get_legal_bodies()
 	var body_labels: Array[String] = []
 	var body_idx: int = 0
-	for i in range(BodyBuilder.BODY_ORDER.size()):
-		var bid: String = BodyBuilder.BODY_ORDER[i]
+	for i in range(bodies.size()):
+		var bid: String = bodies[i]
 		body_labels.append(str(BodyBuilder.BODY_LABELS[bid]))
 		if bid == _cfg.body_style:
 			body_idx = i
 	_add_dropdown("Body Shell", body_labels, body_idx, func(idx: int):
-		_cfg.body_style = BodyBuilder.BODY_ORDER[idx]
+		_cfg.body_style = bodies[idx]
 		setup_changed.emit(true, false)
 	)
 
@@ -220,10 +237,7 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(true, false)
 	)
 
-	var tire_ids: Array[String] = [
-		"tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard",
-		"slick_55d_soft", "slick_55d_med", "tc_63_carpet"
-	]
+	var tire_ids: Array = rules["tires"]
 	var tire_labels: Array[String] = []
 	var ft_idx: int = 0
 	var rt_idx: int = 0
@@ -251,8 +265,8 @@ func _rebuild_controls() -> void:
 	)
 
 	# --- 3. MOTOR, GEARING, DIFF & ESC ---
-	_add_section("3. Motor Class, Gearing, Front Diff & ESC")
-	var mot_ids: Array[String] = ["silver_can", "bl_21_5t", "bl_17_5t"]
+	_add_section("3. Motor Class, Gearing, Diff & ESC")
+	var mot_ids: Array = rules["motors"]
 	var mot_labels: Array[String] = []
 	var mot_idx: int = 0
 	for i in range(mot_ids.size()):
@@ -266,16 +280,17 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(false, false)
 	)
 
+	var pinions: Array = _cfg.get_legal_pinions()
 	var pin_labels: Array[String] = []
 	var pin_idx: int = 0
-	for i in range(_cfg.pinion_options.size()):
-		var p: int = int(_cfg.pinion_options[i])
+	for i in range(pinions.size()):
+		var p: int = int(pinions[i])
 		var fdr: float = _cfg.internal_gear_numerator / float(p)
 		pin_labels.append("%dT Pinion  (FDR %.2f:1)" % [p, fdr])
 		if p == _cfg.pinion_teeth:
 			pin_idx = i
 	_add_dropdown("Pinion / FDR", pin_labels, pin_idx, func(idx: int):
-		_cfg.pinion_teeth = int(_cfg.pinion_options[idx])
+		_cfg.pinion_teeth = int(pinions[idx])
 		_update_summary()
 		setup_changed.emit(false, false)
 	)
@@ -293,7 +308,7 @@ func _rebuild_controls() -> void:
 			if err < best_err:
 				best_err = err
 				diff_idx = i
-	_add_dropdown("Front Differential", diff_labels, diff_idx, func(idx: int):
+	_add_dropdown("Front Differential" if _cfg.drivetrain == "FWD" else "Rear Differential", diff_labels, diff_idx, func(idx: int):
 		_cfg.diff_oil_cst = float(DIFF_OIL_OPTIONS[idx]["cst"])
 		_cfg.diff_spool = bool(DIFF_OIL_OPTIONS[idx]["spool"])
 		_update_summary()
