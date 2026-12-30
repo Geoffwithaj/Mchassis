@@ -62,17 +62,17 @@ What decides the spin is the **rear sidewall effect** (`sidewall_bite_factor`), 
 
 Final results, all three cars at every sauce level. None rolls.
 
-| Car | Sauce | Holds at 5 m/s | Lap | Spins from (throttle, tried every 10%) |
+| Car | Sauce | Holds at 5 m/s | Lap | Spins from (throttle, 2% steps) |
 |---|---|---|---|---|
-| X1 '25 | 0 / 50 / 100% | 1.70 / 1.85 / 1.99 g | 12.57 / 12.05 / 11.67 s | 60 / 60 / 70% |
-| Icon 2 | 0 / 50 / 100% | 1.69 / 1.84 / 1.99 g | 12.56 / 12.01 / 11.61 s | 60 / 70 / 70% |
-| F104 Pro II | 0 / 50 / 100% | 1.69 / 1.83 / 1.97 g | 12.56 / 12.14 / 11.63 s | 60 / 70 / 70% |
+| X1 '25 | 0 / 50 / 100% | 1.70 / 1.85 / 1.99 g | 12.57 / 12.05 / 11.67 s | 54 / 58 / 64% |
+| Icon 2 | 0 / 50 / 100% | 1.69 / 1.84 / 1.99 g | 12.56 / 12.01 / 11.61 s | 58 / 64 / 70% |
+| F104 Pro II | 0 / 50 / 100% | 1.69 / 1.83 / 1.97 g | 12.56 / 12.14 / 11.63 s | 58 / 64 / 70% |
 
-- Measured in 2% steps, the X1 at 50% sauce lets go at about 60 to 62%. Earlier notes said 70% because only every 10% was tried.
+- The first notes said 70% at 50% sauce because only every 10% was tried.
 - 12.05 s is 11% behind the 10.87 s first suggested for touring, the same as the club's gap.
 - Full or nearly full brake in a corner also spins the cars at 0% sauce, and the X1 at 50%.
 
-Tire choices, X1 at 50% sauce. Harder fronts or softer rears calm the car, as you would expect:
+Tire choices, X1 at 50% sauce, every 10% tried. Harder fronts or softer rears calm the car, as you would expect:
 
 | Front | Rear | Holds | Spins from |
 |---|---|---|---|
