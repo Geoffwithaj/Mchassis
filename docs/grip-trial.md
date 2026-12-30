@@ -1,6 +1,6 @@
 # Touring tire grip trial
 
-December 30, 2026. **Outcome:** the owner approved the 2.1 g tires, and x1.6 grip with half the tuck is now in `data/tire_presets.json`. The suggestion below, x1.8 with a quarter of the tuck, came later and is not used. In the tables, "now", x1 and today mean the tires before that change, so running these multipliers today would apply them twice.
+December 30, 2026. **Outcome:** the owner approved the suggestion for the touring tire, x1.8 grip with a quarter of the tuck. The USGT tire has x1.6 and half the tuck, which keeps the class gaps closer to the club's. Both are in `data/tire_presets.json`. The Formula 1 tires were changed separately (`f1-rear.md`), and the TT-02 got its locked front diff after the trial. In the tables, "now", x1 and today mean the tires before that change, so running these multipliers today would apply them twice.
 
 The trial asked how much grip touring tires would need for the cars to compare with each other the way they do in `club-lap-times.md`.
 

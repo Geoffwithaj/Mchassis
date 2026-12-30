@@ -23,7 +23,7 @@ var _accumulator: float = 0.0
 var _mass: float
 var _inertia: Vector3
 var _inv_inertia: Vector3
-var _half_track: float
+var _half_track: Array[float] = [0.0, 0.0]
 var _cg_h: float
 var _corner_local: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _bumper_local: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -42,7 +42,19 @@ var _bump_amp: float
 var _roll_res_coeff: float
 var _drag_area: float
 var _downforce_area: float
-var _rigid_rear: bool # Pan car: the rear wheels stay square to the ground as the chassis rolls
+# Pan car rear: a solid axle in a pod that pitches and rolls against its own springs. See _pod_loads()
+var _pod: bool
+var _pod_heave_k: float
+var _pod_heave_c: float
+var _pod_roll_k: float
+var _pod_roll_c: float
+var _pod_friction: float
+var _pod_thrust_lift: float  # Load added per newton of thrust: the pod pivots above the ground
+var _pod_mass_lift: float    # Load added per m/s^2 of forward acceleration, from the pod's own mass
+var _pod_roll_axis: float
+var _pod_mass_roll: float    # Overturning torque per m/s^2 of sideways acceleration, from the pod's own mass
+var _pod_tuck: float         # Overturning torque from the rear sidewalls digging in, previous substep
+var _caster_tan: float
 var _tires: Array[TireModel] = [TireModel.new(), TireModel.new()]
 
 # Substep scratch buffers, reused to avoid allocating at 500 Hz
@@ -86,15 +98,16 @@ func _prepare(cfg: ChassisConfig) -> void:
 	_mass = cfg.mass_kg
 	_inertia = cfg.get_inertia_tensor()
 	_inv_inertia = Vector3(1.0 / _inertia.x, 1.0 / _inertia.y, 1.0 / _inertia.z)
-	_half_track = cfg.get_track_width_m() * 0.5
+	_half_track[0] = cfg.get_track_width_m() * 0.5
+	_half_track[1] = cfg.get_track_width_rear_m() * 0.5
 	_cg_h = cfg.get_cg_height_m()
 
 	var a_front: float = cfg.get_front_axle_dist_m()
 	var b_rear: float = cfg.get_rear_axle_dist_m()
-	_corner_local[0] = Vector3(-_half_track, 0.0, -a_front) # FL
-	_corner_local[1] = Vector3(_half_track, 0.0, -a_front)  # FR
-	_corner_local[2] = Vector3(-_half_track, 0.0, b_rear)   # RL
-	_corner_local[3] = Vector3(_half_track, 0.0, b_rear)    # RR
+	_corner_local[0] = Vector3(-_half_track[0], 0.0, -a_front) # FL
+	_corner_local[1] = Vector3(_half_track[0], 0.0, -a_front)  # FR
+	_corner_local[2] = Vector3(-_half_track[1], 0.0, b_rear)   # RL
+	_corner_local[3] = Vector3(_half_track[1], 0.0, b_rear)    # RR
 
 	var half_w: float = cfg.get_overall_width_m() * 0.5
 	var half_l: float = cfg.get_half_length_m()
@@ -122,7 +135,19 @@ func _prepare(cfg: ChassisConfig) -> void:
 	var aero: Array = cfg.get_aero()
 	_drag_area = aero[0]
 	_downforce_area = aero[1]
-	_rigid_rear = cfg.is_formula
+	_caster_tan = tan(deg_to_rad(cfg.caster_deg))
+	_pod = not cfg.pod.is_empty()
+	if _pod:
+		var p: Dictionary = cfg.get_pod_constants()
+		_pod_heave_k = p["heave_k"]
+		_pod_heave_c = p["heave_c"]
+		_pod_roll_k = p["roll_k"]
+		_pod_roll_c = p["roll_c"]
+		_pod_friction = p["friction"]
+		_pod_thrust_lift = p["pivot_height"] / p["reach"]
+		_pod_mass_lift = p["mass"] * (p["cg_height"] - p["pivot_height"]) / p["reach"]
+		_pod_roll_axis = p["roll_axis"]
+		_pod_mass_roll = p["mass"] * (p["cg_height"] - p["roll_axis"])
 	_bump_amp = float(cfg.surface_data.get("bump_amplitude_mm", 0.2)) * 0.001
 	_roll_res_coeff = float(cfg.surface_data.get("rolling_resistance", 0.018))
 
@@ -218,6 +243,8 @@ func _substep(
 		var dist_to_ground: float = (world_attach.y - gh) / up_cos
 		var max_ext: float = _cg_h + _droop[ax]
 		_dists[i] = dist_to_ground
+		if _pod and ax == 1:
+			continue
 
 		if dist_to_ground >= max_ext:
 			state.wheel_grounded[i] = false
@@ -246,10 +273,13 @@ func _substep(
 			_susp[i] = max(0.0, f_total_susp)
 			state.wheel_hub_local_y[i] = -(dist_to_ground - _radius[ax])
 
+	if _pod:
+		_pod_loads(state, basis, inv_mass, dt)
+
 	# Anti-roll bars (sway bars): transfer vertical load between Left and Right on each axle
 	for ax in range(2):
 		var l: int = ax * 2
-		if state.wheel_grounded[l] and state.wheel_grounded[l + 1] and _arb[ax] > 0.0:
+		if state.wheel_grounded[l] and state.wheel_grounded[l + 1] and _arb[ax] > 0.0 and not (_pod and ax == 1):
 			var f_arb: float = _arb[ax] * (state.wheel_compression[l] - state.wheel_compression[l + 1])
 			_susp[l] = max(0.0, _susp[l] + f_arb)
 			_susp[l + 1] = max(0.0, _susp[l + 1] - f_arb)
@@ -259,6 +289,7 @@ func _substep(
 	var roll_rad: float = atan2(local_up_in_horiz.x, max(local_up_in_horiz.y, 0.01))
 
 	var sidewall_roll_torque_local_z: float = 0.0
+	var rear_tuck: float = 0.0
 
 	for i in range(4):
 		var ax: int = i >> 1
@@ -308,8 +339,11 @@ func _substep(
 		# Positive roll_rad = car rolling left (right turn) -> left (outside) wheel tilts more positive
 		var roll_sign: float = 1.0 if is_left else -1.0
 		var eff_camber_deg: float = _camber[ax] + roll_sign * rad_to_deg(roll_rad) - cfg.camber_gain_deg_per_mm * bump_mm
-		if _rigid_rear and ax == 1:
-			eff_camber_deg = _camber[ax]
+		if _pod and ax == 1:
+			eff_camber_deg = _camber[ax] # The axle stays square to the ground
+		elif _caster_tan > 0.0 and ax == 0:
+			# Steering right (+) leans both tires right: the left, outside one gains negative camber
+			eff_camber_deg -= roll_sign * rad_to_deg(sin(steer_r)) * _caster_tan
 
 		var tire: TireModel = _tires[ax]
 		tire.compute_forces(fz, v_long, v_lat, state.wheel_omega[i], eff_camber_deg, _grip[i])
@@ -327,7 +361,7 @@ func _substep(
 
 		# Apply horizontal tire force at contact patch
 		# Roll center subtly modifies effective lateral moment arm on sprung body
-		var rc_h: float = _roll_center[ax]
+		var rc_h: float = 0.0 if _pod and ax == 1 else _roll_center[ax] # _pod_loads() has the pod's roll axis
 		var f_tire_w: Vector3 = w_fwd_w * fx + w_right_w * fy
 		total_force_w += f_tire_w
 
@@ -340,7 +374,10 @@ func _substep(
 
 		# Sidewall carpet tuck-under overturning torque around chassis +Z (roll axis)
 		sidewall_roll_torque_local_z += tire.sidewall_jacking
+		if ax == 1:
+			rear_tuck += tire.sidewall_jacking
 
+	_pod_tuck = rear_tuck
 	if abs(sidewall_roll_torque_local_z) > 0.0:
 		total_torque_w += back_w * sidewall_roll_torque_local_z
 
@@ -373,6 +410,52 @@ func _substep(
 	_resolve_track_walls(state, track)
 
 	_last_force_w = total_force_w
+
+
+## Loads on the two rear tires of a pan car. The ground sets where the solid axle sits, so how far the pod has pitched
+## and rolled against the chassis follows from the chassis position and nothing extra has to be integrated.
+##   Pitch: centre spring and shock (or the T-bar bending). Thrust at the ground pushes below the pod's pivot, which
+##   presses the tires down before the chassis has squatted.
+##   Roll: side springs and tubes (or the T-bar twisting), far softer than the front springs, plus the sideways force
+##   acting below the roll axis and the pod's own mass leaning on the outside tire.
+func _pod_loads(state: VehicleState, basis: Basis, inv_mass: float, dt: float) -> void:
+	var left: float = _dists[2]
+	var right: float = _dists[3]
+	var dist: float = 0.5 * (left + right)
+	var width: float = 2.0 * _half_track[1]
+	var speed_l: float = clamp((state.wheel_prev_dist[2] - left) / dt, -3.0, 3.0)
+	var speed_r: float = clamp((state.wheel_prev_dist[3] - right) / dt, -3.0, 3.0)
+	state.wheel_prev_dist[2] = left
+	state.wheel_prev_dist[3] = right
+
+	# Tire forces and acceleration are from the previous substep
+	var accel: Vector3 = _last_force_w * inv_mass
+	var thrust: float = state.wheel_fx[2] + state.wheel_fx[3]
+	var side_force: float = state.wheel_fy[2] + state.wheel_fy[3]
+	var load: float = 2.0 * _static_fz[1] + _pod_heave_k * (_cg_h - dist) + _pod_heave_c * 0.5 * (speed_l + speed_r)
+	load += _pod_thrust_lift * thrust - _pod_mass_lift * accel.dot(basis.z)
+	var stretch: float = dist - (_cg_h + _droop[1])
+	if stretch > 0.0: # Droop stop: the chassis starts to lift the pod
+		load -= stretch * 18000.0
+	var squash: float = (_cg_h - _ride[1]) - dist
+	if squash > 0.0:
+		load += squash * 18000.0 + max(0.0, 0.5 * (speed_l + speed_r)) * 45.0
+		state.chassis_bottomed = true
+	load = max(load, 0.0)
+
+	# Positive = more load on the left
+	var twist_rate: float = (speed_l - speed_r) / width
+	var torque: float = _pod_roll_k * (right - left) / width + _pod_roll_c * twist_rate
+	if _pod_friction > 0.0:
+		torque += _pod_friction * clamp(twist_rate / 0.2, -1.0, 1.0)
+	torque += _pod_roll_axis * side_force + _pod_mass_roll * accel.dot(basis.x) + _pod_tuck
+	var shift: float = clamp(torque / width, -0.5 * load, 0.5 * load) # At the limit the inside wheel has lifted
+	_susp[2] = 0.5 * load + shift
+	_susp[3] = 0.5 * load - shift
+	for i in [2, 3]:
+		state.wheel_grounded[i] = _susp[i] > 0.001
+		state.wheel_compression[i] = max(0.0, _cg_h + _droop[1] - _dists[i])
+		state.wheel_hub_local_y[i] = -(min(_dists[i], _cg_h + _droop[1] + 0.003) - _radius[1])
 
 
 func _integrate_body(

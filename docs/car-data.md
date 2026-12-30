@@ -60,7 +60,7 @@ So the order is right, but the M-05 and M-06 are only somewhat more likely to ro
 | Yeah Racing CK-M07R | 210, 225 or 239 mm | Shop listings. The carbon kit with a sealed gear diff; the CK-M07S is nylon, without the diff. The rest is the M-07's, so it drives identically at the same wheelbase |
 | 21.5T motor | 2050 Kv at 7.8 V | Hobbywing's fixed-timing 21.5T, 115 W |
 | 2200Kv 18R motor | 2200 Kv, about 5% more torque | Kv from the class rule; torque **estimated** from a similar 130 W motor |
-| Touring and USGT tire grip and sidewall tuck | 1.63 and 1.44; 0.48 and 0.45 | **Judgement** from the trial in `grip-trial.md`: an X4 holds about 2.1 g. No measurement found |
+| Touring and USGT tire grip and sidewall tuck | 1.84 and 1.44; 0.24 and 0.45 | **Judgement** from the trial in `grip-trial.md`: an X4 holds about 2.1 g. No measurement found |
 | Sauce | up to +19% grip | **Estimate**, set to match the behaviour above |
 | `fwd_tc` chassis, 17.5T, silver can, tire curves, springs | | **Never checked** against a source. The 17 mm centre of gravity on `fwd_tc` looks too low |
 
@@ -139,9 +139,9 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 | M-07, 20T, Modern | 15.99 s |
 | M-05, 20T, Vintage | 15.87 s |
 | FWD touring, 26T | 15.61 s |
-| Touring Stock, X4 | 15.61 s |
+| Touring Stock, X4 | 15.60 s |
 | USGT, X4 | 15.63 s |
-| Formula 1, X1 | 14.62 s |
+| Formula 1, X1 | 14.21 s |
 | M-06, 20T, Vintage, `speed=0.9` | 17.63 s |
 | M-08, 24T, Modern | 15.82 s |
 | MG EVO, 28/80, Modern / Vintage (`line=20t`) | 15.98 / 15.90 s |
@@ -149,9 +149,9 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 
 The driver is tuned for front-wheel drive. The rear-drive Minis lap cleanly at normal pace but hit the walls at `speed=1.15` with 0% or 50% sauce (M-08 and M-06), so don't judge them by pushed runs.
 
-Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.61 s, USGT (X4) 13.62 s, FWD touring (26T) 13.57 s. The 22T FWD car brushes a wall at 1.1 and 1.15; it laps cleanly in `pace_test.gd`. The formula car overshoots the planned speeds on the straights.
+Here the driver follows planned speeds, so these laps show the cars are drivable, not which class is quicker. At `speed=1.15`: Touring Stock (X4) 13.58 s, USGT (X4) 13.62 s, FWD touring (26T) 13.57 s. The 22T FWD car brushes a wall at 1.1 and 1.15; it laps cleanly in `pace_test.gd`. The Mi9 brushes the same slow hairpin once at 1.0. In both, the driver cuts 13 to 15 cm inside its line there; the car isn't sliding. The formula car overshoots the planned speeds on the straights.
 
-All the touring and formula kits lap cleanly with their default setups. At normal pace the six touring kits run 15.57 to 15.73 s in Touring Stock and the three formula kits 14.62 to 14.64 s. Pushed, touring at `speed=1.15` runs 13.57 to 13.77 s and formula at `speed=1.1` runs 14.18 to 14.23 s. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
+All the touring and formula kits lap cleanly with their default setups. At normal pace the six touring kits run 15.55 to 15.72 s in Touring Stock and the three formula kits 14.20 to 14.21 s. Pushed, touring at `speed=1.15` runs 13.54 to 13.76 s. The formula cars get stuck on a wall at `speed=1.1`, so judge them by `pace_test.gd`. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
 
 Each Mini's own quickest clean lap (`tools/pace_test.gd`, sauce 50%), before any tuning to the club's results in `docs/club-lap-times.md`:
 

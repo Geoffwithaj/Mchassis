@@ -375,30 +375,20 @@ func _rebuild_controls() -> void:
 
 	# --- 6. SUSPENSION & ALIGNMENT ---
 	_add_section("6. Suspension, Springs, Droop & Geometry")
-	var sp_labels: Array[String] = []
-	var fsp_idx: int = 0
-	var rsp_idx: int = 0
-	for i in range(ChassisConfig.SPRING_ORDER.size()):
-		var sk: String = ChassisConfig.SPRING_ORDER[i]
-		sp_labels.append(str(ChassisConfig.SPRING_LABELS[sk]))
-		if sk == _cfg.front_spring:
-			fsp_idx = i
-		if sk == _cfg.rear_spring:
-			rsp_idx = i
-	_add_dropdown("Front Springs", sp_labels, fsp_idx, func(idx: int):
-		_cfg.front_spring = ChassisConfig.SPRING_ORDER[idx]
-		setup_changed.emit(false, false)
-	)
-	_add_dropdown("Side Springs (Rear Pod)" if _cfg.is_formula else "Rear Springs", sp_labels, rsp_idx, func(idx: int):
-		_cfg.rear_spring = ChassisConfig.SPRING_ORDER[idx]
-		setup_changed.emit(false, false)
-	)
+	_add_spring_dropdown("Front Springs", "front", "front_spring")
+	_add_spring_dropdown("Centre Spring (Rear Pod)" if _cfg.is_formula else "Rear Springs", "rear", "rear_spring")
+	if _cfg.has_side_springs():
+		_add_spring_dropdown("Side Springs (Rear Pod)", "side", "side_spring")
+		_add_slider("Side Damper Tubes", 5000.0, 30000.0, 1000.0, _cfg.side_tube_cst, " cSt", func(v: float):
+			_cfg.side_tube_cst = v
+			setup_changed.emit(false, false)
+		)
 
 	_add_slider("Front Shock Oil", 200.0, 600.0, 25.0, _cfg.shock_oil_front_cst, " cSt", func(v: float):
 		_cfg.shock_oil_front_cst = v
 		setup_changed.emit(false, false)
 	)
-	_add_slider("Rear Shock Oil", 200.0, 600.0, 25.0, _cfg.shock_oil_rear_cst, " cSt", func(v: float):
+	_add_slider("Centre Shock Oil" if _cfg.is_formula else "Rear Shock Oil", 200.0, 600.0, 25.0, _cfg.shock_oil_rear_cst, " cSt", func(v: float):
 		_cfg.shock_oil_rear_cst = v
 		setup_changed.emit(false, false)
 	)
@@ -427,6 +417,11 @@ func _rebuild_controls() -> void:
 			_cfg.camber_rear_deg = v
 			setup_changed.emit(false, false)
 		)
+	if _cfg.is_formula:
+		_add_slider("Caster", 0.0, 10.5, 0.5, _cfg.caster_deg, "°", func(v: float):
+			_cfg.caster_deg = v
+			setup_changed.emit(false, false)
+		)
 	_add_slider("Front Toe (- = Toe-Out)", -2.0, 1.0, 0.5, _cfg.toe_front_deg, "°", func(v: float):
 		_cfg.toe_front_deg = v
 		setup_changed.emit(false, false)
@@ -447,6 +442,20 @@ func _rebuild_controls() -> void:
 		)
 
 	_building = false
+
+
+func _add_spring_dropdown(label_text: String, which: String, field: String) -> void:
+	var options: Array = _cfg.get_spring_options(which)
+	var labels: Array[String] = []
+	var chosen: int = 0
+	for i in range(options.size()):
+		labels.append(options[i][1])
+		if options[i][0] == _cfg.get(field):
+			chosen = i
+	_add_dropdown(label_text, labels, chosen, func(idx: int):
+		_cfg.set(field, options[idx][0])
+		setup_changed.emit(false, false)
+	)
 
 
 func _update_summary() -> void:

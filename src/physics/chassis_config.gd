@@ -39,6 +39,16 @@ const BODY_AERO := {
 	"formula": [0.0130, 0.0120]
 }
 
+# ASSUMPTION: a pan car spring marked "C2.5" is 2.5 N/mm. C is the maker's own scale and nothing found confirms it
+const SPRING_C_TO_N_PER_MM := 1.0
+# Damping of one side tube: viscous drag of oil in a 0.1 mm gap around a 5 mm rod, 20 mm long. An estimate
+const SIDE_TUBE_NS_PER_M_PER_CST := 0.00305
+const PAN_SPRINGS := {
+	"front": ["C2.0", "C2.3", "C2.5", "C2.7", "C3.0", "C3.3"],
+	"rear": ["C1.7", "C1.8", "C2.0", "C2.3", "C2.5", "C2.6", "C2.8"], # Centre spring
+	"side": ["C0.5", "C0.6", "C0.7", "C0.8", "C0.9", "C1.0"]
+}
+
 const SPRING_ORDER: Array[String] = ["black", "red", "gold", "yellow", "white", "blue"]
 
 const SPRING_LABELS := {
@@ -56,6 +66,7 @@ var motor_catalog: Dictionary = {}
 var tire_catalog: Dictionary = {}
 var surface_catalog: Dictionary = {}
 var class_catalog: Dictionary = {}
+var pod_catalog: Dictionary = {}
 
 # Active preset IDs
 var class_id: String = "modern_mini"
@@ -68,7 +79,8 @@ var surface_id: String = "crc_black_carpet"
 # Active chassis properties
 var chassis_name: String = "Tamiya M-07 Concept / R"
 var drivetrain: String = "FWD"  # FWD, RWD, AWD
-var is_formula: bool = false    # Open-wheel pan car: rigid rear axle on side springs, narrow open body
+var is_formula: bool = false    # Open-wheel pan car: solid rear axle in a pod, narrow open body
+var pod: Dictionary = {}        # Rear pod layout, from rear_pods.json; empty on cars with independent rear suspension
 var length_mm: float = 0.0      # Bumper to bumper; 0 = in proportion to the wheelbase
 var wheelbase_options_mm: Array = [225.0, 239.0]
 var wheelbase_labels: Array = ["M (225mm)", "L (239mm)"]
@@ -81,6 +93,7 @@ var body_style: String = "vw_golf"
 # Tunable geometry & mass (setup sheet)
 var wheelbase_mm: float = 225.0
 var track_width_mm: float = 138.0     # Tread: tire centre to tire centre
+var track_width_rear_mm: float = 138.0
 var overall_width_mm: float = 164.0   # Outside to outside
 var mass_kg: float = 1.30
 var front_weight_bias: float = 0.57
@@ -93,15 +106,18 @@ var inertia_scale: Vector3 = Vector3(0.92, 0.94, 0.95)
 
 # Tunable suspension
 var front_spring: String = "white"
-var rear_spring: String = "yellow"
+var rear_spring: String = "yellow"    # Centre spring on a pan car
+var side_spring: String = ""          # Pan cars with a link pod only
 var shock_oil_front_cst: float = 450.0
-var shock_oil_rear_cst: float = 400.0
+var shock_oil_rear_cst: float = 400.0 # Centre shock on a pan car
+var side_tube_cst: float = 0.0        # Pan cars with a link pod only
 var ride_height_front_mm: float = 5.0
 var ride_height_rear_mm: float = 5.2
 var droop_front_mm: float = 2.0
 var droop_rear_mm: float = 2.5
 var camber_front_deg: float = -1.5
 var camber_rear_deg: float = -2.0
+var caster_deg: float = 0.0           # Only set for pan cars; leans the front tires into the corner as they steer
 var toe_front_deg: float = -0.5       # negative = toe-out, positive = toe-in
 var toe_rear_deg: float = 2.5         # positive = toe-in
 var swaybar_front: float = 0.45       # 0.0 (none) to 1.0 (stiff)
@@ -140,6 +156,7 @@ func load_catalogs() -> void:
 	tire_catalog = _load_json("res://data/tire_presets.json")
 	surface_catalog = _load_json("res://data/surface_presets.json")
 	class_catalog = _load_json("res://data/race_classes.json")
+	pod_catalog = _load_json("res://data/rear_pods.json")
 	apply_class(class_id)
 	apply_surface_preset("crc_black_carpet")
 
@@ -302,6 +319,7 @@ func apply_chassis_preset(id: String) -> void:
 	wheelbase_labels = d.get("wheelbase_labels", ["M (225mm)"])
 	wheelbase_mm = float(d.get("default_wheelbase_mm", 225.0))
 	track_width_mm = float(d.get("track_width_mm", 138.0))
+	track_width_rear_mm = float(d.get("track_width_rear_mm", track_width_mm))
 	overall_width_mm = float(d.get("overall_width_mm", 164.0))
 	mass_kg = float(d.get("mass_kg", 1.30))
 	front_weight_bias = float(d.get("front_weight_bias", 0.57))
@@ -320,6 +338,7 @@ func apply_chassis_preset(id: String) -> void:
 	rear_spring = str(d.get("default_rear_spring", "red"))
 	shock_oil_front_cst = float(d.get("default_shock_oil_front", 400.0))
 	shock_oil_rear_cst = float(d.get("default_shock_oil_rear", 350.0))
+	_apply_pod(d)
 	ride_height_front_mm = float(d.get("default_ride_height_front_mm", 5.5))
 	ride_height_rear_mm = float(d.get("default_ride_height_rear_mm", 5.5))
 	droop_front_mm = float(d.get("default_droop_front_mm", 2.5))
@@ -355,6 +374,33 @@ func apply_chassis_preset(id: String) -> void:
 	if class_id != "open" and not class_setup.has("mass_kg"):
 		mass_kg = get_min_mass_kg()
 	_enforce_class()
+
+
+## Fits the rear pod and its kit springs and oils. Cars with independent rear suspension have none.
+func _apply_pod(d: Dictionary) -> void:
+	pod = {}
+	side_spring = ""
+	side_tube_cst = 0.0
+	caster_deg = float(d.get("caster_deg", 0.0))
+	if not is_formula:
+		return
+	pod = pod_catalog[str(d.get("rear_pod", "link_pod"))].merged(d.get("pod", {}), true)
+	front_spring = str(pod["front_spring"])
+	rear_spring = str(pod["centre_spring"])
+	side_spring = str(pod["side_spring"])
+	shock_oil_rear_cst = float(pod["centre_oil_cst"])
+	side_tube_cst = float(pod["side_tube_cst"])
+
+
+## [id, label] of every spring that fits: which is "front", "rear" (centre spring on a pan car) or "side".
+func get_spring_options(which: String) -> Array:
+	if is_formula:
+		return PAN_SPRINGS[which].map(func(s): return [s, s]) if which != "side" or has_side_springs() else []
+	return SPRING_ORDER.map(func(s): return [s, SPRING_LABELS[s]]) if which != "side" else []
+
+
+func has_side_springs() -> bool:
+	return float(pod.get("side_springs_working", 0.0)) > 0.0
 
 
 func apply_motor_preset(id: String) -> void:
@@ -422,6 +468,10 @@ func get_track_width_m() -> float:
 	return track_width_mm * 0.001
 
 
+func get_track_width_rear_m() -> float:
+	return track_width_rear_mm * 0.001
+
+
 func get_overall_width_m() -> float:
 	return overall_width_mm * 0.001
 
@@ -471,9 +521,37 @@ func get_sauce_grip() -> float:
 	return 1.0 + SAUCE_MAX_GRIP_GAIN * clamp(tire_sauce, 0.0, 1.0)
 
 
+func _get_spring_n_per_mm(id: String) -> float:
+	if id.begins_with("C"):
+		return float(id.trim_prefix("C")) * SPRING_C_TO_N_PER_MM
+	return float(SPRING_RATES_N_PER_MM.get(id, 2.43))
+
+
+## What the solver needs to know about the pod, in SI units. Pitch figures are per metre at the axle, for both wheels
+## together; roll figures are torque per radian between the pod and the chassis.
+func get_pod_constants() -> Dictionary:
+	var reach: float = float(pod["pivot_to_axle_mm"]) * 0.001
+	var lever: float = float(pod["centre_lever_mm"]) / float(pod["pivot_to_axle_mm"])
+	var side_arm: float = float(pod["side_spring_arm_mm"]) * 0.001
+	var tube_arm: float = float(pod["side_tube_arm_mm"]) * 0.001
+	var side_rate: float = _get_spring_n_per_mm(side_spring) * 1000.0 * float(pod["side_springs_working"]) if has_side_springs() else 0.0
+	return {
+		"heave_k": _get_spring_n_per_mm(rear_spring) * 1000.0 * lever * lever + float(pod["bend_stiffness_nm_per_rad"]) / (reach * reach),
+		"heave_c": (11.0 + (shock_oil_rear_cst - 200.0) * 0.042) * 2.04 * lever * lever,
+		"roll_k": side_rate * side_arm * side_arm + float(pod["twist_stiffness_nm_per_rad"]),
+		"roll_c": 2.0 * side_tube_cst * SIDE_TUBE_NS_PER_M_PER_CST * tube_arm * tube_arm,
+		"friction": float(pod["friction_nm"]),
+		"pivot_height": float(pod["pivot_height_mm"]) * 0.001,
+		"reach": reach,
+		"roll_axis": float(pod["roll_axis_height_mm"]) * 0.001,
+		"mass": float(pod["mass_kg"]),
+		"cg_height": float(pod["cg_height_mm"]) * 0.001
+	}
+
+
 func get_wheel_rate_n_per_m(is_front: bool) -> float:
 	var sp_key: String = front_spring if is_front else rear_spring
-	var k_n_mm: float = float(SPRING_RATES_N_PER_MM.get(sp_key, 2.43))
+	var k_n_mm: float = _get_spring_n_per_mm(sp_key)
 	var mr: float = motion_ratio_front if is_front else motion_ratio_rear
 	return k_n_mm * 1000.0 * mr * mr
 
@@ -512,6 +590,11 @@ func get_theoretical_top_speed_kmh() -> float:
 	return mps * 3.6
 
 
+## The saved spring if it fits this car, otherwise the one it has now.
+func _pick_spring(which: String, saved, current: String) -> String:
+	return str(saved) if get_spring_options(which).any(func(o): return o[0] == str(saved)) else current
+
+
 func to_setup_dict() -> Dictionary:
 	return {
 		"class_id": class_id,
@@ -526,6 +609,9 @@ func to_setup_dict() -> Dictionary:
 		"pinion_teeth": pinion_teeth,
 		"front_spring": front_spring,
 		"rear_spring": rear_spring,
+		"side_spring": side_spring,
+		"side_tube_cst": side_tube_cst,
+		"caster_deg": caster_deg,
 		"shock_oil_front_cst": shock_oil_front_cst,
 		"shock_oil_rear_cst": shock_oil_rear_cst,
 		"ride_height_front_mm": ride_height_front_mm,
@@ -594,10 +680,14 @@ func from_setup_dict(d: Dictionary) -> void:
 	front_weight_bias = clamp(float(d.get("front_weight_bias", front_weight_bias)), 0.30, 0.70)
 	wheelbase_mm = float(d.get("wheelbase_mm", wheelbase_mm))
 	pinion_teeth = int(d.get("pinion_teeth", pinion_teeth))
-	front_spring = str(d.get("front_spring", front_spring))
-	rear_spring = str(d.get("rear_spring", rear_spring))
+	front_spring = _pick_spring("front", d.get("front_spring"), front_spring)
+	rear_spring = _pick_spring("rear", d.get("rear_spring"), rear_spring)
+	side_spring = _pick_spring("side", d.get("side_spring"), side_spring)
+	side_tube_cst = float(d.get("side_tube_cst", side_tube_cst))
+	caster_deg = float(d.get("caster_deg", caster_deg))
 	shock_oil_front_cst = float(d.get("shock_oil_front_cst", shock_oil_front_cst))
-	shock_oil_rear_cst = float(d.get("shock_oil_rear_cst", shock_oil_rear_cst))
+	if pod.is_empty() or d.has("side_spring"): # Older pan car setups held an oil for shocks these cars don't have
+		shock_oil_rear_cst = float(d.get("shock_oil_rear_cst", shock_oil_rear_cst))
 	ride_height_front_mm = float(d.get("ride_height_front_mm", ride_height_front_mm))
 	ride_height_rear_mm = float(d.get("ride_height_rear_mm", ride_height_rear_mm))
 	droop_front_mm = float(d.get("droop_front_mm", droop_front_mm))

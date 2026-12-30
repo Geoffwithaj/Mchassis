@@ -3,7 +3,8 @@ extends SceneTree
 ## then keeps asking for more until it hits a pipe or rolls. Prints the quickest clean pace found.
 ##   godot --headless --path . -s tools/pace_test.gd -- class=touring_stock chassis=x4
 ## Options: pinion=<teeth>  sauce=0.5  body, motor, front_tire, rear_tire=<id>  show=1 (every attempt)
-##          grip=1.1 (what if the tires had 10% more grip?)
+##          grip=1.1 (what if the tires had 10% more grip?)  tuck=0.5 (half the sidewall roll-over effect)  diff=<cSt>
+##          front=1.1 (10% more grip at the front only, on top of grip=)
 ## Every car follows the same line with the same driver, so compare cars with each other, not with real seconds.
 ## The line is for carcar_a at 84 x 36 ft (see lap_test.gd). Takes about half a minute a car.
 
@@ -36,11 +37,14 @@ func _initialize() -> void:
 	if o.has("pinion"): cfg.pinion_teeth = int(o["pinion"])
 	cfg._enforce_class()
 	cfg.tire_sauce = float(o["sauce"])
-	if o.has("grip"):
+	if o.has("diff"): cfg.diff_oil_cst = float(o["diff"])
+	if o.has("grip") or o.has("tuck") or o.has("front"):
 		cfg.front_tire_data = cfg.front_tire_data.duplicate()
 		cfg.rear_tire_data = cfg.rear_tire_data.duplicate()
 		for tire in [cfg.front_tire_data, cfg.rear_tire_data]:
-			tire["grip_multiplier"] = float(tire["grip_multiplier"]) * float(o["grip"])
+			tire["grip_multiplier"] = float(tire["grip_multiplier"]) * float(o.get("grip", 1.0))
+			tire["sidewall_bite_factor"] = float(tire["sidewall_bite_factor"]) * float(o.get("tuck", 1.0))
+		cfg.front_tire_data["grip_multiplier"] = float(cfg.front_tire_data["grip_multiplier"]) * float(o.get("front", 1.0))
 	_track = TrackData.create_preset("carcar_a")
 	_load_line()
 
