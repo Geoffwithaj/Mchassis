@@ -112,6 +112,19 @@ Here the driver follows planned speeds, so these laps show the cars are drivable
 
 All 38 new kits lap cleanly with their default setups. At normal pace the 27 touring kits run 15.69 to 15.72 s in Touring Stock and the 11 formula kits 14.62 to 14.65 s. Pushed, touring at `speed=1.15` runs 13.97 to 13.98 s and formula at `speed=1.1` runs 14.18 to 14.23 s. The scripted driver hides most small differences between kits, so these runs catch bad data but don't rank the cars.
 
+Each Mini's own quickest clean lap (`tools/pace_test.gd`, sauce 50%), before any tuning to the club's results in `docs/club-lap-times.md`:
+
+| Modern | Lap | Vintage | Lap |
+|---|---|---|---|
+| M-07, 24T | 13.08 s | MG EVO, 28/80 | 13.12 s |
+| Yeah Racing conversion, 24T | 13.08 s | Yeah Racing conversion, 20T | 13.13 s |
+| MG EVO, 28/80 | 13.24 s | M-05, 20T | 13.24 s |
+| M-08, 24T | 13.66 s | M-03, 20T | 13.35 s |
+| M-08, 20T | 13.86 s | M-06, 20T | 13.77 s |
+| | | M-04, 20T | 13.80 s |
+
+The rear-drive cars are 4 to 5% slower than the quickest front-drive car in their class. Whether that is true at the club isn't known.
+
 Reference when pushed. These lap times only compare one setup with another; the behaviour is what to keep:
 
 | Sauce | `speed` | M-05, 20T | M-07, 24T |
