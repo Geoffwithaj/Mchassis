@@ -15,23 +15,23 @@
   },
   "bl_2200kv": {
     "id": "bl_2200kv",
-    "name": "2200Kv Sensorless (Blue Orca / Orange Leopard)",
+    "name": "2200Kv 18R Sensorless (Blue Orca / Orange Leopard)",
     "short": "2200Kv",
     "no_load_rpm": 17160.0,
-    "stall_torque_nm": 0.165,
-    "max_torque_nm": 0.145,
+    "stall_torque_nm": 0.174,
+    "max_torque_nm": 0.153,
     "brake_torque_nm": 0.180,
     "default_drag_brake": 0.12,
     "default_punch": 0.88,
     "rotor_inertia": 0.0000050,
     "sound_pitch_base": 1.0,
-    "notes": "Vintage Mini class motor. RPM is 2200 Kv at 7.8 V under race load; torque is assumed equal to the 21.5T until measured."
+    "notes": "Vintage Mini class motor (18R). RPM is 2200 Kv at 7.8 V under race load. Torque is scaled from the 21.5T by rated power (130 W for a comparable 2200Kv 540 motor vs 115 W)."
   },
   "bl_21_5t": {
     "id": "bl_21_5t",
     "short": "21.5T",
     "name": "21.5T Brushless (Blinky / TCS Spec)",
-    "no_load_rpm": 17200.0,
+    "no_load_rpm": 15990.0,
     "stall_torque_nm": 0.165,
     "max_torque_nm": 0.145,
     "brake_torque_nm": 0.180,
@@ -39,7 +39,7 @@
     "default_punch": 0.92,
     "rotor_inertia": 0.0000050,
     "sound_pitch_base": 1.0,
-    "notes": "Standard club M-chassis brushless spec. Strong corner-exit torque and crisp ESC drag brake."
+    "notes": "Standard club M-chassis brushless spec. Strong corner-exit torque and crisp ESC drag brake. RPM is 2050 Kv (Hobbywing Justock G2.1 21.5T fixed timing) at 7.8 V under race load."
   },
   "bl_17_5t": {
     "id": "bl_17_5t",
