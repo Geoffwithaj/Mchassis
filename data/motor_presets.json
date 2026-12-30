@@ -78,53 +78,5 @@
     "touring_fdr": 3.0,
     "formula_fdr": 2.4,
     "notes": "CARCAR Formula 1 motor. RPM is 1600 Kv (Hobbywing Justock G2.1 25.5T) at 7.8 V. Torque is an estimate from the 21.5T and the winding resistance. 2.4:1 is Reedy's starting ratio for 25.5T F1."
-  },
-  "mod_6_5t": {
-    "id": "mod_6_5t",
-    "short": "6.5T",
-    "name": "6.5T Modified (Boost / Turbo)",
-    "no_load_rpm": 42900.0,
-    "stall_torque_nm": 0.203,
-    "max_torque_nm": 0.179,
-    "brake_torque_nm": 0.25,
-    "default_drag_brake": 0.12,
-    "default_punch": 0.55,
-    "rotor_inertia": 0.000005,
-    "sound_pitch_base": 1.5,
-    "touring_fdr": 7.0,
-    "formula_fdr": 5.0,
-    "notes": "Mild modified. Rating interpolated from the 5.5T."
-  },
-  "mod_5_5t": {
-    "id": "mod_5_5t",
-    "short": "5.5T",
-    "name": "5.5T Modified (Boost / Turbo)",
-    "no_load_rpm": 50300.0,
-    "stall_torque_nm": 0.196,
-    "max_torque_nm": 0.172,
-    "brake_torque_nm": 0.25,
-    "default_drag_brake": 0.12,
-    "default_punch": 0.5,
-    "rotor_inertia": 0.000005,
-    "sound_pitch_base": 1.65,
-    "touring_fdr": 7.8,
-    "formula_fdr": 5.6,
-    "notes": "6450 Kv, 430 W (Hobbywing V10) at 7.8 V. Torque scaled from the 21.5T by rated power."
-  },
-  "mod_4_5t": {
-    "id": "mod_4_5t",
-    "short": "4.5T",
-    "name": "4.5T Modified (Boost / Turbo)",
-    "no_load_rpm": 59700.0,
-    "stall_torque_nm": 0.188,
-    "max_torque_nm": 0.165,
-    "brake_torque_nm": 0.25,
-    "default_drag_brake": 0.12,
-    "default_punch": 0.45,
-    "rotor_inertia": 0.000005,
-    "sound_pitch_base": 1.8,
-    "touring_fdr": 8.6,
-    "formula_fdr": 6.2,
-    "notes": "7650 Kv, 490 W (Hobbywing V10) at 7.8 V. Torque scaled from the 21.5T by rated power. Far more than a club carpet track needs."
   }
 }

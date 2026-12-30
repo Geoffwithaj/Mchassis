@@ -173,10 +173,7 @@ func apply_class(id: String) -> void:
 	class_id = id
 	var rules: Dictionary = get_class_rules()
 	apply_chassis_preset(chassis_id if chassis_id in rules["chassis"] else rules["chassis"][0])
-	if rules.has("default_motor"):
-		apply_motor_preset(rules["default_motor"])
-	else:
-		apply_motor_preset(motor_id if motor_id in rules["motors"] else rules["motors"][0])
+	apply_motor_preset(motor_id if motor_id in rules["motors"] else rules["motors"][0])
 
 
 func get_legal_pinions() -> Array:
@@ -517,6 +514,12 @@ func from_setup_dict(d: Dictionary) -> void:
 	if d.has("chassis_id"):
 		apply_chassis_preset(str(d["chassis_id"]))
 	if d.has("motor_id"):
+		if not motor_catalog.has(str(d["motor_id"])):
+			# The motor has since been removed, and the saved gearing and ESC settings only suited it
+			d = d.duplicate()
+			d["motor_id"] = "bl_21_5t"
+			for key in ["pinion_teeth", "esc_drag_brake", "esc_punch"]:
+				d.erase(key)
 		apply_motor_preset(str(d["motor_id"]))
 	if d.has("front_tire_id"):
 		apply_front_tire_preset(str(d["front_tire_id"]))

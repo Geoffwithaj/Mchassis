@@ -9,7 +9,7 @@ What the car numbers are based on, how the cars should behave, and how to check 
 | Chassis specs, gearing, default setups | `data/chassis_presets.json` |
 | Touring and formula kits | `data/chassis_touring.json`, `data/chassis_formula.json`. Each kit names a `base` preset and lists only what differs |
 | Motors / tires | `data/motor_presets.json`, `data/tire_presets.json` |
-| Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds` and `default_motor`) |
+| Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds`) |
 | Loading, saving and enforcing setups | `src/physics/chassis_config.gd` |
 | Setup sheet | `src/ui/setup_sheet_ui.gd` |
 | Bodies | `src/car/body_catalog.gd` (compact form, 32 cars) and `body_specs.gd` (full form, 6 cars). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, open-wheel cars in `formula_body.gd` |
@@ -44,7 +44,6 @@ From the owner's experience at the club. This matters more than any single numbe
 | Touring and formula wheelbase and width | | Published for the Tamiyas, Xray X1 (2024 kit) and Icon 2. Other touring kits use the standard 257 x 187 mm; other formula kits are **estimates** unless noted |
 | Touring and formula weight balance, centre of gravity, inertia, suspension | | **Estimates.** Similar kits therefore drive almost alike |
 | 25.5T motor | 1600 Kv at 7.8 V | Hobbywing fixed-timing 25.5T; torque **estimated** |
-| 5.5T / 4.5T motors | 6450 / 7650 Kv, 430 / 490 W | Hobbywing V10. The 6.5T is **interpolated** |
 | Starting gear ratios | 3.65 for 21.5T touring, 2.4 for 25.5T F1 | Published starting points (sodialed.com, Reedy) |
 | USGT and F1 tire grip, body downforce | | **Estimates** |
 
@@ -72,7 +71,7 @@ The owner confirmed 1300 g for Touring Stock and 1350 g for Scale Spec GT in Dec
 
 Both Mini classes: open 55 or 60 series M-chassis tires, any body except touring cars, Tamiya gear sets only (no speed gears; 28/80 for the MG EVO), an idler-gear transmission (no direct drive), and 8.4 V maximum. The track is 84 x 36 ft of black CRC carpet.
 
-**Not in the sim yet:** M-03, M-04, M-08, MG EVO, the Yeah Racing conversion, and 1/12.
+**Not in the sim yet:** M-03, M-04, M-08, MG EVO and the Yeah Racing conversion. Touring Modified and 1/12 are out of scope: the owner wants Touring Stock, USGT, M-chassis and Formula 1. Touring Modified was built and then removed, so its class and motors are in the git history.
 
 ## Checking a change
 
@@ -93,7 +92,6 @@ Reference at normal pace (sauce 50%, `speed=1.0`), all clean:
 | M-05, 20T, Vintage | 15.87 s |
 | FWD touring, 26T | 15.69 s |
 | Touring Stock, X4 | 15.69 s |
-| Touring Modified, X4, 6.5T | 15.78 s |
 | USGT, X4 | 15.79 s |
 | Formula 1, X1 | 14.62 s |
 | M-06, 20T, Vintage, `speed=0.9` | 17.63 s |
@@ -119,7 +117,6 @@ Opening the throttle in a steady 5 m/s corner (`tools/spin_test.gd`, 60% steerin
 | Car | 40% | 60% | 80% | 100% throttle |
 |---|---|---|---|---|
 | Touring Stock, X4 | 3° | 3° | 3° | 3° |
-| Touring Modified, X4, 6.5T | 2° | **spins** | **spins** | **spins** |
 | Formula 1, X1 | 1° | 2° | 2° | **spins** |
 | Vintage Mini, M-06 | 3° | 9° | 17° | **spins** |
 

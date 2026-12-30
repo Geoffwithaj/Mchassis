@@ -2,7 +2,7 @@ class_name TouringBodies
 extends RefCounted
 
 ## 190 mm bodies for 1:10 touring cars, in BodyCatalog's compact format.
-##   kind "touring"  wedge-shaped race shells for Touring Stock and Modified
+##   kind "touring"  wedge-shaped race shells for Touring Stock
 ##   kind "gt"       shells shaped like real cars, as Scale Spec GT (USGT) requires
 
 const ALL := {
