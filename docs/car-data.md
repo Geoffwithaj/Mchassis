@@ -120,4 +120,4 @@ Opening the throttle in a steady 5 m/s corner (`tools/spin_test.gd`, 60% steerin
 | Formula 1, X1 | 1° | 2° | 2° | **spins** |
 | Vintage Mini, M-06 | 3° | 9° | 17° | **spins** |
 
-Losing grip there is expected with that power, or with only the rear wheels driven. The jump from no slide to a full spin, with nothing catchable in between, may be too abrupt and is worth a look in the tire model.
+Losing grip there is expected with that power, or with only the rear wheels driven: drive and cornering force together pass the grip limit, the wheels spin up and side grip goes. The sudden step from almost no slide to a full spin is not a solver error (time steps ten times finer give the same angles within 1°). How sharply real tires let go on this carpet has not been measured, so treat that step as **unverified**.
