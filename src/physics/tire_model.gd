@@ -35,9 +35,9 @@ var _lat_scale: float
 var _jacking_gain: float
 
 
-func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: float, is_front: bool, sidewall_glued: bool) -> void:
+func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: float, is_front: bool, sidewall_glued: bool, sauce_grip: float) -> void:
 	_radius = tire_radius
-	_mu = float(surface_data.get("mu_base", 1.25)) * float(tire_data.get("grip_multiplier", 1.0))
+	_mu = float(surface_data.get("mu_base", 1.25)) * float(tire_data.get("grip_multiplier", 1.0)) * sauce_grip
 	_b = float(tire_data.get("pacejka_b", 1.35)) * float(surface_data.get("cornering_stiffness_scale", 1.0))
 	_c = float(tire_data.get("pacejka_c", 1.48))
 	_e = float(tire_data.get("pacejka_e", -0.25))

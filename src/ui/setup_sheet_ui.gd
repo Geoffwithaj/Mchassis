@@ -264,6 +264,10 @@ func _rebuild_controls() -> void:
 		_update_summary()
 		setup_changed.emit(true, false)
 	)
+	_add_slider("Tire Sauce (how well it works)", 0.0, 100.0, 5.0, _cfg.tire_sauce * 100.0, " %", func(v: float):
+		_cfg.tire_sauce = v * 0.01
+		setup_changed.emit(false, false)
+	)
 	_add_checkbox("Front Tire Sidewall CA Glue (reduces black-carpet traction roll)", _cfg.front_sidewall_glue, func(on: bool):
 		_cfg.front_sidewall_glue = on
 		setup_changed.emit(false, false)

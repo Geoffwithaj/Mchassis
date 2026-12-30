@@ -95,7 +95,7 @@ func _prepare(cfg: ChassisConfig) -> void:
 	_corner_local[2] = Vector3(-_half_track, 0.0, b_rear)   # RL
 	_corner_local[3] = Vector3(_half_track, 0.0, b_rear)    # RR
 
-	var half_w: float = cfg.get_track_width_m() * 0.52
+	var half_w: float = cfg.get_overall_width_m() * 0.5
 	var half_l: float = cfg.get_wheelbase_m() * 0.68
 	_bumper_local[0] = Vector3(-half_w, 0.0, -half_l)
 	_bumper_local[1] = Vector3(half_w, 0.0, -half_l)
@@ -116,7 +116,7 @@ func _prepare(cfg: ChassisConfig) -> void:
 		_roll_center[ax] = (cfg.roll_center_front_mm if is_front else cfg.roll_center_rear_mm) * 0.001
 		_tires[ax].configure(
 			cfg.front_tire_data if is_front else cfg.rear_tire_data,
-			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue
+			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip()
 		)
 	_bump_amp = float(cfg.surface_data.get("bump_amplitude_mm", 0.2)) * 0.001
 	_roll_res_coeff = float(cfg.surface_data.get("rolling_resistance", 0.018))

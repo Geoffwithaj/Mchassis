@@ -13,6 +13,8 @@ const SPRING_RATES_N_PER_MM := {
 	"blue": 2.77
 }
 
+const SAUCE_MAX_GRIP_GAIN := 0.19  # Extra grip when the sauce works well
+
 const SPRING_ORDER: Array[String] = ["black", "red", "gold", "yellow", "white", "blue"]
 
 const SPRING_LABELS := {
@@ -52,7 +54,8 @@ var body_style: String = "swift_hatch"
 
 # Tunable geometry & mass (setup sheet)
 var wheelbase_mm: float = 225.0
-var track_width_mm: float = 164.0
+var track_width_mm: float = 138.0     # Tread: tire centre to tire centre
+var overall_width_mm: float = 164.0   # Outside to outside
 var mass_kg: float = 1.30
 var front_weight_bias: float = 0.57
 var cg_height_mm: float = 20.0
@@ -92,7 +95,8 @@ var esc_reverse_enabled: bool = false # False = true RC Race Mode (Forward / Bra
 var servo_speed_s60: float = 0.08     # seconds per 60 degrees
 
 # Tire options
-var front_sidewall_glue: bool = false # CA glue on front outer sidewall (reduces carpet traction roll)
+var front_sidewall_glue: bool = true # CA glue on front outer sidewall (reduces carpet traction roll)
+var tire_sauce: float = 0.5  # 0 = none / not working, 1 = working well
 
 # Cached active dictionaries
 var motor_data: Dictionary = {}
@@ -182,7 +186,8 @@ func apply_chassis_preset(id: String) -> void:
 	wheelbase_options_mm = d.get("wheelbase_options_mm", [225.0])
 	wheelbase_labels = d.get("wheelbase_labels", ["M (225mm)"])
 	wheelbase_mm = float(d.get("default_wheelbase_mm", 225.0))
-	track_width_mm = float(d.get("track_width_mm", 164.0))
+	track_width_mm = float(d.get("track_width_mm", 138.0))
+	overall_width_mm = float(d.get("overall_width_mm", 164.0))
 	mass_kg = float(d.get("mass_kg", 1.30))
 	front_weight_bias = float(d.get("front_weight_bias", 0.57))
 	cg_height_mm = float(d.get("cg_height_mm", 20.0))
@@ -216,7 +221,7 @@ func apply_chassis_preset(id: String) -> void:
 	max_steer_deg = float(d.get("max_steer_deg", 28.0))
 	ackermann = float(d.get("ackermann", 0.38))
 	camber_gain_deg_per_mm = float(d.get("camber_gain_deg_per_mm", 0.25))
-	front_sidewall_glue = false
+	front_sidewall_glue = true
 
 	var col: Array = d.get("body_color", [0.85, 0.2, 0.2])
 	body_color = Color(float(col[0]), float(col[1]), float(col[2]))
@@ -280,6 +285,10 @@ func get_track_width_m() -> float:
 	return track_width_mm * 0.001
 
 
+func get_overall_width_m() -> float:
+	return overall_width_mm * 0.001
+
+
 func get_front_axle_dist_m() -> float:
 	# Front axle distance forward of CG: a = (1 - front_bias) * L
 	return (1.0 - front_weight_bias) * get_wheelbase_m()
@@ -312,6 +321,10 @@ func get_cg_height_m() -> float:
 	return (cg_height_mm + (avg_ride_mm - 5.0) + tire_cg_mm) * 0.001
 
 
+func get_sauce_grip() -> float:
+	return 1.0 + SAUCE_MAX_GRIP_GAIN * clamp(tire_sauce, 0.0, 1.0)
+
+
 func get_wheel_rate_n_per_m(is_front: bool) -> float:
 	var sp_key: String = front_spring if is_front else rear_spring
 	var k_n_mm: float = float(SPRING_RATES_N_PER_MM.get(sp_key, 2.43))
@@ -337,7 +350,7 @@ func get_arb_stiffness_n_per_m(is_front: bool) -> float:
 func get_inertia_tensor() -> Vector3:
 	# Rectangular prism approximation adjusted for component layout
 	var L: float = get_wheelbase_m() * 1.18
-	var W: float = get_track_width_m() * 0.92
+	var W: float = get_overall_width_m() * 0.92
 	var H: float = 0.065
 	var ix: float = (1.0 / 12.0) * mass_kg * (L * L + H * H) * inertia_scale.x
 	var iy: float = (1.0 / 12.0) * mass_kg * (L * L + W * W) * inertia_scale.y
@@ -387,6 +400,7 @@ func to_setup_dict() -> Dictionary:
 		"esc_reverse_enabled": esc_reverse_enabled,
 		"servo_speed_s60": servo_speed_s60,
 		"front_sidewall_glue": front_sidewall_glue,
+		"tire_sauce": tire_sauce,
 		"body_style": body_style,
 		"body_color_id": body_color_id
 	}
@@ -433,6 +447,7 @@ func from_setup_dict(d: Dictionary) -> void:
 	esc_reverse_enabled = bool(d.get("esc_reverse_enabled", esc_reverse_enabled))
 	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
+	tire_sauce = clamp(float(d.get("tire_sauce", tire_sauce)), 0.0, 1.0)
 	body_style = str(d.get("body_style", body_style))
 	body_color_id = str(d.get("body_color_id", body_color_id))
 	_enforce_class()

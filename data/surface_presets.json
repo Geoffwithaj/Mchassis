@@ -2,7 +2,7 @@
   "crc_black_carpet": {
     "id": "crc_black_carpet",
     "name": "CRC Black Carpet (High Bite)",
-    "mu_base": 1.42,
+    "mu_base": 1.60,
     "cornering_stiffness_scale": 1.18,
     "traction_roll_bite": 1.12,
     "rolling_resistance": 0.018,
@@ -11,7 +11,7 @@
     "stripe_color": [0.92, 0.92, 0.94],
     "infield_color": [0.16, 0.18, 0.22],
     "roughness": 0.92,
-    "notes": "High-traction indoor CRC black carpet. Crisp turn-in; high traction-roll risk on tall 60D M-05 without sidewall glue or stiffer springs."
+    "notes": "High-traction indoor CRC black carpet. Grip set from club racing: with glued sidewalls an M-05 slides when the sauce is not working and traction rolls when it is. Crisp turn-in; high traction-roll risk on tall 60D M-05 without sidewall glue or stiffer springs."
   },
   "grey_carpet": {
     "id": "grey_carpet",

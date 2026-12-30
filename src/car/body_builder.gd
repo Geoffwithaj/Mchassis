@@ -48,7 +48,7 @@ const PAINT_COLORS := {
 static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 	## Builds the sculpted 3D shell into `parent` and returns {brake_mat: StandardMaterial3D}.
 	var wb: float = cfg.get_wheelbase_m()
-	var tw: float = cfg.get_track_width_m()
+	var tw: float = cfg.get_overall_width_m()
 	var a_front: float = cfg.get_front_axle_dist_m()
 	var b_rear: float = cfg.get_rear_axle_dist_m()
 	var cg_h: float = cfg.get_cg_height_m()
@@ -113,7 +113,8 @@ static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 
 	# Length overhang & width proportional to chassis wheelbase & track
 	var total_len: float = wb + (0.095 if style == "mini_cooper" else (0.122 if style == "touring_fwd" else 0.112))
-	var half_w: float = tw * 0.5 + 0.008
+	# The shell has no wheel openings, so it sits just inside the tire faces
+	var half_w: float = tw * 0.5 - 0.004
 	var base_y: float = floor_y + 0.008
 
 	# 1. Lower Chassis Tub / Undertray (dark fiberglass/carbon look)
