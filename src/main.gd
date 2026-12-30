@@ -26,6 +26,8 @@ var _sun: DirectionalLight3D
 var _world_env: WorldEnvironment
 var _touch_mode: bool = false
 var _stuck_time: float = 0.0
+var _page_paused: bool = false      # The web page is asking the player to turn their phone
+var _page_pause_callback: JavaScriptObject # Must be kept, or the browser loses it
 
 
 func _ready() -> void:
@@ -74,6 +76,9 @@ func _ready() -> void:
 	_touch_mode = OS.has_feature("android") or _is_touch_browser()
 	_hud.touch.touched.connect(_on_first_touch, CONNECT_ONE_SHOT)
 	get_window().size_changed.connect(_update_layout)
+	if OS.has_feature("web"):
+		_page_pause_callback = JavaScriptBridge.create_callback(func(args: Array): _page_paused = bool(args[0]))
+		JavaScriptBridge.get_interface("window").simPause = _page_pause_callback
 
 	# Load default CARCAR club circuit & M-07 225mm 60D baseline
 	_load_track("carcar_a", true)
@@ -255,7 +260,7 @@ func _process(delta: float) -> void:
 	_radio.poll(delta, ui_open)
 
 	# Pause car physics while user is editing pit setup or calibrating radio
-	if not ui_open:
+	if not ui_open and not _page_paused:
 		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.get_drive(), _radio.brake, delta)
 		_watch_for_stuck_car(delta)
 
