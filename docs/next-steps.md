@@ -1,0 +1,31 @@
+# Next steps
+
+Saved December 30, 2026, for the next work session. Nothing here has been started unless it says so.
+
+## 1. Sauce per axle and by width
+
+Today one slider (`tire_sauce`) gives all four tires the same extra grip, up to 19%, across their full width. The owner says that isn't how cars are sauced:
+
+| Car | Rear | Front (from the inside edge) | Notes |
+|---|---|---|---|
+| M-05, M-07 (FWD) | Full width | 1/4 to 1/2 | |
+| AWD touring | Full width | 1/2 to 3/4 | "Similar" to the M-05 and M-07, so full rear is assumed |
+| M-06 (rear motor RWD) | Full width | 1/2 to 3/4 | Trim to 1/2 if the tail gets loose |
+| M-08 (mid motor RWD) | Full width | 1/4 to 1/2 | Or rear only. Keep the front sidewalls glued |
+| F1 (pan car) | Full width | 1/2 to 3/4 | |
+
+Not given: MG EVO, CK-M07R, FWD touring. Ask, or treat them like the M-07.
+
+Idea: keep "how well it works" as one slider, and add a front width choice (none, 1/4, 1/2, 3/4, full) with these as starting values. Check first:
+
+- Less front grip makes every car push more. The approved touring and F1 tires, and the sauce levels where the Minis roll, were all set with full-width sauce, so they need checking again.
+- F1's easy spin comes from slightly more front grip than rear (1.18 against 1.12). Part-width front sauce would reduce that.
+- An unsauced outer edge should matter most on the loaded outside front tire, so it may also cut traction roll. The size of that is unknown.
+
+## 2. Waiting from before
+
+- Character trial: give each car the feel owners describe. Leave chassis flex out (trial on the `-flex` branch).
+- M-05 and M-06 should be "far more likely to roll" than the M-07 and M-08. In a steady corner they now roll from 60% sauce, the others from 80%. The owner hasn't yet said whether to change this.
+- The FWD touring car is 5% behind Touring Stock; the club shows 12%.
+- Reword the orange "Inside Wheel Lift (Traction Roll Limit)" alert. It shows when any one wheel is nearly unloaded, not when the car is about to go over.
+- Tilt test and circle test at the club would replace the biggest guesses.
