@@ -57,8 +57,9 @@ No open source RC sim with dirt turned up.
 
 The owner's idea: race against other cars, with drivers based on the real timing of different club drivers but given different names. Parked, so don't start until they ask.
 
-- Drivers: from the club's public results, take each driver's pace against the class winner, how much their laps vary, and how often they have a slow lap. Turn those into a style: skill, consistency, mistakes. Use the gaps, not the seconds, because layouts change.
-- Privacy: this repository is public. Keep real names, and any list linking a made-up name to a real person, out of it. Blend or nudge the numbers so a driver can't be picked out by matching lap times. The owner may want to ask the club first.
+- Drivers: built from patterns, not from anyone's own lap times (the owner's direction: "about who drives how"). Group results by level, such as A-main podium, A-main midfield, B-main and C-main, and find what is typical of each: gap to the winner, how much laps vary, how often a lap goes wrong and how much it costs, how the first laps compare with the last.
+- Each computer driver is then a made-up person drawn from one of those levels, with a style on top: smooth, aggressive, slow starter, fades late. Lap times show pace and consistency, but not style such as lines or braking, so those are the owner's knowledge or invention.
+- Privacy: this repository is public. Keep only the pattern for each level here, never names or one person's figures.
 - Driving: the scripted test driver follows a line, but spins into walls and can't reverse. It needs a line for every track, passing, recovering when stuck, and avoiding others.
 - Speed: one car costs about 50 microseconds per physics step at 500 steps a second on the test machine, so about 2.5% of one processor core each. A phone will be slower. Measure on one before choosing how many cars; others could use simpler physics.
 - Also needed: car to car contact, a grid start, positions and a results screen.
