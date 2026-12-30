@@ -180,34 +180,6 @@
     "body_style": "touring_fwd",
     "notes": "Full-size 190mm FWD touring car (Frontie). Ultra-front weight bias, low CG, wide track, and 63mm tires deliver high cornering speed and stability."
   },
-  "m03": {
-    "id": "m03",
-    "base": "m05",
-    "name": "Tamiya M-03",
-    "default_wheelbase_mm": 210.0,
-    "overall_width_mm": 167.0,
-    "front_weight_bias": 0.58,
-    "cg_height_mm": 32.0,
-    "inertia_scale": [1.08, 1.08, 1.02],
-    "body_color_id": "rally_red",
-    "body_style": "mini_cooper",
-    "notes": "Predecessor of the M-05. Published by Tamiya: 210 mm wheelbase, 138 mm tread, 5.8:1. The servo sits higher and further forward than on the M-05, so the CG and front weight are raised a little; both are estimates. Suspension is assumed to match the M-05. 225 and 239 mm are the M-03M and M-03L."
-  },
-  "m04": {
-    "id": "m04",
-    "base": "m06",
-    "name": "Tamiya M-04 (RWD)",
-    "wheelbase_options_mm": [225.0, 239.0],
-    "wheelbase_labels": ["M (225mm)", "L (239mm)"],
-    "track_width_mm": 144.0,
-    "cg_height_mm": 31.0,
-    "overall_width_mm": 172.0,
-    "pinion_options": [17, 19, 21],
-    "default_pinion": 19,
-    "body_color_id": "champ_white",
-    "body_style": "lotus_europa",
-    "notes": "Predecessor of the M-06. Track width is the average of the published 140 mm front and 148 mm rear. Overall width is the 148 mm rear tread plus a 24 mm tire; Tamiya's 177 to 179 mm may include the body. 17T, 19T and 21T are the fixed motor positions, reported from the M-04L manual (6.82, 6.10 and 5.52:1). Weight split is assumed to match the M-06; CG height is an estimate."
-  },
   "m08": {
     "id": "m08",
     "base": "m07",

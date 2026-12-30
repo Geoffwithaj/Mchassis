@@ -10,7 +10,7 @@
   },
   "vintage_mini": {
     "name": "CARCAR Vintage Mini (2200Kv, 20T max, 1200 g)",
-    "chassis": ["m05", "m06", "m03", "m04", "mg_evo", "m07_yr"],
+    "chassis": ["m05", "m06", "mg_evo", "m07_yr"],
     "motors": ["bl_2200kv"],
     "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med"],
     "banned_bodies": ["touring_fwd"],
@@ -63,7 +63,7 @@
   },
   "open": {
     "name": "Open (no rules)",
-    "chassis": ["m05", "m06", "m07", "m03", "m04", "m08", "mg_evo", "m07_yr", "fwd_tc", "a800r", "a800mmx", "x4", "t4", "mtc3", "mtc2r", "mi9", "mi8", "bd12", "bd11", "ms1", "rs1", "sp1", "sp2", "xq11", "xq10", "xq3s", "xq2s", "cero_ultra", "cero_sport", "s64", "tc8", "tc7_2", "trf421", "trf420x", "ta08", "tt02sr", "x1", "a12f", "exotek_f1", "exotek_f1_cw", "rapide_evo3", "rapide_evo2", "icon2", "f104", "trf103", "yr10f", "rsf1"],
+    "chassis": ["m05", "m06", "m07", "m08", "mg_evo", "m07_yr", "fwd_tc", "a800r", "a800mmx", "x4", "t4", "mtc3", "mtc2r", "mi9", "mi8", "bd12", "bd11", "ms1", "rs1", "sp1", "sp2", "xq11", "xq10", "xq3s", "xq2s", "cero_ultra", "cero_sport", "s64", "tc8", "tc7_2", "trf421", "trf420x", "ta08", "tt02sr", "x1", "a12f", "exotek_f1", "exotek_f1_cw", "rapide_evo3", "rapide_evo2", "icon2", "f104", "trf103", "yr10f", "rsf1"],
     "motors": ["silver_can", "bl_2200kv", "bl_25_5t", "bl_21_5t", "bl_17_5t"],
     "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med", "tc_63_carpet", "usgt_spec", "f1_front_rubber", "f1_front_hard", "f1_rear_rubber", "f1_rear_soft"],
     "banned_bodies": [],

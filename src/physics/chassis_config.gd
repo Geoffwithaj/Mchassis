@@ -16,6 +16,8 @@ const SPRING_RATES_N_PER_MM := {
 const SAUCE_MAX_GRIP_GAIN := 0.19  # Extra grip when the sauce works well
 
 const CHASSIS_FILES: Array[String] = ["res://data/chassis_presets.json", "res://data/chassis_touring.json", "res://data/chassis_formula.json"]
+## Removed cars whose saved setups move to the nearest car still in the sim.
+const REPLACED_CHASSIS := {"m03": "m05", "m04": "m06"}
 
 # Drag area and downforce area (m^2) by body kind. Minis and FWD cars were tuned first; the rest are estimates
 const BODY_AERO := {
@@ -514,8 +516,16 @@ func from_setup_dict(d: Dictionary) -> void:
 	class_id = str(d.get("class_id", "open"))
 	if not class_catalog.has(class_id):
 		class_id = "open"
-	if d.has("chassis_id"):
-		apply_chassis_preset(str(d["chassis_id"]))
+	var saved_chassis: String = str(d.get("chassis_id", chassis_id))
+	if REPLACED_CHASSIS.has(saved_chassis):
+		saved_chassis = REPLACED_CHASSIS[saved_chassis]
+		d = d.duplicate()
+		d.erase("front_weight_bias")
+	if not chassis_catalog.has(saved_chassis):
+		# The car has since been removed, and the rest of the setup only suited it
+		apply_class(class_id)
+		return
+	apply_chassis_preset(saved_chassis)
 	if d.has("motor_id"):
 		if not motor_catalog.has(str(d["motor_id"])):
 			# The motor has since been removed, and the saved gearing and ESC settings only suited it
