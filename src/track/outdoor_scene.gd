@@ -98,7 +98,7 @@ static func _vec(a: Array) -> Vector3:
 func _grass_at(p: Vector2) -> float:
 	var out: float = -_track.get_edge_distance(p)
 	var grass: float = smoothstep(0.0, 1.5, out) if _track.has_relief else 1.0
-	var paddock: float = maxf(absf(p.x + 0.5) - 11.5, absf(p.y + _track.half_depth + 5.4) - 3.4) # Trodden ground round the tents
+	var paddock: float = maxf(absf(p.x + 0.5) - 11.5, absf(p.y + _track.half_depth + 9.0) - 3.4) # Trodden ground round the tents
 	grass = minf(grass, lerpf(0.42, 1.0, smoothstep(-1.0, 1.6, paddock)))
 	var stand: float = p.distance_to(Vector2(_track.rostrum_pos.x, _track.rostrum_pos.z + 0.8)) - 3.6
 	return minf(grass, lerpf(0.35, 1.0, smoothstep(-1.0, 1.4, stand)))
@@ -210,7 +210,7 @@ func _add_trees() -> void:
 		var bush: bool = _rng.randf() < 0.30
 		if absf(p.x) < clear.x + (0.0 if bush else 2.0) and absf(p.y) < clear.y + (0.0 if bush else 2.0):
 			continue
-		if absf(p.x) < 14.0 and p.y < 0.0 and p.y > -_track.half_depth - 13.0: # Paddock
+		if absf(p.x) < 14.0 and p.y < 0.0 and p.y > -_track.half_depth - 16.5: # Paddock
 			continue
 		if p.y > 0.0 and absf(p.x) < 7.0 and p.y < 20.0: # Way to the stand
 			continue
@@ -265,7 +265,7 @@ func _add_fence() -> void:
 
 ## Pit tents in a row behind the far fence, with the vans that brought them.
 func _add_paddock() -> void:
-	var z: float = -_track.half_depth - 4.6
+	var z: float = -_track.half_depth - 8.2 # Far enough back to stay clear of the lap box and buttons
 	var props := PitProps.new(_parts, _shadows, 5)
 	var roofs: Array = [[NAVY, WHITE], [WHITE, ORANGE], [ORANGE, WHITE], [NAVY, ORANGE], [Color(0.55, 0.08, 0.10), WHITE]]
 	var x: float = -9.4
@@ -274,7 +274,7 @@ func _add_paddock() -> void:
 		x += 4.3 + (0.9 if i == 2 else 0.0)
 	var vans: Array = [[-10.6, Color(0.86, 0.87, 0.88), true], [-5.6, Color(0.16, 0.24, 0.38), false], [0.6, Color(0.72, 0.13, 0.11), false], [5.9, Color(0.90, 0.90, 0.88), true], [11.0, Color(0.42, 0.46, 0.48), false]]
 	for v in vans:
-		_add_van(Vector3(v[0], 0, -_track.half_depth - 9.4 + _rng.randf_range(-0.5, 0.5)), PI * 0.5 + _rng.randf_range(-0.12, 0.12) + (PI if _rng.randf() < 0.4 else 0.0), v[1], v[2])
+		_add_van(Vector3(v[0], 0, -_track.half_depth - 13.0 + _rng.randf_range(-0.5, 0.5)), PI * 0.5 + _rng.randf_range(-0.12, 0.12) + (PI if _rng.randf() < 0.4 else 0.0), v[1], v[2])
 
 
 func _add_tent(o: Vector3, roof: Color, trim: Color, yaw: float, props: PitProps) -> void:

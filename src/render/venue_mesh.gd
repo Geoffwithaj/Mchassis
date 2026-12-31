@@ -12,6 +12,7 @@ var tube_y: float = 4.5
 
 var _verts := PackedVector3Array()
 var _uvs := PackedVector2Array()
+var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
 
@@ -33,8 +34,9 @@ func light_at(p: Vector3, n: Vector3) -> float:
 		# A long tube also lights walls that face along it, from the side
 		direct += (max(n.y * dy + n.z * dz, 0.0) + abs(n.x) * 0.55 * sqrt(d2)) / d2
 	var bounce: float = 0.40 + 0.08 * n.y
-	if absf(n.y) < 0.5: # Walls and table legs darken towards the floor
-		bounce *= lerp(0.55, 1.0, smoothstep(0.0, 0.7, p.y))
+	if absf(n.y) < 0.5: # Walls and table legs darken towards the floor, and walls under the ceiling
+		bounce *= lerp(0.45, 1.0, smoothstep(0.0, 0.8, p.y))
+		direct *= 1.0 - 0.75 * smoothstep(tube_y - 1.1, tube_y + 0.1, p.y)
 	var l: float = bounce + 1.1 * direct
 	return 1.42 * l / (1.0 + 0.42 * l) # Rolls off near the tubes, as an eye or camera would
 
@@ -167,17 +169,22 @@ func cone(base: Vector3, r0: float, r1: float, height: float, color: Color, side
 
 ## Pipe or board following a polyline. profile lists [offset, height] from the left foot to the right foot.
 ## uv.x is the distance along it divided by tile.
-func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: float, ground: TrackData = null) -> void:
+func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: float, ground: TrackData = null, rounded: bool = false) -> void:
 	var sides: PackedVector2Array = mitres(points, closed)
 	var count: int = points.size()
 	var stations: int = count + 1 if closed else count
 	var foot := PackedFloat32Array() # Height of the ground at each point
 	for c in points:
 		foot.append(ground.get_drawn_height(c) if ground != null else 0.0)
+	var facing: Array[Vector2] = [] # Outward, as (sideways, up), of each facet
+	for f in range(profile.size() - 1):
+		facing.append(Vector2(-(profile[f + 1][1] - profile[f][1]), profile[f + 1][0] - profile[f][0]).normalized())
 	for f in range(profile.size() - 1):
 		var p0: Array = profile[f]
 		var p1: Array = profile[f + 1]
-		var facet := Vector2(-(p1[1] - p0[1]), p1[0] - p0[0]).normalized() # Outward, as (sideways, up)
+		var ends: Array[Vector2] = [facing[f], facing[f]]
+		if rounded: # Neighbouring facets share their light, so it runs round without edges
+			ends = [(facing[maxi(f - 1, 0)] + facing[f]).normalized(), (facing[f] + facing[mini(f + 1, facing.size() - 1)]).normalized()]
 		var first: int = _verts.size()
 		var along: float = 0.0
 		for s in range(stations):
@@ -186,8 +193,9 @@ func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: floa
 				along += c.distance_to(points[(s - 1) % count])
 			var side: Vector2 = sides[s % count]
 			var unit: Vector2 = side.normalized()
-			var n := Vector3(unit.x * facet.x, facet.y, unit.y * facet.x)
 			for k in range(2):
+				var facet: Vector2 = ends[k]
+				var n := Vector3(unit.x * facet.x, facet.y, unit.y * facet.x)
 				var p: Array = p0 if k == 0 else p1
 				var at: Vector2 = c + side * p[0]
 				_point(Vector3(at.x, p[1] + foot[s % count], at.y), n, color, Vector2(along / tile, float(f + k) / (profile.size() - 1)), 0.0)
@@ -284,7 +292,7 @@ func shadow_rect(centre: Vector3, size: Vector2, reach: float, strength: float =
 			_tri(a, b + 12, a + 12, false)
 
 
-func commit(parent: Node3D, material: Material) -> MeshInstance3D:
+func commit(parent: Node, material: Material, with_normals: bool = false) -> MeshInstance3D:
 	if _verts.is_empty():
 		return null
 	var arrays: Array = []
@@ -292,6 +300,8 @@ func commit(parent: Node3D, material: Material) -> MeshInstance3D:
 	arrays[Mesh.ARRAY_VERTEX] = _verts
 	arrays[Mesh.ARRAY_TEX_UV] = _uvs
 	arrays[Mesh.ARRAY_COLOR] = _colors
+	if with_normals:
+		arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_INDEX] = _indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -324,6 +334,7 @@ static func mitres(points: Array, closed: bool) -> PackedVector2Array:
 func _point(p: Vector3, n: Vector3, color: Color, uv: Vector2, glow: float) -> void:
 	_verts.append(p)
 	_uvs.append(uv)
+	_normals.append(n)
 	var l: float = glow if glow > 0.0 else light_at(p, n)
 	var c: Color = color * (pow(l, 1.0 / 2.2) / 1.25) # Display space, with a little headroom; see venue.gdshader
 	if tube_z.is_empty() and glow == 0.0: # Outdoors: blue sky in the shade, warm sun
@@ -334,6 +345,7 @@ func _point(p: Vector3, n: Vector3, color: Color, uv: Vector2, glow: float) -> v
 
 func _shade(p: Vector3, strength: float) -> void:
 	_verts.append(p)
+	_normals.append(Vector3.UP)
 	_uvs.append(Vector2.ZERO)
 	_colors.append(Color(0.0, 0.0, 0.0, strength))
 

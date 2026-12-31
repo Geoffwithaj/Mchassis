@@ -7,6 +7,10 @@ extends Node3D
 
 const TEXTURES := "res://assets/track/%s.png"
 const VENUE_SHADER := preload("res://src/render/venue.gdshader")
+const CARPET_SHADER := preload("res://src/render/carpet.gdshader")
+const SHINY_SHADER := preload("res://src/render/venue_shiny.gdshader")
+## Shine and roughness of what the hall's tubes show up in
+const SHINY := {"floor": [0.80, 0.045], "pipe": [0.75, 0.10], "curb": [0.75, 0.10], "tarp": [1.2, 0.12], "windows": [1.6, 0.01]}
 const SURFACE_SHADER := preload("res://src/render/surface.gdshader")
 const SHADOW_SHADER := preload("res://src/render/soft_shadow.gdshader")
 
@@ -74,7 +78,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	_add_stand(track)
 
 	for key in _parts:
-		_parts[key].commit(_track_root, _material(key))
+		_parts[key].commit(_track_root, _material(key, track.has_club_props), track.has_club_props)
 	for key in _stand_parts:
 		_stand_parts[key].commit(_stand_node, _material(key))
 	if _ceiling_node != null:
@@ -94,12 +98,31 @@ func _part(texture: String = "", store: Dictionary = _parts) -> VenueMesh:
 	return store[texture]
 
 
-func _material(texture: String) -> ShaderMaterial:
+func _material(texture: String, in_hall: bool = false) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
+	if in_hall and SHINY.has(texture):
+		_light_by_tubes(mat, SHINY_SHADER)
+		mat.set_shader_parameter("shine", SHINY[texture][0])
+		mat.set_shader_parameter("rough", SHINY[texture][1])
+		if texture == "floor":
+			mat.render_priority = 6 # After the carpet, which hides most of it
+		if texture == "tarp":
+			mat.set_shader_parameter("creases", 1.2)
+			mat.set_shader_parameter("cloth", Vector3(0.13, 0.31, 0.42))
+		if texture != "":
+			mat.set_shader_parameter("tex", load(TEXTURES % texture))
+		return mat
 	mat.shader = VENUE_SHADER
+	if texture == "wall" or texture == "boards":
+		mat.render_priority = 4 # After what stands in front
 	if texture != "":
 		mat.set_shader_parameter("tex", load(TEXTURES % texture))
 	return mat
+
+
+func _light_by_tubes(mat: ShaderMaterial, shader: Shader) -> void:
+	mat.shader = shader
+	mat.set_shader_parameter("tube_rows", Vector4(TUBE_ROWS[0], TUBE_ROWS[1], TUBE_ROWS[2], TUBE_ROWS[3]))
 
 
 static func _color(a: Array) -> Color:
@@ -124,6 +147,16 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 		mesh.quad(Vector3(-half.x, 0, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP,
 			_color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.6 if track.has_club_props else 0.0), Rect2(-half, half * 2.0))
 	var mat := ShaderMaterial.new()
+	if track.has_club_props:
+		_light_by_tubes(mat, CARPET_SHADER)
+		mat.set_shader_parameter("layout", load(TEXTURES % ("floor_" + track.track_id)))
+		mat.set_shader_parameter("fibre", load(TEXTURES % "fibre"))
+		var dye: Color = _color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.75) * 1.93
+		mat.set_shader_parameter("dye", Vector3(dye.r, dye.g, dye.b))
+		mat.set_shader_parameter("half_size", half)
+		mat.render_priority = 5 # After the pipes and props that stand on it
+		mesh.commit(_track_root, mat)
+		return
 	mat.shader = SURFACE_SHADER
 	mat.set_shader_parameter("grain", load(TEXTURES % "carpet"))
 	mat.set_shader_parameter("wear", load(TEXTURES % "grime"))
@@ -186,7 +219,13 @@ func _add_plain_hall(track: TrackData) -> void:
 
 func _add_pipes(track: TrackData, stripe: Color) -> void:
 	var w: float = TrackData.BARRIER_HALF_WIDTH
-	var profile: Array = [[-w, 0.0], [-w, PIPE_H * 0.62], [-w * 0.55, PIPE_H], [w * 0.55, PIPE_H], [w, PIPE_H * 0.62], [w, 0.0]]
+	var profile: Array = []
+	if track.has_club_props: # Seen closest, so properly round
+		for i in range(7):
+			var a: float = PI * (1.0 - i / 6.0)
+			profile.append([w * signf(cos(a)) * pow(absf(cos(a)), 0.75), PIPE_H * pow(sin(a), 0.75) if i % 6 > 0 else 0.0])
+	else:
+		profile = [[-w, 0.0], [-w, PIPE_H * 0.62], [-w * 0.55, PIPE_H], [w * 0.55, PIPE_H], [w, PIPE_H * 0.62], [w, 0.0]]
 	var ground: TrackData = track if track.has_relief else null
 	var step: float = 2.0 if ground == null else 0.5
 	for strip in track.barrier_strips:
@@ -195,11 +234,13 @@ func _add_pipes(track: TrackData, stripe: Color) -> void:
 		if is_curb and ground != null: # Tucked into the plain wall it joins, so no gap shows at the bend
 			pts.push_front(pts[0] + (pts[0] - pts[1]).normalized() * 0.02)
 			pts.append(pts[-1] + (pts[-1] - pts[-2]).normalized() * 0.02)
-		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground)
-		_shadows.shadow_line(pts, false, w, 0.10, 0.002)
+		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground, track.has_club_props)
+		if not track.has_club_props: # That carpet has its shade painted in
+			_shadows.shadow_line(pts, false, w, 0.10, 0.002)
 	var edge: Array = _spaced(track.get_outer_perimeter_points(), true, step)
-	_part("pipe").sweep(edge, true, profile, stripe, PIPE_TILE, ground)
-	_shadows.shadow_line(edge, true, w, 0.10, 0.002)
+	_part("pipe").sweep(edge, true, profile, stripe, PIPE_TILE, ground, track.has_club_props)
+	if not track.has_club_props:
+		_shadows.shadow_line(edge, true, w, 0.10, 0.002)
 
 
 ## Splits long runs so the light can change along them, and drops repeated points.
@@ -272,14 +313,13 @@ func _add_carcar_hall(track: TrackData) -> void:
 	var w: float = right_x - left_x
 	var d: float = near_z - far_z
 	var cream := Color(0.88, 0.86, 0.80)
-	var brown := Color(0.55, 0.41, 0.29)
 	var across := Vector3(w, 0, 0)
 	var deep := Vector3(0, 0, d)
 
 	_part("floor").quad(Vector3(left_x, -0.015, far_z), across, deep, Vector3.UP, Color.WHITE, Rect2(0, 0, w / 8.0, d / 8.0))
 
 	# Far wall: wainscot, lounge windows, plain wall above
-	_part("wall").quad(Vector3(left_x, 0, far_z), across, Vector3(0, 1.2, 0), Vector3.BACK, brown * 1.07, Rect2(0, 0, w / 5.0, 0.25))
+	_part("boards").quad(Vector3(left_x, 0, far_z), across, Vector3(0, 1.2, 0), Vector3.BACK, Color.WHITE, Rect2(0, 1, w / 2.4, -1))
 	_part("wall").quad(Vector3(left_x, 1.2, far_z), across, Vector3(0, WALL_H - 1.2, 0), Vector3.BACK, cream * 1.07, Rect2(0, 0, w / 7.0, 0.5))
 	_part().box(Vector3(w - 2.0, 0.07, 0.16), Vector3(left_x + w * 0.5, 1.26, far_z + 0.06), Color(0.93, 0.93, 0.92))
 	_part().box(Vector3(w - 2.0, 0.26, 0.20), Vector3(left_x + w * 0.5, 2.86, far_z + 0.08), Color(0.95, 0.95, 0.94))
@@ -310,7 +350,7 @@ func _add_carcar_hall(track: TrackData) -> void:
 	_part("wall").quad(Vector3(left_x, 0, far_z), deep, Vector3(0, WALL_H, 0), Vector3.RIGHT, Color(0.72, 0.72, 0.70) * 1.07, Rect2(0, 0, d / 7.0, 0.65))
 	for z in [-9.0, 7.2]:
 		_part().box(Vector3(0.38, WALL_H, 0.38), Vector3(-track.half_width - 1.55, WALL_H * 0.5, z), Color(0.80, 0.79, 0.76))
-	_part("wall").quad(Vector3(left_x, 0, near_z), across, Vector3(0, 1.4, 0), Vector3.FORWARD, brown * 1.07, Rect2(0, 0, w / 5.0, 0.28))
+	_part("boards").quad(Vector3(left_x, 0, near_z), across, Vector3(0, 1.4, 0), Vector3.FORWARD, Color.WHITE, Rect2(0, 1, w / 2.4, -1))
 	_part("mural").quad(Vector3(left_x, 1.4, near_z), across, Vector3(0, WALL_H - 1.4, 0), Vector3.FORWARD, Color.WHITE, Rect2(2, 1, -2, -1))
 
 	_add_pits(track)
