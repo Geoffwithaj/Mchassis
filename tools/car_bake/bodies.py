@@ -18,6 +18,136 @@ def rounded(cx, cy, cz, hx, hy, hz, r):
 	return f
 
 
+def slab(z0, z1, y0, y1, half, thick, sweep=0.0):
+	"""A spoiler lip rising from (z0, y0) to (z1, y1), its ends swept."""
+	k = (y1 - y0) / (z1 - z0)
+	def f(x, y, z):
+		zs = z - sweep * (x / half) ** 2
+		a = np.abs(y - y0 - k * (zs - z0)) / np.sqrt(1 + k * k) - thick
+		return np.maximum(np.maximum(a, np.abs(zs - 0.5 * (z0 + z1)) - 0.5 * (z1 - z0)), x - half)
+	return f
+
+
+def drum(cx, cy, r, z0, z1):
+	"""A lamp housing, or the hole for one, along the car."""
+	return lambda x, y, z: np.maximum(np.hypot(x - cx, y - cy) - r, np.abs(z - 0.5 * (z0 + z1)) - 0.5 * (z1 - z0))
+
+
+def painted(v, d, lift, edge=9.0):
+	"""A raised or sunken part in the car's colour."""
+	v.fill(d, (0, 0, 0), 0.86, lift=lift, edge=edge)
+	v.paint += (1 - v.paint) * v.cover(d)
+
+
+def louvres(v, u0, u1, v0, v1, n, along_u=True, width=0.42):
+	"""Slats across the car: n slots between u0 and u1."""
+	for i in range(n):
+		c = u0 + (i + 0.5) * (u1 - u0) / n
+		v.fill(box(v.u, v.v, c, 0.5 * (v0 + v1), width * 0.5 * (u1 - u0) / n, 0.5 * (v1 - v0), 5), BLACK, 0.3, lift=-7, edge=10)
+
+
+def stratos(b, V):
+	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
+	z, y = side.u, side.v
+	window(side, poly(z, y, [(330, 772), (560, 885), (880, 1062), (1190, 1080), (1385, 1045), (1505, 985), (1200, 878), (900, 826)], 22), 9)
+	side.groove(path(z, y, bend([(300, 745), (330, 560), (390, 330), (440, 285)]) + [(1440, 285)] + bend([(1440, 285), (1490, 560), (1530, 960)])))
+	side.fill(box(z, y, 1385, 870, 50, 26, 8), BLACK, 0.5, lift=-8, edge=8)
+	side.fill(box(z, y, 1700, 800, 62, 62, 16), BLACK, 0.3, lift=-8, edge=10)
+	side.fill(box(z, y, 1700, 800, 62, 5, 2), TRIM, 0.4); side.fill(box(z, y, 1700, 770, 62, 5, 2), TRIM, 0.4); side.fill(box(z, y, 1700, 830, 62, 5, 2), TRIM, 0.4)
+	side.groove(path(z, y, bend([(1560, 1010), (1610, 700), (1700, 520), (1880, 420)])), 6)
+	side.groove(path(z, y, bend([(170, 715), (200, 600), (330, 520)])), 6)
+	side.fill(box(z, y, -560, 480, 46, 17, 8), AMBER, 0.85, lift=4, edge=10)
+	x, tz = top.v, top.u
+	screens(b, V, 22, 13, rear=False)
+	# Hood: two banks of louvres between square lamp lids
+	louvres(top, -560, -60, 45, 330, 13)
+	top.groove(box(tz, x, -505, 520, 115, 118, 14), 6)
+	top.groove(path(tz, x, bend([(-690, 0), (-685, 340), (-600, 660)]) + bend([(-600, 690), (-420, 780)])), 6)
+	top.groove(path(tz, x, bend([(120, 0), (150, 300), (175, 440)]) + [(-560, 385)]), 5)
+	# Engine cover: wide slats over the glassless rear
+	louvres(top, 1560, 2330, -480, 480, 8, width=0.55)
+	top.groove(path(tz, x, [(1510, -560), (1510, 560), (2620, 600), (2620, -600)]), 7)
+	fx, fy = front.u, front.v
+	front.fill(poly(fx, fy, [(-560, 365), (560, 365), (500, 262), (-500, 262)], 24), BLACK, 0.2, lift=-12, edge=16)
+	lamp(front, box(fx, fy, 640, 322, 92, 34, 10), [(600, 322, 28), (670, 322, 28)], rim=7)
+	rx, ry = rear.u, rear.v
+	rear.fill(box(rx, ry, 0, 738, 505, 78, 20), BLACK, 0.3, lift=-8, edge=12)
+	for i in range(4):
+		rear.fill(box(rx, ry, 0, 692 + 31 * i, 490, 6, 3), TRIM, 0.45, lift=4, edge=5)
+	tail_lamp(rear, circle(rx, ry, 645, 738, 92))
+	rear.fill(circle(rx, ry, 645, 738, 34), (0.62, 0.62, 0.62), 0.9, lift=2, edge=14)
+	rear.groove(np.abs(circle(rx, ry, 645, 738, 64)), 4, 2)
+	plate(rear, 0, 545)
+	rear.groove(path(rx, ry, [(-900, 455), (900, 455)]), 6)
+	for px in (150,):
+		rear.fill(circle(rx, ry, px, 300, 52), CHROME, 1.0, lift=8, edge=10)
+		rear.fill(circle(rx, ry, px, 300, 38), BLACK, 0.2, lift=-10, edge=8)
+	# Livery: a wedge that opens from the nose to the tail, with a thin line over it, and a broad stripe over the roof
+	low = 330 + 40 * step(-700, 2800, z)
+	high = 372 + 330 * step(400, 2900, z)
+	side.color_with_accent(np.maximum(np.maximum(low - y, y - high), 330 - z))
+	side.color_with_accent(np.maximum(np.abs(y - high - 42) - 9, 330 - z))
+	rear.color_with_accent(np.maximum(370 - ry, ry - 640))
+	top.color_with_accent(np.maximum(np.maximum(np.abs(x) - 300, 860 - tz), tz - 2620))
+	number(side, "28", 985, 632, 270)
+
+
+def rs200(b, V):
+	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
+	z, y = side.u, side.v
+	window(side, poly(z, y, [(470, 915), (830, 1190), (1300, 1232), (1405, 925)], 24), 10)
+	window(side, poly(z, y, [(1480, 930), (1385, 1230), (1500, 1216), (1880, 1040), (1905, 955)], 20), 9)
+	for i in range(6): # Slats over the rear quarter
+		side.fill(np.maximum(np.abs(y - 968 - 42 * i) - 7, poly(z, y, [(1500, 940), (1405, 1215), (1500, 1200), (1870, 1035), (1890, 965)], 10)), TRIM, 0.45, lift=5, edge=6)
+	side.groove(path(z, y, bend([(440, 895), (380, 760), (372, 520), (410, 290)]) + [(1400, 275)] + bend([(1400, 275), (1440, 560), (1440, 915)])))
+	side.groove(path(z, y, [(-640, 596), (3140, 640)]), 7, 4) # The waist line round the car
+	side.fill(box(z, y, 1355, 800, 40, 24, 8), BLACK, 0.5, lift=-7, edge=8)
+	side.groove(path(z, y, bend([(1960, 1000), (1990, 800), (2060, 645)])), 5)
+	side.groove(box(z, y, 1690, 800, 58, 58, 14), 4)
+	side.fill(box(z, y, 330, 540, 34, 14, 6), AMBER, 0.85, lift=4, edge=8)
+	side.groove(path(z, y, [(410, 288), (2170, 300)]), 5)
+	tail_lamp(side, poly(z, y, [(3085, 700), (3085, 795), (3300, 795), (3300, 700)], 10), AMBER, ribs=20)
+	side.fill(poly(z, y, [(-900, 452), (-900, 498), (-600, 498), (-600, 452)], 8), AMBER, 0.85, lift=4, edge=10)
+	x, tz = top.v, top.u
+	screens(b, V, 60)
+	top.groove(path(tz, x, bend([(-640, 0), (-630, 380), (-560, 690)]) + bend([(-560, 690), (-200, 735), (190, 725)])), 6)
+	top.groove(path(tz, x, [(188, -700), (188, 720)]), 8, 4)
+	top.fill(poly(tz, x, [(-330, 330), (-180, 215), (-150, 330), (-250, 440)], 10), BLACK, 0.3, lift=-10, edge=14)
+	painted(top, poly(tz, x, [(-500, -260), (-500, 260), (-330, 210), (-330, -210)], 30), 7, 60)
+	louvres(top, 2390, 2640, -420, 420, 4)
+	top.fill(box(tz, x, -620, 560, 142, 112, 40), BLACK, 0.3) # Hollow round the headlamp
+	fx, fy = front.u, front.v
+	lamp(front, circle(fx, fy, 560, 640, 90), [(560, 640, 78)], rim=12)
+	front.fill(box(fx, fy, 0, 545, 760, 24, 10), BLACK, 0.3, lift=-10, edge=12)
+	front.fill(box(fx, fy, 690, 478, 118, 26, 8), AMBER, 0.85, lift=4, edge=12)
+	grille(front, box(fx, fy, 0, 330, 340, 50, 18), 32)
+	grille(front, box(fx, fy, 600, 350, 130, 30, 12), 28, frame=False)
+	plate(front, 0, 455, 215, 46)
+	front.fill(box(fx, fy, 0, 1352, 300, 17, 10), BLACK, 0.3, lift=-6, edge=8) # Roof scoop
+	rx, ry = rear.u, rear.v
+	rear.fill(box(rx, ry, 0, 1338, 300, 26, 12), BLACK, 0.3, lift=-6, edge=8)
+	rear.fill(box(rx, ry, 0, 748, 1000, 62, 8), BLACK, 0.5, lift=-6, edge=10)
+	tail_lamp(rear, box(rx, ry, 700, 748, 105, 52, 8), AMBER, ribs=20)
+	tail_lamp(rear, box(rx, ry, 505, 748, 82, 52, 8), ribs=20)
+	rear.fill(box(rx, ry, 385, 748, 32, 52, 6), (0.62, 0.62, 0.62), 0.85, lift=4, edge=10)
+	plate(rear, 0, 748)
+	for cx, w in ((0, 175), (420, 185)): # Mesh in the bumper
+		grille(rear, box(rx, ry, cx, 450, w, 62, 12), 30, "mesh")
+	for cx, w in ((0, 290), (535, 195)): # Openings under the tail spoiler
+		rear.fill(box(rx, ry, cx, 1036, w, 32, 10), BLACK, 0.3, lift=-9, edge=12)
+	rear.groove(path(rx, ry, [(-900, 600), (900, 600)]), 6)
+	rear.fill(poly(rx, ry, [(-560, 200), (-520, 290), (520, 290), (560, 200)], 20), BLACK, 0.4, lift=-10, edge=14)
+	# Livery: three leaning bars over the rear wheel, two on the hood and a line along the sill
+	lean = z + 0.62 * (y - 300)
+	for c, w in ((2300, 120), (2560, 70), (2745, 34)):
+		side.color_with_accent(np.maximum(np.maximum(np.abs(lean - c) - w, 330 - y), y - 900))
+	side.color_with_accent(np.maximum(np.abs(y - 345) - 28, z - 2300))
+	slant = tz + 0.45 * x
+	for c, w in ((-20, 60), (120, 26)):
+		top.color_with_accent(np.maximum(np.abs(slant - c) - w, tz - 175))
+	number(side, "52", 915, 610, 270)
+
+
 def crx(b, V):
 	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
 	z, y = side.u, side.v
@@ -205,6 +335,24 @@ def tc_sedan(b, V):
 
 
 ALL = {
+	"rally_stratos": ({
+		"rg": [1900, 1480], "rear_glass": [1900, 1480], "top_soft": 20,
+		"flank": [[205, 55], [260, 22], [400, 4], [560, 0], [700, 8], [860, 34]],
+		"nose_face": [[205, 120], [262, 66], [350, 40], [378, 10], [405, 0], [440, 14]],
+		"tail_face": [[205, 150], [350, 60], [520, 34], [640, 30], [820, 14], [905, 0]],
+		"corners": [95, 60], "bow": [90, 40, 330], "round": [16, 22], "shoulder": 60, "roll": 5.5, "corner": 46, "inset": 14, "flare_shape": [30, 150], "cowl": 16,
+		"solids": [(slab(2640, 2882, 945, 1070, 815, 22, -40), 60)], "extra_height": 60,
+		"plate": [985, 260, 632, 150]}, stratos),
+	"rally_rs200": ({
+		"top": [[-790, 575], [-720, 628], [-560, 715], [-200, 808], [180, 890], [760, 1270], [1050, 1321], [1500, 1305], [1750, 1255], [2420, 1040], [2700, 1010], [3210, 985]], "top_soft": 18,
+		"flank": [[200, 48], [250, 20], [400, 6], [560, 0], [596, 3], [700, 6], [850, 24], [940, 40]],
+		"nose_face": [[200, 80], [260, 26], [340, 4], [430, 0], [505, 4], [530, 26], [560, 30], [600, 46], [660, 90]],
+		"tail_face": [[200, 120], [280, 50], [400, 6], [520, 0], [590, 10], [660, 44], [850, 44], [985, 30]],
+		"corners": [90, 50], "round": [30, 26], "shoulder": 60, "roll": 4.6, "corner": 58, "inset": 34, "tumble": 0.40, "crown": 28, "flare_shape": [28, 130], "cowl": 26,
+		"front_reach": 2700, "rear_reach": 2000,
+		"cuts": [(drum(560, 640, 108, -1000, -480), 14)],
+		"solids": [(rounded(0, 1318, 1600, 330, 56, 250, 24), 40), (slab(2760, 3225, 1005, 1105, 790, 17, -30), 40), (rounded(765, 1030, 2990, 26, 62, 220, 16), 30), (rounded(0, 1000, 2960, 750, 78, 170, 14), 20), (drum(560, 640, 92, -625, -300), 4)],
+		"extra_height": 80, "plate": [915, 260, 610, 150]}, rs200),
 	"honda_crx": ({
 		"top": [[-830, 655], [-800, 700], [-640, 742], [-200, 805], [430, 908], [560, 985], [1060, 1222], [1300, 1262], [1450, 1264], [1850, 1225], [2350, 1105], [2740, 1002], [2860, 992], [2945, 998]],
 		"top_soft": 16, "belt": [[-830, 600], [-700, 668], [430, 840], [1500, 872], [2760, 912], [2945, 900]], "width": [[-830, 735], [-600, 806], [0, 832], [1100, 836], [2300, 834], [2700, 812], [2945, 770]],

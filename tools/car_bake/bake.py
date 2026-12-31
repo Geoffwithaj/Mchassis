@@ -376,7 +376,7 @@ def bake(id, spec, detail):
 	nose, tail, sill = b.nose, b.tail, b.sill
 	z0, z1 = nose - 20, tail + 20
 	ytop = max(p[1] for p in spec["top"]) + 60
-	ytop += max([f[2] if len(f) > 2 else 0 for f in spec.get("solids", [])] + [0])
+	ytop += spec.get("extra_height", 0)
 
 	# Shell
 	h = 9.0
@@ -503,7 +503,7 @@ def bake(id, spec, detail):
 	fn = np.cross(lv[lt[:, 1]] - lv[lt[:, 0]], lv[lt[:, 2]] - lv[lt[:, 0]]); fn *= -1
 	fn /= np.linalg.norm(fn, axis=1, keepdims=True)
 	mid_z = lv[lt].mean(1)[:, 2]
-	score = np.c_[fn[:, 0], fn[:, 1] * 1.25, np.where(mid_z < nose + spec.get("front_reach", 500), -fn[:, 2], -1), np.where(mid_z > tail - 700, fn[:, 2], -1)]
+	score = np.c_[fn[:, 0], fn[:, 1] * 1.25, np.where(mid_z < nose + spec.get("front_reach", 500), -fn[:, 2], -1), np.where(mid_z > tail - spec.get("rear_reach", 700), fn[:, 2], -1)]
 	low = lv[lt].mean(1)[:, 1] < b.belt(mid_z) - 45 # Ledges and flares belong to the view they are seen in
 	score[low, 1] = -1
 	pick = score.argmax(1)
