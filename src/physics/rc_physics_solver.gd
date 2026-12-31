@@ -616,11 +616,10 @@ func _update_telemetry(state: VehicleState, cfg: ChassisConfig, basis: Basis, to
 	state.roll_deg = rad_to_deg(atan2(local_up.x, max(abs(local_up.y), 0.01)))
 	state.pitch_deg = rad_to_deg(atan2(local_up.z, max(abs(local_up.y), 0.01)))
 
-	# Traction roll warning: rises as minimum load on either side approaches 0 N while cornering
-	var min_front: float = min(state.wheel_load_n[0], state.wheel_load_n[1])
-	var min_rear: float = min(state.wheel_load_n[2], state.wheel_load_n[3])
-	var min_corner: float = min(min_front, min_rear)
-	if abs(state.lateral_g) > 0.5:
-		state.traction_roll_warning = clamp(1.0 - (min_corner / 1.4), 0.0, 1.0)
-	else:
-		state.traction_roll_warning = 0.0
+	# Only for the display. A right turn carries on the left wheels, a left turn on the right ones
+	var left: float = state.wheel_load_n[0] + state.wheel_load_n[2]
+	var right: float = state.wheel_load_n[1] + state.wheel_load_n[3]
+	var inside: float = right if state.lateral_g > 0.0 else left
+	var weight: float = cfg.mass_kg * GRAVITY
+	state.is_tipping = absf(state.lateral_g) > 0.5 and inside < weight * 0.02 and tot_load - inside > weight * 0.5 \
+		and not state.wall_contact and not state.is_flipped

@@ -2,7 +2,7 @@ class_name MainHUD
 extends CanvasLayer
 
 ## Live RC driving HUD: lap timer, speed/telemetry card, input monitor, quick buttons,
-## traction-roll/marshal alerts, and on-screen touch controls.
+## lap and marshal alerts, and on-screen touch controls.
 
 signal setup_requested()
 signal calibration_requested()
@@ -37,6 +37,11 @@ var _show_keys: bool = true
 var telemetry_on: bool = true # The small print. Phones start without it
 
 var _alert_timer: float = 0.0
+var _tip_mark: Panel         # Small light in the lap panel while the car corners on two wheels
+var _tip_time: float = 0.0   # How long it has done so
+var _tip_hold: float = 0.0
+const TIP_DELAY_SECONDS := 0.06 # Longer than a knock
+const TIP_HOLD_SECONDS := 0.4
 var _reverse_box: StyleBox = UiTheme.box(UiTheme.ORANGE, 6, Vector2(18, 4))
 var _waiting_box: StyleBox = UiTheme.box(Color(UiTheme.NAVY, UiTheme.GLASS), 6, Vector2(18, 4))
 
@@ -89,6 +94,21 @@ func _build_ui() -> void:
 	_lbl_live = _add_label(tl_vb, 13, UiTheme.SOFT)
 	_lbl_live.visible = false
 
+	# Lies over the panel's top right corner, so nothing else moves when it shows
+	var over := Control.new()
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl_panel.add_child(over)
+	_tip_mark = Panel.new()
+	_tip_mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_tip_mark.offset_left = -10
+	_tip_mark.offset_top = 4
+	_tip_mark.offset_right = 0
+	_tip_mark.offset_bottom = 14
+	_tip_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip_mark.add_theme_stylebox_override("panel", UiTheme.box(Color(1.0, 0.70, 0.20, 0.55), 5, Vector2.ZERO))
+	_tip_mark.visible = false
+	over.add_child(_tip_mark)
+
 	# --- Top-Right: Quick Action Bar ---
 	var tr_hb := HFlowContainer.new()
 	_button_bar = tr_hb
@@ -111,7 +131,7 @@ func _build_ui() -> void:
 	for b in [_btn_setup, btn_cal, _btn_cam, _btn_reset, _btn_sound]:
 		tr_hb.add_child(b)
 
-	# --- Center-Top Alert Banner (New Best Lap / Traction Roll / Marshal) ---
+	# --- Center-Top Alert Banner (New Best Lap / Rolled / Marshal) ---
 	_lbl_alert = Label.new()
 	_lbl_alert.anchor_left = 0.5
 	_lbl_alert.anchor_right = 0.5
@@ -278,9 +298,11 @@ func update_live(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, radio
 		_refresh_text(state, cfg, timer, radio)
 
 	if state.is_flipped:
-		show_alert("TRACTION ROLLED! Corner marshal flipping...", Color(1.0, 0.30, 0.25), 0.25)
-	elif state.traction_roll_warning > 0.72 and _alert_timer <= 0.0:
-		show_alert("INSIDE WHEEL LIFT (Traction Roll Limit)", Color(1.0, 0.65, 0.15), 0.15)
+		show_alert("Rolled over! Marshal coming", Color(1.0, 0.30, 0.25), 0.25)
+
+	_tip_time = _tip_time + dt if state.is_tipping else 0.0
+	_tip_hold = TIP_HOLD_SECONDS if _tip_time >= TIP_DELAY_SECONDS else _tip_hold - dt
+	_tip_mark.visible = _tip_hold > 0.0 and not state.is_flipped
 
 	if radio.reverse:
 		var backing: bool = radio.is_backing_up()
