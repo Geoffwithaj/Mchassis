@@ -134,15 +134,23 @@ Two shaft-drive 4WD Tamiyas for dirt, in a class of our own: CARCAR has no rally
 | XV-02 Pro diffs | gear diff at each end | Reported kit parts. Oil (5,000 front, 3,000 rear) is an **estimate**: RC Car Action found light oil a good start on loose gravel |
 | TT-02 Rally gearing | 9.58:1, taken as the same 70T, 2.6:1 and 19T | Tamiya's Impreza Monte-Carlo '99 listing gives the 9.58:1 |
 | Front weight | XV-02 53%, TT-02 49% | **Estimates.** The XV-02's motor sits ahead of the middle |
-| Weight, centre of gravity, ride height (10 mm), droop (6 mm), track width, springs, oils, steering | | **Estimates.** The TT-02 is set softer, taller and with less steering |
+| Weight, centre of gravity, ride height (13 mm), droop (9 mm), track width, springs, oils, steering | | **Estimates.** The TT-02 is set softer, taller, looser and with a lighter front bar |
 | Starting gear ratio | 7.3 for 21.5T, 8.3 silver can, 8.7 for 17.5T | **Judgement**: about 23 to 28 km/h |
 | Rally block tire | 66 x 26 mm | Tamiya's fits 26 mm touring wheels. A 1.9 inch soft rally tire is listed at 70 mm; 66 is an **estimate**, and so are grip and curve |
 
 The user chose the 2002 WRX STI, Stratos and RS200 bodies. The RS200 is the Mini body at touring size. The Stratos wheelbase (2180 mm for real) is stretched to fit.
 
-The tire is marked `no_prep`, so it is never sauced or glued and the setup sheet hides those rows. On loose dirt only its `loose_grip` (1.1) counts, with the curve coming from the surface. The value is **judgement**: at 0.9 both cars came round too easily.
+The tire is marked `no_prep`, so it is never sauced or glued and the setup sheet hides those rows. On loose dirt only its `loose_grip` (1.45) counts, with the curve coming from the surface. The value is **judgement**: the owner drove it at 1.1 and found it "pretty slippery and spinny".
 
-On the sim's loose dirt, both cars hold a 15 or 30 degree slide when the driver counter-steers, a lift swings the tail further than steady throttle does, and full lock with more than about 40% throttle spins them. Steering lock (27 and 26 degrees), 3 degrees of rear toe-in and the XV-02's front bar were chosen to calm that. All are **estimates**.
+How the two cars behave on the sim's loose dirt, with a rough test driver who gives no counter-steer:
+
+| At 5 m/s, then at 7 m/s | Trial 1 (grip 1.1) XV-02 | XV-02 now | TT-02 now |
+|---|---|---|---|
+| Throttle that spins it at full lock | 50%, 30% | none, 90% | none, 90% |
+| Largest slide, half lock and full throttle | 45°, 45° | 20°, 29° | 21°, 31° |
+| Lift in mid-corner at 60% lock (5.5 and 7 m/s) | 52°, 69° | 23°, 36° | 25°, 38° |
+
+The extra grip did most of this. Steering lock (25 degrees), rear toe-in and the front bars did the rest. The longer travel and thicker oil let the cars land a 6 cm drop without touching the chassis down. All are **estimates**.
 
 ## Checking a change
 
