@@ -5,7 +5,7 @@ extends SceneTree
 ## Options: pinion=<teeth>  sauce=0.5  body, motor, front_tire, rear_tire=<id>  show=1 (every attempt)
 ##          grip=1.1 (what if the tires had 10% more grip?)  tuck=0.5 (half the sidewall roll-over effect)  diff=<cSt>
 ##          width=0.5 (share of the front tires sauced, from the inside edge; the car's own default if left out)
-##          front=1.1 (10% more grip at the front only, on top of grip=)
+##          set=<ChassisConfig property>:<value>,...  front=1.1 (10% more grip at the front only, on top of grip=)
 ## Every car follows the same line with the same driver, so compare cars with each other, not with real seconds.
 ## The line is for carcar_a at 84 x 36 ft (see lap_test.gd). Takes about half a minute a car.
 
@@ -39,6 +39,8 @@ func _initialize() -> void:
 	cfg._enforce_class()
 	cfg.tire_sauce = float(o["sauce"])
 	if o.has("width"): cfg.sauce_front_width = float(o["width"])
+	for change in o.get("set", "").split(",", false):
+		cfg.set(change.get_slice(":", 0), float(change.get_slice(":", 1)))
 	if o.has("diff"): cfg.diff_oil_cst = float(o["diff"])
 	if o.has("grip") or o.has("tuck") or o.has("front"):
 		cfg.front_tire_data = cfg.front_tire_data.duplicate()
