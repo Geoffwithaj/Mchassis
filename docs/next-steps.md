@@ -8,23 +8,16 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 2. **Test concepts** with scripts first. A trial app only when the owner needs to feel the difference.
 3. **Build** one release from what worked, with every check run on the finished version.
 
-**Current app: MRC 2.2** (edba7a1 on the `-polish` branch). `main` still holds the version from before the visual rework. The owner hasn't been asked for a final yes to merging, only told it is the next step.
+**Current app: MRC 2.3** (7dd3583 on the `-polish` branch), for Android and Windows. `main` still holds the version from before the visual rework. The owner hasn't been asked for a final yes to merging, only told it is the next step.
 
-**Next release: Tires**
+**2.3, Tires:** Mini tires that fold more as the car leans, front glue in four steps, soft, medium and hard inserts, rear sauce width. The full tire simulation in strips was tried and dropped (`docs/strip-tire.md` on `-tireroll`): it only rolled with a sidewall folding further than a real one can.
 
-| Part | State |
-|---|---|
-| Rear sauce width setting | Approved. Goes in this release |
-| New tire model, Minis: strips across the width, squash, sidewall bend, glue, realistic weight height | Concept test (`-tireroll` branch) |
-| Sidewall glue as a slider: none, part way up, just short of the tread, to the edge. It stiffens the wall so it buckles less. Gluing over the edge was dropped by the owner | Concept test, with the tire model |
-| Insert choice (soft, medium, hard), front and rear, and compounds from the same physics | After the concept works |
-| Same model for touring, USGT, FWD and F1 | A later release, once the owner likes the Minis |
+**To settle after the owner drives 2.3**
 
-**What the tires must get right.** The owner: "You try to chase grip on an m chassis, but too much and the car flips. It's a nuanced thing." More grip makes a Mini faster until it starts to roll, sooner on the M-05 and M-06 than on the M-07 and M-08. Touring cars can use the grip. Saving a car on two wheels is "possible, not something you can do reliably". Glue mainly stops the sidewall buckling. An AI assistant's estimates of weight height and tip angle are only a sanity check, not targets.
-
-The owner has never seen an F1 car roll, "and probably not a touring car either, though I'm sure it's still theoretically possible." In 2.2, F1 never lifts a side and touring and USGT never roll at normal setups. Without glue and with the full front width sauced, touring and USGT roll in up to half of hard moves at 100% sauce, which is too often. Fix that when those classes get the new tires.
-
-A first small trial (5f54207 on `-tireroll`, tires that fold more as the car leans) went the right way: calmer clean laps and a few more rolls from mistakes. It is the fallback if the full tire model doesn't work out.
+- At CARCAR the M-06 now rolls more than the M-05: 20 against 3 of 480 single mistakes at normal pace. Right or too much?
+- Limited front droop makes rolling worse in the sim. Drivers say it helps.
+- Touring, USGT, FWD and F1 still have the old tires.
+- Windows: Godot 4.3 didn't see the owner's Bluetooth Xbox controller. The 2.3 Windows version is built with Godot 4.6.3, which handles controllers differently. Not confirmed yet.
 
 Other sims with tires split across the width: [Speed](https://github.com/philippkaser/Speed) (3 ribs, load shifts with camber and cornering; no license shown) and [LibreCorsa](https://github.com/librecorsa/librecorsa) (3 strips; AGPL 3.0). Learn from the ideas, don't copy code. None found models inserts or sidewall glue.
 
@@ -32,7 +25,7 @@ Decided: no tire wear. "Yeah, wear isn't interesting."
 
 Real measurements that would help: how far a mounted tire squashes at 330 g and 660 g on a kitchen scale, and the angle at which a race-ready M-05 tips on a board.
 
-Waiting on the owner's drive in 2.2: reverse on X, FPS in Chase on asphalt and dirt, car size in Stand wide, the WRX's nose, and how readily the M-05 and M-06 roll.
+Also waiting on the owner's drive: reverse on X, FPS in Chase on asphalt and dirt, car size in Stand wide, the WRX's nose, and how readily the M-05 and M-06 roll.
 
 The browser version needs its data split before it can be updated: the game is now larger than the page's 32 MB limit per file.
 
