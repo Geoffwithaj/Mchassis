@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless --path . -s tools/turn_test.gd -- class=vintage_mini chassis=m05 width=1 sauce=0.5
 ## Options: turnin=1 or uturn=1 for only one of the two
 ##          speeds=6,8.5  steers=1,0.9,0.8,0.4  body=<id>  set=<ChassisConfig property>:<value>,...
-## What-ifs: front=1.1 rear=0.9 (tire grip)  hold=0.8 (Pacejka C, lower = less grip lost in a big slide)  yaw=0.7 (yaw inertia)
+## What-ifs: front=1.1 rear=0.9 (tire grip)  hold=0.8 (Pacejka C, lower = less grip lost in a big slide)  fronthold=0.8 rearhold=0.8 (one end)  yaw=0.7 (yaw inertia)
 ##          frontpeak=1.5 rearpeak=1.5 (slip angle where that tire grips most)  drive=AWD (same car, driven by all four)
 ## Each turn-in shows the largest slide angle of the rear axle. The rear tires grip most at about 8 to 10 degrees.
 ## "spun" = the car went over 90 degrees sideways, "rolled" = tipped over.
@@ -39,7 +39,7 @@ func _initialize() -> void:
 	_cfg.rear_tire_data = _cfg.rear_tire_data.duplicate()
 	for end in [["front", _cfg.front_tire_data], ["rear", _cfg.rear_tire_data]]:
 		end[1]["grip_multiplier"] = float(end[1].get("grip_multiplier", 1.0)) * float(o.get(end[0], "1"))
-		end[1]["pacejka_c"] = float(end[1].get("pacejka_c", 1.48)) * float(o.get("hold", "1"))
+		end[1]["pacejka_c"] = float(end[1].get("pacejka_c", 1.48)) * float(o.get("hold", "1")) * float(o.get(end[0] + "hold", "1"))
 
 	if o.has("drive"): _cfg.drivetrain = o["drive"]
 	for end in [["frontpeak", _cfg.front_tire_data], ["rearpeak", _cfg.rear_tire_data]]:

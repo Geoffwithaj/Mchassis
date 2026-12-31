@@ -222,9 +222,8 @@ func _rebuild_controls() -> void:
 	credit.add_theme_color_override("font_color", Color(0.65, 0.72, 0.80))
 	_content_vb.add_child(credit)
 
-	var surf_ids: Array[String] = ["crc_black_carpet", "grey_carpet", "outdoor_asphalt"]
-	if _cfg.surface_data.has("loose"): # Dirt belongs to its tracks
-		surf_ids = [_cfg.surface_id]
+	# Dirt belongs to the dirt circuits, and the other surfaces to the flat ones
+	var surf_ids: Array = _cfg.surface_catalog.keys().filter(func(s): return _cfg.surface_catalog[s].has("loose") == _cfg.surface_data.has("loose"))
 	var surf_labels: Array[String] = []
 	var surf_idx: int = 0
 	for i in range(surf_ids.size()):
@@ -252,7 +251,7 @@ func _rebuild_controls() -> void:
 		setup_changed.emit(true, false)
 	)
 
-	_add_slider("Car Weight" + _limit("min %d g" % roundi(_cfg.get_min_mass_kg() * 1000.0)), _cfg.get_min_mass_kg() * 1000.0, 1500.0, 10.0, _cfg.mass_kg * 1000.0, " g", func(v: float):
+	_add_slider("Car Weight" + _limit("min %d g" % roundi(_cfg.get_min_mass_kg() * 1000.0)), _cfg.get_min_mass_kg() * 1000.0, _cfg.get_setup_limit("mass_kg", 1.5) * 1000.0, 10.0, _cfg.mass_kg * 1000.0, " g", func(v: float):
 		_cfg.mass_kg = v * 0.001
 		setup_changed.emit(false, false)
 	)
@@ -311,22 +310,23 @@ func _rebuild_controls() -> void:
 				_cfg.apply_front_tire_preset(tire_ids[idx])
 			else:
 				_cfg.apply_rear_tire_preset(tire_ids[idx])
-			_update_summary()
+			_rebuild_controls()
 			setup_changed.emit(true, false)
 		)
-	_add_slider("Tire Sauce (how well it works)", 0.0, 100.0, 5.0, _cfg.tire_sauce * 100.0, " %", func(v: float):
-		_cfg.tire_sauce = v * 0.01
-		setup_changed.emit(false, false)
-	)
-	_add_dropdown("Front Sauce Width", SAUCE_WIDTHS, roundi(_cfg.sauce_front_width * 4.0), func(idx: int):
-		_cfg.sauce_front_width = idx * 0.25
-		setup_changed.emit(false, false)
-	)
-	_add_help("In a corner the outside front tire leans on its outer edge, so a dry outer edge pushes more and rolls less.")
-	_add_checkbox("Front Tire Sidewall CA Glue (reduces black-carpet traction roll)", _cfg.front_sidewall_glue, func(on: bool):
-		_cfg.front_sidewall_glue = on
-		setup_changed.emit(false, false)
-	)
+	if _cfg.uses_tire_prep():
+		_add_slider("Tire Sauce (how well it works)", 0.0, 100.0, 5.0, _cfg.tire_sauce * 100.0, " %", func(v: float):
+			_cfg.tire_sauce = v * 0.01
+			setup_changed.emit(false, false)
+		)
+		_add_dropdown("Front Sauce Width", SAUCE_WIDTHS, roundi(_cfg.sauce_front_width * 4.0), func(idx: int):
+			_cfg.sauce_front_width = idx * 0.25
+			setup_changed.emit(false, false)
+		)
+		_add_help("In a corner the outside front tire leans on its outer edge, so a dry outer edge pushes more and rolls less.")
+		_add_checkbox("Front Tire Sidewall CA Glue (reduces black-carpet traction roll)", _cfg.front_sidewall_glue, func(on: bool):
+			_cfg.front_sidewall_glue = on
+			setup_changed.emit(false, false)
+		)
 
 	# --- 5. MOTOR, GEARING, DIFF & ESC ---
 	_add_section("5. Motor Class, Gearing, Diff & ESC")
@@ -409,19 +409,19 @@ func _rebuild_controls() -> void:
 		_cfg.shock_oil_rear_cst = v
 		setup_changed.emit(false, false)
 	)
-	_add_slider("Front Ride Height" + _limit("min %.0f mm" % _cfg.get_min_ride_height_mm()), _cfg.get_min_ride_height_mm(), 7.5, 0.5, _cfg.ride_height_front_mm, " mm", func(v: float):
+	_add_slider("Front Ride Height" + _limit("min %.0f mm" % _cfg.get_min_ride_height_mm()), _cfg.get_min_ride_height_mm(), _cfg.get_setup_limit("default_ride_height_front_mm", 7.5), 0.5, _cfg.ride_height_front_mm, " mm", func(v: float):
 		_cfg.ride_height_front_mm = v
 		setup_changed.emit(true, false)
 	)
-	_add_slider("Rear Ride Height" + _limit("min %.0f mm" % _cfg.get_min_ride_height_mm()), _cfg.get_min_ride_height_mm(), 7.5, 0.5, _cfg.ride_height_rear_mm, " mm", func(v: float):
+	_add_slider("Rear Ride Height" + _limit("min %.0f mm" % _cfg.get_min_ride_height_mm()), _cfg.get_min_ride_height_mm(), _cfg.get_setup_limit("default_ride_height_rear_mm", 7.5), 0.5, _cfg.ride_height_rear_mm, " mm", func(v: float):
 		_cfg.ride_height_rear_mm = v
 		setup_changed.emit(true, false)
 	)
-	_add_slider("Front Droop (Downstop)", 1.0, 5.0, 0.5, _cfg.droop_front_mm, " mm", func(v: float):
+	_add_slider("Front Droop (Downstop)", 1.0, _cfg.get_setup_limit("default_droop_front_mm", 5.0), 0.5, _cfg.droop_front_mm, " mm", func(v: float):
 		_cfg.droop_front_mm = v
 		setup_changed.emit(false, false)
 	)
-	_add_slider("Rear Droop (Downstop)", 1.0, 5.0, 0.5, _cfg.droop_rear_mm, " mm", func(v: float):
+	_add_slider("Rear Droop (Downstop)", 1.0, _cfg.get_setup_limit("default_droop_rear_mm", 5.0), 0.5, _cfg.droop_rear_mm, " mm", func(v: float):
 		_cfg.droop_rear_mm = v
 		setup_changed.emit(false, false)
 	)
