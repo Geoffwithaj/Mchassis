@@ -212,6 +212,8 @@ static func get_spec(id: String) -> Dictionary:
 
 
 static func _expand(c: Dictionary) -> Dictionary:
+	if c.has("like"):
+		return c.merged(ALL[c["like"]]).merged({"fits_mm": float(c["fits"])}, true)
 	var spec := {
 		"sill": 180.0, "tumble": 0.3, "inset": 22.0, "crown": 28.0, "corner": 58.0, "bow": [90, 60, 80], "round": [60.0, 60.0],
 		"flare": 0.0045, "arch_trim": 0.0, "stripes": [0, 0, 0, 0], "roof_zone": [0, 0], "side_band": [0, 0, 0, 0],

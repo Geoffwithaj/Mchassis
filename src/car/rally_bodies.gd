@@ -2,9 +2,30 @@ class_name RallyBodies
 extends RefCounted
 
 ## 1:10 rally bodies in BodyCatalog's compact format, standing a little higher than the road cars.
+##   like   a full shape in BodySpecs to use at this size, with any of its values replaced
 ## The colours and stripes are our own: no real team or sponsor markings.
 
 const ALL := {
+	"rally_wrx": {"name": "Subaru Impreza WRX STI (2002)", "kind": "rally", "fits": 257, "wb": 2525, "rim": "ten", "w": [765, 885, 815], "bow": [150, 80, 100], "tumble": 0.31, "sill": 225.0, "corner": 66.0, "round": [85, 65], "flare": 0.008, "side_band": [330, 440, -820, 3470],
+		"top": [[-880, 835], [-760, 885], [440, 1020], [1010, 1405], [1400, 1480], [2050, 1455], [2360, 1400], [2920, 1130], [3430, 1120], [3525, 1050]],
+		"fg": [465, 1000], "rg": [2890, 2375], "win": [640, 1090, 1640, 2190, 2520], "door": [590, 1590], "hood": [-720, 400, 650],
+		"lamps": [[535, 680, 108, 108]], "grille": [0, 690, 240, 62], "tails": [[640, 880, 140, 88]], "plate": 660,
+		"extra": [[0, 0, 420, 330, 80, 20, 10, 0], [0, 535, 430, 98, 98, 98, 0, 0], [0, 535, 430, 84, 84, 84, 1, 0], [0, 0, 555, 640, 5, 2, 9, 0], [3, 1090, 720, 180, 165, 20, 6, 0]],
+		"parts": [["mirrors", 750, 1080, "paint"], ["wedge", 290, 935, 0, 265, 1070, 30, 280, 1008, 400, "paint"], ["ends", 0, 1005, 12, 48, 6, 1.5, "trim"],
+			["blade", 3440, 1455, 730, 270, 9, "paint"], ["ends", 560, 1290, 3430, 4, 33, 18, "paint"], ["ends", 725, 1440, 3440, 2, 13, 27, "paint"],
+			["ends", 740, 170, 390, 20, 17, 1.2, "accent"], ["ends", 740, 170, 2915, 20, 17, 1.2, "accent"]]},
+	# The real wheelbase is 2180 mm. The cabin is drawn a little longer so the nose and tail don't grow too much at this size
+	"rally_stratos": {"name": "Lancia Stratos HF", "kind": "rally", "fits": 257, "wb": 2350, "rim": "five", "w": [600, 880, 800], "bow": [190, 60, 330], "tumble": 0.40, "sill": 210.0, "corner": 48.0, "crown": 22.0, "round": [70, 45], "flare": 0.010, "side_band": [420, 540, -840, 2960],
+		"top": [[-880, 470], [-740, 570], [120, 850], [280, 890], [900, 1155], [1150, 1170], [1480, 1150], [1620, 1100], [2450, 985], [2900, 960], [3000, 910]],
+		"fg": [250, 860], "win": [470, 900, 0, 1330, 1450], "door": [450, 1450], "hood": [-660, 170, 520],
+		"lamps": [], "grille": [0, 350, 420, 50], "tails": [[600, 760, 92, 92]], "plate": 560,
+		"extra": [[2, 0, 1740, 430, 34, 8, 0, 0], [2, 0, 1860, 430, 34, 8, 0, 0], [2, 0, 1980, 430, 34, 8, 0, 0], [2, 0, 2100, 430, 34, 8, 0, 0], [2, 0, 2220, 430, 34, 8, 0, 0],
+			[2, 300, -330, 130, 70, 20, 10, 0], [1, 0, 760, 430, 60, 20, 10, 0], [3, 1700, 790, 90, 90, 20, 10, 0], [3, 960, 690, 180, 150, 20, 6, 0]],
+		"parts": [["mirrors", 560, 885, "trim"], ["blade", 1500, 1235, 560, 190, 14, "paint"], ["ends", 470, 1190, 1490, 3, 9, 14, "paint"],
+			["blade", 2960, 1030, 790, 230, 16, "paint"], ["ends", 640, 990, 2930, 3, 9, 16, "paint"],
+			["lamp", 420, 690, -790, 98, "trim"], ["lamp", 150, 690, -790, 98, "trim"],
+			["ends", 740, 160, 370, 20, 16, 1.2, "accent"], ["ends", 740, 160, 2715, 20, 16, 1.2, "accent"]]},
+	"rally_rs200": {"name": "Ford RS200", "kind": "rally", "fits": 257, "like": "ford_rs200", "scale": 9.844, "sill": 200.0, "flare": 0.008},
 	"rally_delta": {"name": "Lancia Delta HF Integrale", "kind": "rally", "fits": 257, "wb": 2480, "rim": "mesh", "w": [735, 885, 810], "bow": [45, 40, 70], "tumble": 0.25, "sill": 235.0, "round": [40, 45], "flare": 0.008, "corner": 50.0, "side_band": [520, 640, -740, 3070],
 		"top": [[-790, 770], [-720, 825], [380, 970], [950, 1370], [1250, 1415], [2250, 1395], [2640, 1355], [2990, 1060], [3080, 1000], [3110, 930]],
 		"fg": [405, 940], "rg": [2970, 2655], "win": [590, 1020, 1560, 2330, 2560], "door": [530, 1500], "hood": [-690, 350, 650],

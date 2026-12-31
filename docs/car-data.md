@@ -138,6 +138,8 @@ Two shaft-drive 4WD Tamiyas for dirt, in a class of our own: CARCAR has no rally
 | Starting gear ratio | 7.3 for 21.5T, 8.3 silver can, 8.7 for 17.5T | **Judgement**: about 23 to 28 km/h |
 | Rally block tire | 66 x 26 mm | Tamiya's fits 26 mm touring wheels. A 1.9 inch soft rally tire is listed at 70 mm; 66 is an **estimate**, and so are grip and curve |
 
+The user chose the 2002 WRX STI, Stratos and RS200 bodies. The RS200 is the Mini body at touring size. The Stratos wheelbase (2180 mm for real) is stretched to fit.
+
 The tire is marked `no_prep`, so it is never sauced or glued and the setup sheet hides those rows. On a stand-in dirt surface (grip 0.55 and 0.75, not the game's), both cars swing the tail on a lift or a flick, spin if the throttle is held down with full lock, never roll, and hold a 15 or 30 degree slide when the driver counter-steers.
 
 ## Checking a change
