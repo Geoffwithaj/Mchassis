@@ -34,7 +34,7 @@ Idea: keep "how well it works" as one slider, and add a front width choice (none
 
 The owner's idea, for a later update: a rally style dirt track for AWD Tamiya rally cars. They asked to start: "Maybe 2 tracks and 2 cars, a few bodies. Dirt tracks without huge jumps?"
 
-- Cars: Tamiya XV-02 Pro and a TT-02 in rally trim. Three or four bodies from different eras, with original liveries.
+- Cars: Tamiya XV-02 Pro and a TT-02 in rally trim. Bodies chosen by the owner: 2002 WRX STI (first), Stratos, RS200, with original liveries.
 - Tracks: a flowing club dirt circuit (20 to 25 s), then a longer, narrower loop like a stage (35 to 45 s). Gentle rises and banked turns, no big jumps, soft edges that don't catch cars.
 - Order: first a small playable (track 1, XV-02, one body) on a separate private trial page. The rest follows once the owner likes the feel. Nothing merges before that.
 
