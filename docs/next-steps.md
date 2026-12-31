@@ -89,4 +89,6 @@ Papers with 1/10 cars measured on real floors: [MAP](https://arxiv.org/pdf/2209.
 - When: "it could just do it on fast corners turning in hard", and dialing steering back "a little" cured it. So the target is: full steering at fast-corner speed can spin it, slightly less mostly doesn't, and slow corners don't. Unknown: throttle at the time, and how the tires were sauced.
 - Sauce affected it too ("seemed to be effected by sauce etc"), direction not yet known. The sim sauces the rears at the same strength as the fronts, so it can't show rears that have less bite than the fronts.
 - The force fix doesn't cure it: retested on 6f01549, still no spin up to top speed.
+- Later, the owner: "in the corner after the straight it more tended to push", they don't really remember the rest, and "the m05 had serious consistency problems". So pushing there is right, and the end swaps are not a firm target. Decision: no M-05 retune from this. `docs/end-swap.md` on the `-endswap` branch has the diagnosis if better evidence turns up.
+- Idea, not started: make the M-05 inconsistent instead, with front and rear sauce that come in and fade at different rates over a run.
 - The owner hasn't driven their M-07 on the track, so there is no real comparison for it yet.
