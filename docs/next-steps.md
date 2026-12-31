@@ -46,6 +46,8 @@ The owner's idea, for a later update: a rally style dirt track for AWD Tamiya ra
 
 **Round 4 verdict from the owner:** "the rally tracks are pretty easy" and "The big tracks are a little dull so more challenge seems positive." Rallycross "doesn't really add anything", so it goes. Round 5: a small, tight, walled dirt track, "maybe a bit bigger than the carcar", with chicanes and a slalom. Still on the trial page. The owner hasn't yet said yes to putting rally in the normal sim.
 
+**Round 5 verdict from the owner:** "It actually feels fantastic. I think we can just have the dirt lot in 2 or 3 variations. Once they're in, let's merge it to main." So: walled dirt lot layouts A (staggered walls), B (hairpins) and a new C (flowing), the Circuit and Stage come out, then rally merges to main. **Approved.**
+
 What it would probably need:
 
 - A loose surface. Today's tires are tuned for carpet and asphalt; on dirt, grip builds with more slip and the car slides far more.
