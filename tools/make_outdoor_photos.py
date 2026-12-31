@@ -3,7 +3,7 @@
 
     python3 tools/make_outdoor_photos.py <folder> [trees] [sky] [ground]
 
-The folder holds the downloads: tree_0.png to tree_7.png from tools/render_trees.gd, alps_field.jpg (the tone-mapped
+The folder holds the downloads: tree_0.png to tree_11.png and turf.png from tools/render_trees.gd, alps_field.jpg (the tone-mapped
 panorama) and the 2k colour maps of the four grounds. Needs numpy, scipy and Pillow.
 """
 import sys
@@ -19,17 +19,38 @@ Image.MAX_IMAGE_PIXELS = None
 # Where each tree sits on the sheet: x, y, width, height. The same as TREE_KINDS in outdoor_scene.gd
 SHEET = (2048, 1024)
 CELLS = [(0, 0, 256, 1024), (256, 0, 256, 1024), (512, 0, 256, 1024), (768, 0, 256, 1024),
-         (1024, 0, 512, 512), (1024, 512, 512, 512), (1536, 0, 512, 512), (1536, 512, 512, 512)]
+         (1024, 0, 512, 512), (1024, 512, 512, 512), (1536, 0, 256, 512), (1536, 512, 256, 512),
+         (1792, 0, 256, 256), (1792, 256, 256, 256), (1792, 512, 256, 256), (1792, 768, 256, 256)]
 
 # The cylinder it is painted on, as in outdoor_scene.gd
 REACH, FOOT, TOP, EYE = 52.0, -0.6, 25.0, 1.5
 SUN = np.degrees(np.arctan2(0.40, 0.32)) - 40.0  # About where the light comes from (VenueMesh.light_at), turned to put the mountain in front of the stand
 
 
+def tufts(src: Path, count: int, flowers: int, seed: int) -> Image.Image:
+    """A strip of long grass, 0.60 m wide and 0.22 m high, put together from single plants."""
+    rng = np.random.default_rng(seed)
+    out = Image.new("RGBA", (1500, 550))  # 2500 pixels per metre
+    plants = [(8, 0.119), (9, 0.262), (10, 0.356)]
+    for k in range(count + flowers):
+        which, wide = plants[rng.integers(3)] if k < count else (11, 0.170)
+        im = Image.open(src / f"tree_{which}.png").convert("RGBA")
+        im = im.crop(im.getbbox())
+        size = wide * 2500 * rng.uniform(0.45, 0.85) * (0.75 if which == 10 else 1.0)
+        im = im.resize((int(size), int(size * im.height / im.width)), Image.LANCZOS)
+        if rng.random() < 0.5:
+            im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        shade = rng.uniform(0.55, 1.05)
+        im = Image.merge("RGBA", [c.point(lambda v: int(min(v * shade, 255))) for c in im.split()[:3]] + [im.split()[3]])
+        x = int(np.clip(rng.normal(750, 330), im.width // 2, 1500 - im.width // 2) - im.width / 2)
+        out.alpha_composite(im, (max(x, 0), max(550 - im.height, 0)), (0, max(im.height - 550, 0)))
+    return out
+
+
 def trees(src: Path) -> None:
     sheet = np.zeros((SHEET[1], SHEET[0], 4), np.float32)
     for i, (x, y, w, h) in enumerate(CELLS):
-        im = Image.open(src / f"tree_{i}.png").convert("RGBA")
+        im = Image.open(src / f"tree_{i}.png").convert("RGBA") if i < 8 else tufts(src, 34, 3 * (i == 11), i)
         im = im.crop(im.getchannel("A").point(lambda v: 255 * (v > 60)).getbbox())
         a = np.asarray(im, np.float32) / 255.0
         a[..., :3] *= a[..., 3:]
@@ -47,8 +68,10 @@ def trees(src: Path) -> None:
         weight += a * share * 0.05
     colour /= np.maximum(weight, 1e-5)[..., None]
     grey = colour @ np.array([0.3, 0.55, 0.15], np.float32)
+    long = np.clip(0.30 + grey * 0.75, 0, 1)[..., None] * (np.array([0.70, 0.80, 0.42], np.float32) + 0.35 * (colour - grey[..., None]))
+    colour[:, 1792:] = long[:, 1792:] * 1.25  # The grass comes out grey, with black tips
     colour = (grey[..., None] + (colour - grey[..., None]) * 0.8) * np.array([0.80, 0.76, 0.78], np.float32)  # Down to the tones of the painted hills
-    out = np.dstack([np.clip(colour, 0, 1), np.clip(alpha * 1.35, 0, 1)])
+    out = np.dstack([np.clip(colour, 0, 1), np.clip(alpha * np.where(np.arange(SHEET[0]) >= 1792, 2.2, 1.35)[None, :], 0, 1)])
     Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA").save(OUT / "trees.png", optimize=True)
 
 
@@ -70,6 +93,14 @@ def sky(src: Path) -> None:
         gy, gx = np.meshgrid(v, u, indexing="ij")
         halves.append(np.dstack([ndimage.map_coordinates(a[..., k], [gy, gx], order=1, mode="grid-wrap") for k in range(3)]))
     out = np.vstack(halves)
+    near = (height[:rows] > 0.2) & (height[:rows] < 1.1)
+    field = np.concatenate([half[near] for half in halves]).reshape(-1, 3).mean(axis=0)
+    rng = np.random.default_rng(3)
+    ragged = ndimage.gaussian_filter(rng.standard_normal((rows * 2, cols)), (1.2, 5), mode="wrap")
+    ragged = ragged / ragged.std() * 0.22
+    fade = np.clip((1.0 - np.tile(height, 2)[:, None] - ragged) / 1.3, 0, 1)[..., None]  # Its foot melts into the lawn
+    out = out * (1 - fade) + field * (1 + ragged[..., None] * 0.35) * fade
+    print("haze for ground.gdshader", (field / 255).round(3))
     print("field below the horizon", (out[rows - 8:rows].mean(axis=(0, 1)) / 255).round(3), (out[-8:].mean(axis=(0, 1)) / 255).round(3))
     Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8)).save(OUT / "sky.png", optimize=True)
 
@@ -85,12 +116,16 @@ def ground(src: Path) -> None:
         n = a.shape[0] // times
         return np.tile(a[: n * times, : n * times].reshape(n, times, n, times).mean(axis=(1, 3)), (times, times))
 
+    turf = np.asarray(Image.open(src / "turf.png").convert("RGB"), np.float32) @ np.array([0.3, 0.55, 0.15], np.float32)
+    turf = np.sqrt(ndimage.gaussian_filter(turf, 0.8, mode="wrap"))
+    clumps = ndimage.gaussian_filter(turf, 14, mode="wrap") - ndimage.gaussian_filter(turf, 110, mode="wrap")  # Still there from the stand
+    turf = (turf - turf.mean()) / turf.std() * 0.8 + clumps / clumps.std() * 0.45 + even("forrest_ground_01") * 0.3
     packed = even("dirt_floor") * 0.6 + smaller(even("dry_mud_field_001"), 4) * 0.5 + np.roll(smaller(even("brown_mud_dry"), 2), 300) * 0.45
     loose = smaller(even("brown_mud_dry"), 2)
     out = []
-    for a, spread in [(packed, 0.15), (loose, 0.21), (even("forrest_ground_01"), 0.21)]:
+    for a, spread in [(packed, 0.15), (loose, 0.21), (turf, 0.34)]:
         a = a / a.std()
-        out.append(np.clip(0.5 + a * spread * 0.5 / (1 + np.abs(a) * 0.12), 0, 1))
+        out.append(np.clip(0.5 + a * spread * 0.5 / (1 + np.abs(a) * np.where(a < 0, 0.45, 0.12)), 0, 1))
     Image.fromarray((np.dstack(out) * 255 + 0.5).astype(np.uint8)).save(OUT / "ground.png", optimize=True)
 
 

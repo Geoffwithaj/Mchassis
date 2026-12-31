@@ -202,6 +202,31 @@ def pipes():
     save("curb", plastic)
 
 
+def muddy():  # The same pipes after a few meetings on dirt: caked at the foot, splashed above that
+    h, w = 128, 2048
+    y = np.abs(np.arange(h) / (h - 1) * 2 - 1)[:, None]
+    clean = Image.open(os.path.join(OUT, "pipe.png")), Image.open(os.path.join(OUT, "curb.png"))
+    for name, picture in zip(("pipe_dirt", "curb_dirt"), clean):
+        img = np.asarray(picture.convert("RGB")) / 255.0
+        big = 2
+        spots = Image.new("L", (w * big, h * big), 0)
+        d = ImageDraw.Draw(spots)
+        for _ in range(1500):
+            high = min(rng.exponential(0.30), 0.98)
+            x, at = rng.uniform(0, w) * big, (h / 2 + rng.choice([-1, 1]) * h / 2 * (1 - high)) * big
+            r = rng.uniform(0.8, 3.4) * big * (1.25 - high)
+            for wrap in (-w * big, 0, w * big):
+                d.ellipse((x + wrap - r * 1.3, at - r, x + wrap + r * 1.3, at + r), fill=int(rng.uniform(110, 235)))
+        spots = np.asarray(spots.filter(ImageFilter.GaussianBlur(1.0)).resize((w, h), Image.LANCZOS)) / 255.0
+        rough = noise(h, w, 1.5, 3, stretch=(0.5, 1.0))
+        film = 0.55 * step(0.25, 0.95, y + 0.12 * rough)
+        caked = 0.92 * step(0.66, 0.84, y + 0.09 * noise(h, w, 1.7, 5, stretch=(0.4, 1.0)))
+        soil = np.array([0.47, 0.365, 0.265]) * (1 + 0.10 * rough)[..., None]
+        img = mix(img, soil * 1.18, film)
+        img = mix(img, soil * 0.92, np.maximum(caked, spots * step(1.0, 0.1, 1 - y)))
+        save(name, img)
+
+
 def tarp():  # Woven plastic sheet, creased from being folded: slopes in red and green, shade in blue. 2.6 m per tile
     n = 1024
     y, x = np.mgrid[0:n, 0:n] / n
@@ -378,7 +403,7 @@ if __name__ == "__main__":
     for make in (carpet, grime, wall, pipes, tarp, floor, ceiling, windows, mural, flags, signs):
         if not chosen or make.__name__ in chosen:
             make()
-    for seed, make in enumerate((ground, sky, trees, fibre, boards, props)):  # Each with its own numbers, so one can be repainted alone
-        rng = np.random.default_rng(100 + seed)
+    for seed, make in ((103, fibre), (104, boards), (105, props), (106, muddy)):  # Each with its own numbers, so one can be repainted alone
+        rng = np.random.default_rng(seed)
         if not chosen or make.__name__ in chosen:
             make()

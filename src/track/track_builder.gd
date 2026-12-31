@@ -229,27 +229,49 @@ func _add_plain_hall(track: TrackData) -> void:
 func _add_pipes(track: TrackData, stripe: Color) -> void:
 	var w: float = TrackData.BARRIER_HALF_WIDTH
 	var profile: Array = []
-	if track.has_club_props: # Seen closest, so properly round
-		for i in range(7):
-			var a: float = PI * (1.0 - i / 6.0)
-			profile.append([w * signf(cos(a)) * pow(absf(cos(a)), 0.75), PIPE_H * pow(sin(a), 0.75) if i % 6 > 0 else 0.0])
-	else:
-		profile = [[-w, 0.0], [-w, PIPE_H * 0.62], [-w * 0.55, PIPE_H], [w * 0.55, PIPE_H], [w, PIPE_H * 0.62], [w, 0.0]]
+	for i in range(7):
+		var a: float = PI * (1.0 - i / 6.0)
+		profile.append([w * signf(cos(a)) * pow(absf(cos(a)), 0.75), PIPE_H * pow(sin(a), 0.75) if i % 6 > 0 else 0.0])
+	var mud: String = "_dirt" if track.has_relief else ""
 	var ground: TrackData = track if track.has_relief else null
-	var step: float = 2.0 if ground == null else 0.5
+	var step: float = 2.0 if ground == null else 0.8
 	for strip in track.barrier_strips:
 		var is_curb: bool = strip in track.curb_strips
-		var pts: Array = _spaced(strip, false, step)
+		var pts: Array = _spaced(strip if ground == null else _bent(strip, false), false, step)
 		if is_curb and ground != null: # Tucked into the plain wall it joins, so no gap shows at the bend
 			pts.push_front(pts[0] + (pts[0] - pts[1]).normalized() * 0.02)
 			pts.append(pts[-1] + (pts[-1] - pts[-2]).normalized() * 0.02)
-		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground, track.has_club_props)
+		_part(("curb" if is_curb else "pipe") + mud).sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground, true)
 		if not track.has_club_props: # That carpet has its shade painted in
 			_shadows.shadow_line(pts, false, w, 0.10, 0.002)
-	var edge: Array = _spaced(track.get_outer_perimeter_points(), true, step)
-	_part("pipe").sweep(edge, true, profile, stripe, PIPE_TILE, ground, track.has_club_props)
+	var edge: Array = _spaced(track.get_outer_perimeter_points() if ground == null else _bent(track.get_outer_perimeter_points(), true), true, step)
+	_part("pipe" + mud).sweep(edge, true, profile, stripe, PIPE_TILE, ground, true)
 	if not track.has_club_props:
 		_shadows.shadow_line(edge, true, w, 0.10, 0.002)
+
+
+## Takes the corners of a wall round a small bend, never further than 25 mm from where it stands.
+static func _bent(raw: Array, closed: bool) -> Array:
+	var out: Array = []
+	var n: int = raw.size()
+	for i in range(n):
+		if not closed and (i == 0 or i == n - 1):
+			out.append(raw[i])
+			continue
+		var before: Vector2 = raw[(i - 1 + n) % n] - raw[i]
+		var after: Vector2 = raw[(i + 1) % n] - raw[i]
+		var turn: float = PI - absf(before.angle_to(after))
+		if turn < 0.10 or before.length() < 0.01 or after.length() < 0.01:
+			out.append(raw[i])
+			continue
+		var back: float = minf(0.025 * tan(turn * 0.5) / (1.0 / cos(minf(turn, 2.6) * 0.5) - 1.0), minf(0.22, minf(before.length(), after.length()) * 0.45))
+		var a: Vector2 = raw[i] + before.normalized() * back
+		var b: Vector2 = raw[i] + after.normalized() * back
+		var pieces: int = clampi(ceili(turn / 0.45), 1, 4)
+		for k in range(pieces + 1):
+			var t: float = float(k) / pieces
+			out.append(a.lerp(raw[i], t).lerp(raw[i].lerp(b, t), t))
+	return out
 
 
 ## Splits long runs so the light can change along them, and drops repeated points.
@@ -282,6 +304,20 @@ func _add_start_finish(track: TrackData, with_gantry: bool) -> void:
 	var gate: Dictionary = track.timing_gates[0]
 	var a: Vector2 = gate["a"]
 	var b: Vector2 = gate["b"]
+	if not with_gantry: # From wall to wall, even where the timing loop is longer
+		var on_line: Vector2 = (a + b) * 0.5
+		for p in track.centre_line:
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(p, a, b)
+			if near.distance_to(p) < 0.2:
+				on_line = near
+		var ends: Array[Vector2] = [a, b]
+		for wall in track.wall_segments:
+			for k in range(2):
+				var hit: Variant = Geometry2D.segment_intersects_segment(on_line, ends[k], wall["a"], wall["b"])
+				if hit != null:
+					ends[k] = hit
+		a = ends[0]
+		b = ends[1]
 	var mid: Vector2 = (a + b) * 0.5
 	var length: float = a.distance_to(b)
 	var angle: float = atan2(b.x - a.x, b.y - a.y)

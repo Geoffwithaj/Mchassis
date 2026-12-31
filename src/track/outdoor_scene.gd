@@ -8,7 +8,9 @@ const TREE_KINDS: Array = [ # Place on the sheet (see tools/make_outdoor_photos.
 	[Rect2(0.002, 0.004, 0.121, 0.992), 13.0, 0.345], [Rect2(0.127, 0.004, 0.121, 0.992), 12.0, 0.394], # Tall firs
 	[Rect2(0.252, 0.004, 0.121, 0.992), 7.5, 0.565], [Rect2(0.377, 0.004, 0.121, 0.992), 6.5, 0.547], # Young ones
 	[Rect2(0.502, 0.004, 0.246, 0.492), 7.5, 1.254], [Rect2(0.502, 0.504, 0.246, 0.492), 8.0, 0.984], # Leafy trees
-	[Rect2(0.752, 0.004, 0.246, 0.492), 1.7, 0.773], [Rect2(0.752, 0.504, 0.246, 0.492), 1.4, 0.899], # Bushes
+	[Rect2(0.752, 0.004, 0.121, 0.492), 1.7, 0.773], [Rect2(0.752, 0.504, 0.121, 0.492), 1.4, 0.899], # Bushes
+	[Rect2(0.877, 0.004, 0.121, 0.242), 0.1, 2.7], [Rect2(0.877, 0.254, 0.121, 0.242), 0.1, 2.7], # Long grass
+	[Rect2(0.877, 0.504, 0.121, 0.242), 0.1, 2.7], [Rect2(0.877, 0.754, 0.121, 0.242), 0.1, 2.7],
 ]
 const GROUND_SHADER := preload("res://src/render/ground.gdshader")
 const FOLIAGE_SHADER := preload("res://src/render/foliage.gdshader")
@@ -99,7 +101,7 @@ func _add_lot(mesh: GroundMesh) -> void:
 			var dz: float = _track.relief[ix + mini(iz + 1, size.y - 1) * row] - _track.relief[ix + maxi(iz - 1, 0) * row]
 			var n := Vector3(-dx * 4.5, TrackData.RELIEF_CELL * 2.0, -dz * 4.5).normalized() # Lit as if steeper, so slopes show
 			var light: float = _light(n) * (1.0 + clamp((_track.shape[at] - 0.06) * 2.0, 0.0, 0.32)) # Dry, pale crest
-			mesh.point(Vector3(p.x, _track.relief[at], p.y), light, max(_track.rough[at], _grass_at(p)), _track.worn[at], 0.0, Vector2(across[at], near_wall[at]))
+			mesh.point(Vector3(p.x, _track.relief[at], p.y), light, max(_track.rough[at], _grass_at(p)) * (1.0 - 0.42 * near_wall[at] * (0.3 + 0.7 * fposmod(sin(at * 12.9898) * 43758.5, 1.0))), _track.worn[at], 0.0, Vector2(across[at], near_wall[at]))
 	mesh.grid(0, size.x, size.y)
 
 
@@ -237,11 +239,49 @@ func _add_trees() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for c in cards:
 		_add_card(st, c[0], c[1], c[2], c[3], c[4])
+	_add_long_grass(st)
 	var mat := ShaderMaterial.new()
 	mat.shader = FOLIAGE_SHADER
 	mat.set_shader_parameter("tex", load(TrackBuilder.TEXTURES % "trees"))
 	mat.render_priority = 10
 	_show(st, mat)
+
+
+## Tufts where the mower does not reach: along the walls and the fence, and here and there further out.
+func _add_long_grass(st: SurfaceTool) -> void:
+	if _track.has_relief:
+		for w in _track.wall_segments:
+			var a: Vector2 = w["a"]
+			var b: Vector2 = w["b"]
+			var side: Vector2 = (b - a).normalized().orthogonal()
+			for _k in range(roundi(a.distance_to(b) * 2.2 + _rng.randf() - 0.5)):
+				var p: Vector2 = a.lerp(b, _rng.randf()) + side * (0.075 + absf(_rng.randfn()) * 0.05) * (1.0 if _rng.randf() < 0.5 else -1.0)
+				var clear: bool = _track.get_edge_distance(p) < -0.08 or _grows_at(p)
+				if clear:
+					_add_tuft(st, p, _rng.randf_range(0.05, 0.10), _track.get_drawn_height(p))
+	var x: float = _track.half_width + 1.9
+	var z: float = _track.half_depth + 1.7
+	for _i in range(90):
+		var along: float = _rng.randf_range(-1.0, 1.0)
+		var off: float = _rng.randfn() * 0.12
+		var p: Vector2 = [Vector2(-x + off, along * z), Vector2(x + off, along * z), Vector2(along * x, -z + off)][_rng.randi() % 3]
+		_add_tuft(st, p, _rng.randf_range(0.10, 0.24), 0.0)
+	for _i in range(90):
+		var a: float = _rng.randf() * TAU
+		var p: Vector2 = Vector2(cos(a), sin(a)) * _rng.randf_range(10.0, 27.0)
+		if _is_free(p, -2.0):
+			_add_tuft(st, p, _rng.randf_range(0.12, 0.34), 0.0)
+
+
+func _grows_at(p: Vector2) -> bool:
+	var at := Vector2i(((p - _track.relief_origin) / TrackData.RELIEF_CELL).round())
+	if at.x < 0 or at.y < 0 or at.x >= _track.relief_size.x or at.y >= _track.relief_size.y:
+		return false
+	return _track.rough[at.y * _track.relief_size.x + at.x] > 0.8
+
+
+func _add_tuft(st: SurfaceTool, p: Vector2, tall: float, y: float) -> void:
+	_add_card(st, p, tall, _rng.randi_range(8, 11), _rng.randf_range(0.62, 0.88), _rng.randf() < 0.5, y - 0.008)
 
 
 func _is_free(p: Vector2, room: float) -> bool:
@@ -254,7 +294,7 @@ func _is_free(p: Vector2, room: float) -> bool:
 	return p.y < 0.0 or absf(p.x) > 7.0 + room or p.y > 20.0 # Way to the stand
 
 
-func _add_card(st: SurfaceTool, p: Vector2, tall: float, kind: int, light: float, mirror: bool) -> void:
+func _add_card(st: SurfaceTool, p: Vector2, tall: float, kind: int, light: float, mirror: bool, y: float = -0.05) -> void:
 	var on_sheet: Rect2 = TREE_KINDS[kind][0]
 	var half: float = tall * TREE_KINDS[kind][2] * 0.5
 	var c := Color(light, light, light) / 1.6
@@ -263,7 +303,7 @@ func _add_card(st: SurfaceTool, p: Vector2, tall: float, kind: int, light: float
 		st.set_color(c)
 		st.set_uv(on_sheet.position + on_sheet.size * Vector2(0.5 + corner.x * (-0.5 if mirror else 0.5), 1.0 - corner.y))
 		st.set_uv2(Vector2(corner.x * half, corner.y * tall))
-		st.add_vertex(Vector3(p.x, -0.05, p.y))
+		st.add_vertex(Vector3(p.x, y, p.y))
 
 
 # --- Fence, tents and vans ---
