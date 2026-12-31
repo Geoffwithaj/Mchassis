@@ -145,7 +145,7 @@ static func _solve_axle(state: VehicleState, left: int, oil_cst: float, preload_
 		#   1k cSt   -> 0.00012 (very open: inside tire spins up freely on hard corner exit)
 		#   5k cSt   -> 0.00040 (light oil)
 		#   100k cSt -> 0.0040  (classic M-05 club oil)
-		#   300k cSt -> 0.0092  (M-07 carpet oil)
+		#   300k cSt -> 0.0092
 		#   500k cSt -> 0.0138  (heavy lock)
 		#   1M cSt   -> 0.0235  (putty / near-spool)
 		var c_oil: float = 0.00012 * pow(max(oil_cst, 500.0) / 1000.0, 0.765)

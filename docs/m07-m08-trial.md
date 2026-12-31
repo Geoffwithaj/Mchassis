@@ -1,6 +1,6 @@
 # M-07, M-08 and M-06 trial
 
-December 31, 2026. On top of main 0154cb9. **No car has been changed**; these are suggested starting setups for the owner to decide on. Reasons: the owner said the M-07 "doesnt seem to want to turn", and has heard that the two cars are very closely matched with a good driver.
+December 31, 2026. On top of main 0154cb9. **The M-07 and M-08 suggestions are in, approved by the owner.** The M-06 is unchanged. Reasons: the owner said the M-07 "doesnt seem to want to turn", and has heard that the two cars are very closely matched with a good driver.
 
 ## Suggested
 
@@ -31,14 +31,14 @@ Both on 24T, 50% sauce, flat carpet. "Floored" is the corner radius 0.25 s after
 
 | Oil, cSt | Lap | Held g | Floored |
 |---|---|---|---|
-| 300,000 (now) | 13.34 s | 1.46 | 2.64 m |
+| 300,000 (before) | 13.34 s | 1.46 | 2.64 m |
 | 100,000 | 13.34 | 1.45 | 2.69 |
 | 30,000 | 13.37 | 1.44 | 2.54 |
 | 10,000 | 13.43 | 1.42 | 1.84 |
 
 - Only 10,000 clearly helps on power. It costs 0.7% in lap time, which is within the test's noise (about 1%).
 - It doesn't cure all the push: the steady corner is unchanged. It didn't change where the car rolls either, steady or on throttle at 60% steering.
-- The MG EVO and CK-M07R copy the M-07's oil, so they need their own value if they should stay at 300,000.
+- The MG EVO and CK-M07R copy the M-07's oil, so they changed with it.
 
 ## Why the M-08 was slow
 

@@ -14,7 +14,7 @@ The +2% F1 front tires suit the 3/4 width. At full width they make the X1 spin f
 |---|---|---|
 | M-05, M-07 | 1/4 to 1/2 | 1/2 |
 | M-06 | 1/2 to 3/4, 1/2 if the tail is loose | 1/2 |
-| M-08 | none, or 1/4 to 1/2 | 1/4 |
+| M-08 | none, or 1/4 to 1/2 | 1/2 (was 1/4 until December 31, 2026) |
 | AWD touring cars | 1/2 to 3/4 | 3/4 |
 | Formula 1 | 1/2 to 3/4 | 3/4 |
 | MG EVO, CK-M07R, FWD touring | not given | 1/2, **assumed** from the M-07 |

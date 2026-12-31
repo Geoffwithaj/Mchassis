@@ -13,10 +13,10 @@ const USER_SETUP_PATH := "user://m_chassis_setup.json"
 const DIFF_OIL_OPTIONS: Array = [
 	{"label": "1,000 cSt (Very Open)", "cst": 1000.0, "spool": false},
 	{"label": "5,000 cSt (Light Oil)", "cst": 5000.0, "spool": false},
-	{"label": "10,000 cSt (Touring Rear Gear Diff)", "cst": 10000.0, "spool": false},
+	{"label": "10,000 cSt (Touring Rear, M-07 Front)", "cst": 10000.0, "spool": false},
 	{"label": "30,000 cSt (Medium)", "cst": 30000.0, "spool": false},
 	{"label": "100,000 cSt (Thick / M-05 Club)", "cst": 100000.0, "spool": false},
-	{"label": "300,000 cSt (Heavy / M-07 Carpet)", "cst": 300000.0, "spool": false},
+	{"label": "300,000 cSt (Heavy)", "cst": 300000.0, "spool": false},
 	{"label": "500,000 cSt (Very Heavy)", "cst": 500000.0, "spool": false},
 	{"label": "1,000,000 cSt (Diff Putty)", "cst": 1000000.0, "spool": false},
 	{"label": "Locked Spool (Solid Axle)", "cst": 2500000.0, "spool": true}

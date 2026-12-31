@@ -23,7 +23,8 @@ From the owner's experience at the club. This matters more than any single numbe
 - The M-07 is much more drivable. The M-05 is harder to set up, slips more and traction rolls more.
 - The owner's M-05 either pushed a lot in corners or rolled. When the sauce worked well it rolled; when it didn't, it slid.
 - Everyone glues sidewalls and typically uses sauce, so glue is on by default and sauce starts at 50%.
-- The front tires are sauced over part of their width, from the inside edge. Starting widths come from the owner's ranges (`docs/sauce-width-cars.md`): M-05, M-06 and M-07 1/2, M-08 1/4, AWD touring and Formula 1 3/4. The owner thinks their M-05 rolled with the full width sauced. **Figures below without a width were measured at full width.**
+- The M-07, MG EVO and CK-M07R start with 10,000 cSt front diff oil, from a handling guide the owner supplied (it lists no sources). The M-08 starts with no front anti-roll bar, which is a judgement. Reasons and results: `docs/m07-m08-trial.md`. **M-07 and M-08 figures below are from before this.**
+- The front tires are sauced over part of their width, from the inside edge. Starting widths come from the owner's ranges (`docs/sauce-width-cars.md`): M-05, M-06, M-07 and M-08 1/2, AWD touring and Formula 1 3/4. The owner thinks their M-05 rolled with the full width sauced. **Figures below without a width were measured at full width.**
 - Published reports on M-05 against M-07 lap times are split, so the M-05 is not slowed artificially. It should be harder to drive, not simply slower.
 
 **Touring, USGT and Formula 1** should not traction roll in normal hard driving. In the owner's words: "Traction roll should be a thing on the m chassis, but doesn't seem as common on the others." At the limit they should mostly push or slide; rolling should be rare, not impossible.
