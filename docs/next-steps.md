@@ -1,5 +1,32 @@
 # Next steps
 
+## 0. Release plan (from December 31, 2026)
+
+The owner: "Let's push releases less often. I'd prefer to plan updates, test concepts, then build."
+
+1. **Plan:** agree with the owner what an update is for and what goes in it.
+2. **Test concepts** with scripts first. A trial app only when the owner needs to feel the difference.
+3. **Build** one release from what worked, with every check run on the finished version.
+
+**Current app: MRC 2.2** (edba7a1 on the `-polish` branch). `main` still holds the version from before the visual rework. The owner hasn't been asked for a final yes to merging, only told it is the next step.
+
+**Next release: Tires**
+
+| Part | State |
+|---|---|
+| Rear sauce width setting | Approved. Goes in this release |
+| New tire model, Minis: strips across the width, squash, sidewall bend, glue, realistic weight height | Concept test (`-tireroll` branch) |
+| Insert choice (soft, medium, hard), front and rear, and compounds from the same physics | After the concept works |
+| Same model for touring, USGT, FWD and F1 | A later release, once the owner likes the Minis |
+
+Decided: no tire wear. "Yeah, wear isn't interesting."
+
+Real measurements that would help: how far a mounted tire squashes at 330 g and 660 g on a kitchen scale, and the angle at which a race-ready M-05 tips on a board.
+
+Waiting on the owner's drive in 2.2: reverse on X, FPS in Chase on asphalt and dirt, car size in Stand wide, the WRX's nose, and how readily the M-05 and M-06 roll.
+
+The browser version needs its data split before it can be updated: the game is now larger than the page's 32 MB limit per file.
+
 Saved December 30, 2026, for the next work session. Nothing here has been started unless it says so.
 
 ## 1. Sauce per axle and by width
@@ -27,7 +54,7 @@ Idea: keep "how well it works" as one slider, and add a front width choice (none
 - Character trial: give each car the feel owners describe. Leave chassis flex out (trial on the `-flex` branch).
 - M-05 and M-06 should be "far more likely to roll" than the M-07 and M-08. In a steady corner they now roll from 60% sauce, the others from 80%. The owner hasn't yet said whether to change this.
 - The FWD touring car is 5% behind Touring Stock; the club shows 12%.
-- Reword the orange "Inside Wheel Lift (Traction Roll Limit)" alert. It shows when any one wheel is nearly unloaded, not when the car is about to go over.
+- Done in 2.1: the orange "Inside Wheel Lift" alert is now a small mark that shows only on two wheels.
 - Tilt test and circle test at the club would replace the biggest guesses.
 
 ## 3. Rally (started December 31, 2026)
