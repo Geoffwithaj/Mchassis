@@ -1,6 +1,8 @@
 class_name RCCarNode
 extends Node3D
 
+const SHADOW_SHADER: Shader = preload("res://src/car/car_shadow.gdshader")
+
 ## Procedural 3D visual representation of the M-Chassis / 1:10 FWD RC car.
 ## Automatically rebuilds proportions when switching chassis, wheelbase (S/M/L),
 ## or tire diameter (60D vs 55D vs 63mm), and animates wheel spin, steering,
@@ -9,8 +11,16 @@ extends Node3D
 var _body_root: Node3D
 var _wheel_pivots: Array[Node3D] = []
 var _wheel_spinners: Array[Node3D] = []
-var _brake_lights: Array[MeshInstance3D] = []
-var _shell_mat: ShaderMaterial
+var _shell_mat: ShaderMaterial # Null for formula cars
+var _part_mat: ShaderMaterial
+
+var _shadow: MeshInstance3D
+var _look: Array = [] # Body and paint on show, to tell a fresh car from a setup change
+var _dirt: float = 0.0
+var _dirt_at := Vector3.ZERO
+
+## The track, for the ground height under the shadow. Without one the ground is taken as flat.
+var track: TrackData = null
 
 # Procedural electric motor whine synthesizer
 var _audio_player: AudioStreamPlayer
@@ -41,7 +51,6 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 		_body_root.queue_free()
 	_wheel_pivots.clear()
 	_wheel_spinners.clear()
-	_brake_lights.clear()
 
 	_body_root = Node3D.new()
 	_body_root.name = "CarVisualRoot"
@@ -51,7 +60,8 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 	var shell_info: Dictionary = BodyBuilder.build_body_shell(_body_root, cfg)
 	_shell_mat = shell_info["material"]
 
-	MeshBatcher.merge_children(_body_root, shell_info["shell"])
+	_part_mat = CarMesh.make_material()
+	CarMesh.merge(_body_root, _part_mat, shell_info["shell"])
 
 	# 2. Build the 4 Detailed 5-Spoke Wheels (accurately sized to 60D / 55D / 63mm!)
 	var tw: float = cfg.get_track_width_m()
@@ -76,7 +86,75 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 		_wheel_spinners.append(spinner)
 
 		BodyBuilder.build_wheel_mesh(spinner, cfg, i < 2)
-		MeshBatcher.merge_children(spinner)
+		CarMesh.merge(spinner, _part_mat)
+
+
+	_build_shadow(cfg)
+	var look: Array = [cfg.chassis_id, cfg.body_style, cfg.body_color_id]
+	set_dirt(_dirt if look == _look else 0.0)
+	_look = look
+	_set_light("outdoor", 1.0 if cfg.surface_id == "outdoor_asphalt" or cfg.surface_data.has("loose") else 0.0)
+
+
+## How dirty the car is, from 0 to 1.
+func set_dirt(amount: float) -> void:
+	_dirt = amount
+	_set_light("dirt", amount)
+
+
+func _set_light(param: String, value: float) -> void:
+	_part_mat.set_shader_parameter(param, value)
+	if _shell_mat != null:
+		_shell_mat.set_shader_parameter(param, value)
+
+
+func _build_shadow(cfg: ChassisConfig) -> void:
+	if _shadow == null:
+		_shadow = MeshInstance3D.new()
+		_shadow.mesh = PlaneMesh.new()
+		_shadow.mesh.size = Vector2(0.30, 0.56)
+		var mat := ShaderMaterial.new()
+		mat.shader = SHADOW_SHADER
+		_shadow.material_override = mat
+		_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_shadow.top_level = true
+		add_child(_shadow)
+	var front: float = -cfg.get_front_axle_dist_m()
+	var rear: float = cfg.get_rear_axle_dist_m()
+	var half_t: float = cfg.get_track_width_m() * 0.5
+	var formula: bool = _shell_mat == null
+	_shadow.material_override.set_shader_parameter("body", Vector4(half_t * 0.55 if formula else half_t + 0.012, (rear - front) * 0.5 + 0.075, (rear + front) * 0.5, 0.030))
+	_shadow.material_override.set_shader_parameter("wheels", Vector4(half_t, front, rear, cfg.get_tire_width_m(false) * 0.5))
+
+
+## Lays the shadow on the ground below the car. It fades and spreads as the car leaves the ground.
+func _place_shadow(cfg: ChassisConfig) -> void:
+	var at: Vector3 = global_position
+	var n := Vector3.UP
+	var ground: float = 0.0
+	if track != null and track.has_relief:
+		ground = track.get_drawn_height(Vector2(at.x, at.z))
+		n = track.ground_normal
+	var ahead: Vector3 = -global_basis.z - n * n.dot(-global_basis.z)
+	if ahead.length_squared() < 0.01: # Standing on its nose
+		ahead = global_basis.y - n * n.dot(global_basis.y)
+	ahead = ahead.normalized()
+	var gap: float = max(at.y - ground - cfg.get_cg_height_m() - 0.006, 0.0)
+	var spread: float = 1.0 + min(gap * 1.5, 0.5)
+	_shadow.global_transform = Transform3D(Basis(ahead.cross(n) * spread, n, -ahead * spread), Vector3(at.x, ground, at.z) + n * (0.0025 if n == Vector3.UP else 0.008))
+	_shadow.material_override.set_shader_parameter("strength", 1.0 / (1.0 + gap * 9.0))
+
+
+## Loose dirt sticks to a moving car. Three laps or so make it properly dirty.
+func _gather_dirt(cfg: ChassisConfig) -> void:
+	var moved: float = global_position.distance_to(_dirt_at)
+	if not cfg.surface_data.has("loose"):
+		if _dirt > 0.0:
+			set_dirt(0.0)
+	elif moved > 0.5:
+		if moved < 2.0 and _dirt < 1.0: # Not when the car was picked up and put down elsewhere
+			set_dirt(min(_dirt + moved / 350.0, 1.0))
+		_dirt_at = global_position
 
 
 func sync_from_state(state: VehicleState, cfg: ChassisConfig) -> void:
@@ -107,6 +185,8 @@ func sync_from_state(state: VehicleState, cfg: ChassisConfig) -> void:
 		var braking: bool = state.esc_output < -0.05 or (abs(state.esc_output) < 0.05 and state.speed_mps > 2.0 and cfg.esc_drag_brake > 0.08)
 		_shell_mat.set_shader_parameter("brake_glow", 3.2 if braking else 0.5)
 
+	_place_shadow(cfg)
+	_gather_dirt(cfg)
 	_update_motor_audio(state, cfg)
 
 
