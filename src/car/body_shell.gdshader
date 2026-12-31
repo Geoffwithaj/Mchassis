@@ -277,7 +277,7 @@ void fragment() {
 	vec3 n = normalize(normalize(world_normal) + car_up * tilt);
 	vec3 c;
 	if (FRONT_FACING) {
-		c = light_car(lin, n, normalize(CAMERA_POSITION_WORLD - world_pos), gloss * (1.0 - pane * 0.35) * (1.0 - mud * 0.9), metal * (1.0 - pane) * (1.0 - mud), occ) + glow * (1.0 - mud * 0.6);
+		c = light_car(lin, n, normalize(CAMERA_POSITION_WORLD - world_pos), gloss * (1.0 - pane * 0.35) * (1.0 - mud * 0.9), metal * (1.0 - pane) * (1.0 - mud), occ, 1.0 - pane) + glow * (1.0 - mud * 0.6);
 	} else { // Inside of the shell, seen through the arches
 		c = vec3(0.004);
 	}

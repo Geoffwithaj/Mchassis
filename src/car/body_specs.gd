@@ -8,6 +8,7 @@ extends RefCounted
 ##   round    [nose, tail] edge radius              scale  real mm per model mm (the wheelbase is stretched to fit)
 ##   fits_mm  chassis wheelbase the RC body is sold for
 ##   parts    pieces standing proud of the shell, see BodyBuilder._add_parts()
+##   A body with files in src/car/baked is drawn from those instead: tools/car_bake makes them from these numbers
 ##   decals   [face, x or z, y or z, half w, half h, corner radius, kind, outline width]
 
 const FRONT := 0
@@ -70,7 +71,7 @@ const ALL := {
 			[REAR, 0, 725, 210, 52, 8, WHITE, 0], [REAR, 0, 590, 720, 3, 2, GAP, 0],
 			[TOP, 0, -140, 640, 570, 60, GAP, 3], [SIDE, 1410, 800, 55, 16, 8, BLACK, 0], [TOP, 0, 1290, 300, 160, 40, GAP, 3]
 		],
-		"name": "Honda CR-X", "rim": "tri", "parts": [["mirrors", 760, 930, "paint"], ["blade", 2890, 1000, 660, 150, 4, "paint"]]
+		"name": "Honda CR-X", "rim": "tri", "parts": [["mirrors", 760, 930, "paint"]]
 	},
 	"mazda_miata": {
 		"wheelbase": 2266.0, "fits_mm": 225.0, "scale": 10.2, "sill": 165.0, "tumble": 0.5, "inset": 0.0, "crown": 34.0, "corner": 70.0,

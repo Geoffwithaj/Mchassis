@@ -32,6 +32,8 @@ const PAINT_COLORS := {
 	"deep_blue": {"name": "Deep Rally Blue, gold wheels", "main": Color(0.03, 0.16, 0.58), "accent": Color(0.93, 0.94, 0.96), "rim": Color(0.83, 0.62, 0.20)}
 }
 
+const BAKED := "res://src/car/baked/%s_%s"
+const BAKED_SHADER: Shader = preload("res://src/car/body_baked.gdshader")
 const SHELL_SHADER: Shader = preload("res://src/car/body_shell.gdshader")
 
 # Points per half cross-section: lower side, cabin side, roof corner, roof / hood
@@ -76,6 +78,9 @@ static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 	var map := ShellMap.new(spec, cfg)
 	var paint: Dictionary = get_paint(cfg.body_color_id)
 
+	if ResourceLoader.exists(BAKED % [style, "shell.res"]):
+		return _build_baked(parent, cfg, style, spec, map, paint)
+
 	var key: Array = [style, map.to_key()]
 	if _mesh_cache.get("key") != key:
 		_mesh_cache = {"key": key, "mesh": _build_shell_mesh(spec, map)}
@@ -93,6 +98,63 @@ static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 
 	_add_parts(body, spec, map, paint)
 	return {"shell": shell, "material": mat}
+
+
+## A body made by tools/car_bake: a finer shell with its colours, relief and soft shading in textures.
+static func _build_baked(parent: Node3D, cfg: ChassisConfig, style: String, spec: Dictionary, map: ShellMap, paint: Dictionary) -> Dictionary:
+	var key: Array = [style, map.to_key()]
+	if _mesh_cache.get("key") != key:
+		_mesh_cache = {"key": key, "mesh": _fit_baked(load(BAKED % [style, "shell.res"]), map)}
+	var body := Node3D.new()
+	body.position = Vector3(0.0, -cfg.get_cg_height_m(), -cfg.get_front_axle_dist_m())
+	parent.add_child(body)
+	var shell := MeshInstance3D.new()
+	shell.mesh = _mesh_cache["mesh"]
+	var mat := ShaderMaterial.new()
+	mat.shader = BAKED_SHADER
+	for part in ["color", "finish", "relief"]:
+		mat.set_shader_parameter(part + "_map", load(BAKED % [style, part + ".png"]))
+	for part in [["paint", paint["main"]], ["accent", paint["accent"]]]:
+		mat.set_shader_parameter(part[0], Vector3(part[1].r, part[1].g, part[1].b))
+	mat.set_shader_parameter("plate", load(BAKED % [style, "shell.res"]).get_meta("plate"))
+	mat.set_shader_parameter("arches", Vector4(0.0, map.wb, map.arch_radius, map.axle_y))
+	var mid: float = map.wheelbase * 0.45
+	mat.set_shader_parameter("cabin", Vector4(map.z(lerp(float(spec["front_glass"][0]), float(spec["front_glass"][1]), 0.35)), map.z(spec["rear_glass"][0]), map.y(map.curve("belt", mid, 60.0) + 40.0), map.y(map.curve("top", mid, 28.0) - 90.0)))
+	mat.set_shader_parameter("half_width", map.curve("width", mid, 90.0) * map.kx)
+	shell.material_override = mat
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(shell)
+	_add_parts(body, spec, map, paint)
+	return {"shell": shell, "material": mat}
+
+
+## Stretches a baked right half to the chassis and mirrors it.
+static func _fit_baked(source: ArrayMesh, map: ShellMap) -> ArrayMesh:
+	var arrays: Array = source.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var half: int = verts.size()
+	for i in range(half):
+		var p: Vector3 = verts[i]
+		verts[i] = Vector3(p.x * map.kx, p.y * map.k, map.z(p.z))
+	var flip := Transform3D(Basis.from_scale(Vector3(-1.0, 1.0, 1.0)), Vector3.ZERO)
+	verts.append_array(flip * verts)
+	normals.append_array(flip * normals)
+	uv.append_array(uv)
+	var count: int = indices.size()
+	for i in range(0, count, 3):
+		indices.append_array([indices[i] + half, indices[i + 2] + half, indices[i + 1] + half])
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = normals
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return mesh
 
 
 ## Converts real-car millimetres to shell space (metres, origin on the ground under the front axle), stretching between the axles to the chassis wheelbase.
@@ -450,31 +512,78 @@ static func _make_material(col: Color, rough: float, metal: float) -> StandardMa
 
 static func _add_mirrors(parent: Node3D, map: ShellMap, zr: float, yr: float, mat: Material) -> void:
 	var x: float = _section(map, zr)[N_LOWER - 1].x
+	var face_mat := _make_material(Color(0.42, 0.46, 0.50), 0.08, 0.9)
 	for side in [-1.0, 1.0]:
+		var at: Vector3 = map.at(side * x, yr, zr) + Vector3(side * 0.0045, 0.0005, 0.0)
 		var pod := MeshInstance3D.new()
 		var sm := SphereMesh.new()
-		sm.radius = 0.0065
-		sm.height = 0.0085
+		sm.radius = 1.0
+		sm.height = 2.0
 		sm.radial_segments = 14
-		sm.rings = 7
-		pod.mesh = sm
-		pod.position = map.at(side * x, yr, zr) + Vector3(side * 0.004, 0.0, 0.0)
+		sm.rings = 8
+		# A rounded box: flat at the back where the glass sits, rounded in front
+		var a: Array = sm.get_mesh_arrays()
+		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for i in range(verts.size()):
+			var p: Vector3 = verts[i]
+			var q := Vector3(signf(p.x) * pow(absf(p.x), 0.6), signf(p.y) * pow(absf(p.y), 0.6), minf(p.z, 0.35))
+			normals[i] = (Vector3(p.x, p.y, p.z * 1.6) if p.z < 0.35 else Vector3.BACK).normalized()
+			verts[i] = q * Vector3(0.0068, 0.0043, 0.0062)
+		a[Mesh.ARRAY_VERTEX] = verts
+		a[Mesh.ARRAY_NORMAL] = normals
+		pod.mesh = ArrayMesh.new()
+		pod.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		pod.position = at
+		pod.rotation.y = -side * 0.12
 		pod.material_override = mat
 		parent.add_child(pod)
+		parent.add_child(_make_box(Vector3(0.0106, 0.0062, 0.0004), at + Vector3(0.0, 0.0, 0.0023), face_mat))
+		parent.add_child(_make_box(Vector3(0.005, 0.0016, 0.004), at + Vector3(-side * 0.006, -0.0026, 0.0), mat))
 
 
 ## Wing or lip spoiler: a thin aerofoil across the car.
 static func _add_blade(parent: Node3D, map: ShellMap, zr: float, yr: float, half_x: float, chord: float, tilt_deg: float, mat: Material) -> void:
+	# Thickness and camber along the chord, as shares of it
+	const PROFILE := [[0.0, 0.0, 0.0], [0.03, 0.022, 0.018], [0.10, 0.046, 0.030], [0.25, 0.066, 0.046], [0.45, 0.066, 0.055], [0.70, 0.044, 0.045], [0.92, 0.016, 0.018], [1.0, 0.004, 0.0]]
+	var outline := PackedVector2Array() # Round the wing: over the top to the back, then underneath to the front
+	for i in range(PROFILE.size()):
+		outline.append(Vector2(PROFILE[i][0] - 0.5, PROFILE[i][1] * 0.55 - PROFILE[i][2]))
+	for i in range(PROFILE.size() - 2, 0, -1):
+		outline.append(Vector2(PROFILE[i][0] - 0.5, -PROFILE[i][1] * 0.55 - PROFILE[i][2]))
+	var size: float = chord * map.k
+	var thick: float = maxf(size, 0.016) # A small lip still has some body
+	var half: float = half_x * map.kx
+	var n: int = outline.size()
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for side in [-1.0, 1.0]:
+		for i in range(n):
+			var p: Vector2 = outline[i]
+			var along: Vector2 = outline[(i + 1) % n] - outline[posmod(i - 1, n)]
+			verts.append(Vector3(side * half, p.y * thick, p.x * size))
+			normals.append(Vector3(0.0, along.x * size, -along.y * thick).normalized() if i != PROFILE.size() - 1 else Vector3.UP)
+	for i in range(n):
+		var j: int = (i + 1) % n
+		indices.append_array([i, i + n, j, j, i + n, j + n])
+	for side in range(2): # Closed tips
+		var first: int = verts.size()
+		for i in range(n):
+			verts.append(verts[side * n + i])
+			normals.append(Vector3(side * 2.0 - 1.0, 0.0, 0.0))
+		for i in range(1, n - 1):
+			indices.append_array([first, first + i, first + i + 1])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
 	var m := MeshInstance3D.new()
-	var c := CylinderMesh.new() # Flattened below into an aerofoil-like section
-	c.top_radius = 0.5
-	c.bottom_radius = 0.5
-	c.height = 1.0
-	c.radial_segments = 20
-	c.rings = 1
-	m.mesh = c
+	m.mesh = ArrayMesh.new()
+	m.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	m.material_override = mat
-	m.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-tilt_deg)) * Basis(Vector3(0.0, 0.0032, 0.0), Vector3(half_x * 2.0 * map.kx, 0.0, 0.0), Vector3(0.0, 0.0, -chord * map.k)), map.at(0.0, yr, zr))
+	m.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-tilt_deg)), map.at(0.0, yr, zr))
 	parent.add_child(m)
 
 
@@ -602,64 +711,76 @@ const RIMS := {
 }
 
 
-## Tire and rim, turning about X. Both faces are finished, so one wheel fits either side.
-static func build_wheel_mesh(parent: Node3D, cfg: ChassisConfig, is_front: bool) -> void:
+## Tire and rim, turning about X. The finished face looks towards `side` (-1 left, 1 right).
+static func build_wheel_mesh(parent: Node3D, cfg: ChassisConfig, is_front: bool, side: float) -> void:
 	var t_rad: float = cfg.get_tire_radius_m(is_front)
-	var half_w: float = cfg.get_tire_width_m(is_front) * 0.5
+	var hw: float = cfg.get_tire_width_m(is_front) * 0.5 * side # Outward
 	var paint: Dictionary = get_paint(cfg.body_color_id)
-	var tire_mat := _make_material(Color(0.13, 0.13, 0.135), 0.82, 0.0)
+	var tire_mat := _make_material(Color(0.115, 0.115, 0.12), 0.68, 0.0)
 	tire_mat.set_meta("dirt", 1.0)
-	var wall_mat := _make_material(Color(0.20, 0.20, 0.205), 0.7, 0.0)
+	var wall_mat := _make_material(Color(0.15, 0.15, 0.155), 0.55, 0.0)
 	wall_mat.set_meta("dirt", 0.9)
-	var rim_mat := _make_material(paint["rim"], 0.28, 0.2)
-	var dark_mat := _make_material(Color(0.10, 0.10, 0.105), 0.6, 0.1)
+	var rim_mat := _make_material(paint["rim"], 0.30, 0.0)
+	var well_mat := _make_material((paint["rim"] as Color).darkened(0.72), 0.6, 0.0)
+	well_mat.set_meta("shade", 0.6)
+	var dark_mat := _make_material(Color(0.06, 0.06, 0.065), 0.6, 0.0)
 	dark_mat.set_meta("shade", 0.5)
-	var nut_mat := _make_material(Color(0.35, 0.37, 0.42), 0.3, 0.7)
+	var nut_mat := _make_material(Color(0.50, 0.55, 0.64), 0.2, 0.9)
 
 	# Taller sidewall on 60D than on low-profile tires
 	var rim: float = t_rad * (0.68 if t_rad > 0.0285 else 0.78)
 	var blocks: bool = cfg.front_tire_data.get("no_prep", false)
 	var tread: float = t_rad - (0.0022 if blocks else 0.0)
-	_add_lathe(parent, [[-half_w * 0.9, tread * 0.965], [-half_w * 0.72, tread], [half_w * 0.72, tread], [half_w * 0.9, tread * 0.965]], tire_mat)
-	for side in [-1.0, 1.0]: # Sidewall, with a raised ring to catch the light
-		var ring: float = lerp(rim, t_rad, 0.5)
-		_add_lathe(parent, [[side * half_w * 0.9, tread * 0.965], [side * half_w, lerp(rim, t_rad, 0.66)], [side * half_w * 0.985, ring + 0.0006]], tire_mat)
-		_add_lathe(parent, [[side * half_w * 0.985, ring + 0.0006], [side * half_w * 1.015, ring], [side * half_w * 0.985, ring - 0.0006]], wall_mat)
-		_add_lathe(parent, [[side * half_w * 0.985, ring - 0.0006], [side * half_w * 0.98, rim * 1.08], [side * half_w * 0.86, rim]], tire_mat)
+	var wall: float = tread - rim
+	# One rounded carcass from bead to bead, bulging a little past the rim
+	var carcass: Array = [[-0.80, rim], [-0.95, rim + wall * 0.16], [-1.02, rim + wall * 0.42], [-1.0, rim + wall * 0.68], [-0.92, tread - wall * 0.09], [-0.80, tread - 0.0003], [0.0, tread], [0.80, tread - 0.0003], [0.92, tread - wall * 0.09], [1.0, rim + wall * 0.68], [1.02, rim + wall * 0.42], [0.95, rim + wall * 0.16], [0.80, rim]]
+	_add_lathe(parent, carcass.map(func(p): return [p[0] * hw, p[1]]), tire_mat, 36)
+	_add_lathe(parent, [[hw * 1.012, rim + wall * 0.62], [hw * 1.05, rim + wall * 0.57], [hw * 1.05, rim + wall * 0.53], [hw * 1.015, rim + wall * 0.48]], wall_mat, 36) # Raised ring on the sidewall
 	if blocks:
-		_add_tread_blocks(parent, half_w, tread, t_rad, wall_mat)
-	_add_lathe(parent, [[-half_w * 0.35, 0.0], [-half_w * 0.35, rim]], dark_mat)
-	_add_lathe(parent, [[half_w * 0.35, 0.0], [half_w * 0.35, rim]], dark_mat)
+		_add_tread_blocks(parent, absf(hw), tread, t_rad, wall_mat)
+	_add_lathe(parent, [[-hw * 0.55, 0.0], [-hw * 0.55, rim]], dark_mat, 24)
 
+	# Barrel and rolled lip
+	_add_lathe(parent, [[hw * 0.10, rim * 0.80], [hw * 0.62, rim * 0.87], [hw * 0.80, rim * 0.90]], well_mat)
+	_add_lathe(parent, [[hw * 0.80, rim * 0.90], [hw * 0.96, rim * 0.925], [hw * 1.0, rim * 0.95], [hw * 0.99, rim * 0.985], [hw * 0.90, rim * 1.005]], rim_mat)
+	_add_lathe(parent, [[hw * 0.10, 0.0], [hw * 0.10, rim * 0.80]], dark_mat, 24)
 	var design: Array = RIMS[BodySpecs.get_spec(resolve_body(cfg.body_style))["rim"]]
-	for side in [-1.0, 1.0]:
-		# Rolled lip and barrel
-		_add_lathe(parent, [[side * half_w * 0.86, rim * 1.01], [side * half_w * 0.95, rim * 0.985], [side * half_w * 0.93, rim * 0.92], [side * half_w * 0.35, rim * 0.88]], rim_mat)
-		var spokes := SurfaceTool.new()
-		spokes.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var x_hub: float = side * half_w * 0.72
-		var x_rim: float = side * half_w * 0.84
-		for i in range(design[0]):
-			var ang: float = TAU * float(i) / float(design[0])
-			var out := Vector3(0.0, cos(ang), sin(ang))
-			var across := Vector3(0.0, -sin(ang), cos(ang))
-			var back := Vector3(-side * half_w * 0.22, 0.0, 0.0)
-			var a: Vector3 = out * rim * 0.14 - across * rim * float(design[1]) + Vector3(x_hub, 0.0, 0.0)
-			var b: Vector3 = out * rim * 0.14 + across * rim * float(design[1]) + Vector3(x_hub, 0.0, 0.0)
-			var c: Vector3 = out * rim * 0.93 + across * rim * float(design[2]) + Vector3(x_rim, 0.0, 0.0)
-			var d: Vector3 = out * rim * 0.93 - across * rim * float(design[2]) + Vector3(x_rim, 0.0, 0.0)
-			for q in [[a, b, c, d], [a, d, d + back, a + back], [b + back, c + back, c, b]]:
-				if side > 0.0:
-					_add_quad(spokes, q[3], q[2], q[1], q[0])
-				else:
-					_add_quad(spokes, q[0], q[1], q[2], q[3])
-		spokes.generate_normals()
+	var spokes := SurfaceTool.new()
+	var walls := SurfaceTool.new()
+	spokes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(design[0]):
+		var ang: float = TAU * float(i) / float(design[0])
+		var out := Vector3(0.0, cos(ang), sin(ang))
+		var across := Vector3(0.0, -sin(ang), cos(ang)) * side
+		# Stations from hub to rim: radius, half width, height of the face. Dished towards the hub, with bevelled edges
+		var rows: Array = []
+		for st in [[0.12, design[1], 0.80], [0.50, lerp(float(design[1]), float(design[2]), 0.55), 0.78], [0.92, design[2], 0.90]]:
+			var mid: Vector3 = out * rim * float(st[0])
+			var w: float = rim * float(st[1])
+			var bevel: float = minf(w * 0.38, rim * 0.035)
+			var up := Vector3(hw * float(st[2]), 0.0, 0.0)
+			var low := Vector3(hw * (float(st[2]) - 0.10), 0.0, 0.0)
+			var deep := Vector3(hw * 0.30, 0.0, 0.0)
+			rows.append([mid - across * w + deep, mid - across * w + low, mid - across * (w - bevel) + up, mid + across * (w - bevel) + up, mid + across * w + low, mid + across * w + deep])
+		for k in range(2):
+			for q in range(5):
+				_add_quad(walls if q in [0, 4] else spokes, rows[k][q], rows[k][q + 1], rows[k + 1][q + 1], rows[k + 1][q])
+	for part in [[spokes, rim_mat], [walls, _shaded(rim_mat, 0.62)]]:
+		part[0].generate_normals()
 		var m := MeshInstance3D.new()
-		m.mesh = spokes.commit()
-		m.material_override = rim_mat
+		m.mesh = part[0].commit()
+		m.material_override = part[1]
 		parent.add_child(m)
-		_add_lathe(parent, [[side * half_w * 0.6, rim * 0.27], [side * half_w * 0.8, rim * 0.25], [side * half_w * 0.8, 0.0]], rim_mat)
-		_add_lathe(parent, [[side * half_w * 0.8, rim * 0.13], [side * half_w * 1.0, rim * 0.12], [side * half_w * 1.0, 0.0]], nut_mat, 6)
+	_add_lathe(parent, [[hw * 0.4, rim * 0.29], [hw * 0.80, rim * 0.27], [hw * 0.86, rim * 0.24], [hw * 0.86, rim * 0.17], [hw * 0.74, rim * 0.16], [hw * 0.74, 0.0]], rim_mat, 20)
+	_add_lathe(parent, [[hw * 0.74, 0.0036], [hw * 0.98, 0.0036], [hw * 1.03, 0.0031], [hw * 1.03, 0.0017]], nut_mat, 6)
+	_add_lathe(parent, [[hw * 0.95, 0.0017], [hw * 1.10, 0.0016], [hw * 1.10, 0.0]], dark_mat, 8) # End of the axle
+
+
+static func _shaded(mat: StandardMaterial3D, shade: float) -> StandardMaterial3D:
+	var out: StandardMaterial3D = mat.duplicate()
+	out.set_meta("shade", shade)
+	return out
 
 
 ## Rows of rubber blocks round a dirt tire, each row set half a step on from the last.

@@ -2,6 +2,7 @@ class_name RCCarNode
 extends Node3D
 
 const SHADOW_SHADER: Shader = preload("res://src/car/car_shadow.gdshader")
+const ROOMS: Array[Texture2D] = [preload("res://src/car/baked/room_hall.png"), preload("res://src/car/baked/room_sky.png")]
 
 ## Procedural 3D visual representation of the M-Chassis / 1:10 FWD RC car.
 ## Automatically rebuilds proportions when switching chassis, wheelbase (S/M/L),
@@ -62,7 +63,7 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 		pivot.add_child(spinner)
 		_wheel_spinners.append(spinner)
 
-		BodyBuilder.build_wheel_mesh(spinner, cfg, i < 2)
+		BodyBuilder.build_wheel_mesh(spinner, cfg, i < 2, -1.0 if i % 2 == 0 else 1.0)
 		CarMesh.merge(spinner, _part_mat)
 
 
@@ -70,7 +71,9 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 	var look: Array = [cfg.chassis_id, cfg.body_style, cfg.body_color_id]
 	set_dirt(_dirt if look == _look else 0.0)
 	_look = look
-	_set_light("outdoor", 1.0 if cfg.surface_id == "outdoor_asphalt" or cfg.surface_data.has("loose") else 0.0)
+	var outdoor: bool = cfg.surface_id == "outdoor_asphalt" or cfg.surface_data.has("loose")
+	_set_light("outdoor", 1.0 if outdoor else 0.0)
+	_set_light("room", ROOMS[int(outdoor)])
 
 
 ## How dirty the car is, from 0 to 1.
@@ -79,7 +82,7 @@ func set_dirt(amount: float) -> void:
 	_set_light("dirt", amount)
 
 
-func _set_light(param: String, value: float) -> void:
+func _set_light(param: String, value: Variant) -> void:
 	_part_mat.set_shader_parameter(param, value)
 	if _shell_mat != null:
 		_shell_mat.set_shader_parameter(param, value)

@@ -23,7 +23,7 @@ void fragment() {
 		col = mix(col, DIRT_COLOR, mud * 0.85);
 	}
 	vec3 n = normalize(world_normal);
-	vec3 c = light_car(col, FRONT_FACING ? n : -n, normalize(CAMERA_POSITION_WORLD - world_pos), UV.x * (1.0 - mud * 0.9), UV.y * (1.0 - mud), UV2.x);
+	vec3 c = light_car(col, FRONT_FACING ? n : -n, normalize(CAMERA_POSITION_WORLD - world_pos), UV.x * (1.0 - mud * 0.9), UV.y * (1.0 - mud), UV2.x, 0.0);
 	c = to_screen(c + col * COLOR.a * 1.5);
 	if (OUTPUT_IS_SRGB) { c = pow(c, vec3(1.0 / 2.2)); }
 	ALBEDO = c;
