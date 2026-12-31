@@ -19,4 +19,4 @@ December 31, 2026. Collected by the owner with an AI assistant. The sources were
 | M-05 against rolling: stiff rear and soft front bar, limited droop, wider front track, less front camber, higher roll center | Drivers |
 | No maker publishes hardness numbers for on-road inserts | Makers |
 
-It found nobody gluing to the edge or over it on these tires. The owner has seen it done, so the sim keeps that choice.
+It found nobody gluing to the edge or over it on these tires. The owner wasn't sure where they had read about it, so the sim leaves it out.
