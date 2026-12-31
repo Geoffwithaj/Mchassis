@@ -146,9 +146,9 @@ How the two cars behave on the sim's loose dirt, with a rough test driver who gi
 
 | At 5 m/s, then at 7 m/s | Trial 1 (grip 1.1) XV-02 | XV-02 now | TT-02 now |
 |---|---|---|---|
-| Throttle that spins it at full lock | 50%, 30% | none, 90% | none, 90% |
-| Largest slide, half lock and full throttle | 45°, 45° | 20°, 29° | 21°, 31° |
-| Lift in mid-corner at 60% lock (5.5 and 7 m/s) | 52°, 69° | 23°, 36° | 25°, 38° |
+| Throttle that spins it at full lock | 50%, 20% | none, 90% | none, 90% |
+| Largest slide, half lock and full throttle | 45°, 71° | 20°, 29° | 21°, 31° |
+| Lift in mid-corner at 60% lock (5.5 and 7 m/s) | 52°, 82° | 23°, 36° | 25°, 38° |
 
 The extra grip did most of this. Steering lock (25 degrees), rear toe-in and the front bars did the rest. The longer travel and thicker oil let the cars land a 6 cm drop without touching the chassis down. All are **estimates**.
 
