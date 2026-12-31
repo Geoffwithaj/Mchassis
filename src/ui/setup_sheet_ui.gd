@@ -26,6 +26,8 @@ const DIFF_OIL_OPTIONS: Array = [
 	{"label": "Locked Spool (Solid Axle)", "cst": 2500000.0, "spool": true}
 ]
 
+const GLUE_STEPS: Array[String] = ["None", "Part way", "Just short of the tread", "To the edge"]
+const INSERTS: Array[String] = ["Soft", "Medium", "Hard"]
 ## Quarters of a tire's width sauced, from the inside edge
 const SAUCE_WIDTHS: Array[String] = ["None", "Inner 1/4", "Inner 1/2", "Inner 3/4", "Full"]
 
@@ -399,10 +401,23 @@ func _rebuild_controls() -> void:
 			setup_changed.emit(false, false)
 		)
 		_add_help("In a corner the outside front tire leans on its outer edge, so a dry outer edge pushes more and rolls less. Less on the rear lets the tail come around more.")
-		_add_checkbox("Front Tire Sidewall CA Glue (reduces black-carpet traction roll)", _cfg.front_sidewall_glue, func(on: bool):
-			_cfg.front_sidewall_glue = on
+		_add_dropdown("Front Sidewall Glue", GLUE_STEPS, roundi(_cfg.front_glue), func(idx: int):
+			_cfg.front_glue = idx
 			setup_changed.emit(false, false)
 		)
+		_add_help("How far up the outside of the front sidewalls the glue goes. More glue means less rolling, but more push.")
+	if _cfg.has_inserts(true) or _cfg.has_inserts(false):
+		for is_front in [true, false]:
+			if not _cfg.has_inserts(is_front):
+				continue
+			_add_dropdown("Front Insert" if is_front else "Rear Insert", INSERTS, roundi(_cfg.front_insert if is_front else _cfg.rear_insert), func(idx: int):
+				if is_front:
+					_cfg.front_insert = idx
+				else:
+					_cfg.rear_insert = idx
+				setup_changed.emit(false, false)
+			)
+		_add_help("A softer insert grips a little more, but lets the tire fold over sooner. A harder one is the reverse.")
 
 	# --- 5. MOTOR, GEARING, DIFF & ESC ---
 	_add_section("5. Motor Class, Gearing, Diff & ESC")

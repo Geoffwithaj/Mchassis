@@ -1,6 +1,6 @@
 # Tire combination test
 
-December 31, 2026. Scripts only, not in a release, and there are no menus for glue steps or inserts yet. Nobody has driven it. **Every number is a judgement; none is measured.**
+December 31, 2026. In version 2.3. Nobody had driven it when this was written. **Every number is a judgement; none is measured.**
 
 ## What's in it
 
@@ -34,8 +34,10 @@ Grip pays until it flips the car, and the M-05 gets there first.
 | Part way | 37/39/11 | 13.88 | rolled / 5.6 | 43/36/14 | 3/9/0, 13.56 |
 | Just short | 12/20/0 | 13.45 | 4.0 / 5.8 | 3/13/6 | 0, 13.64 |
 | To the edge | 0 | 13.54 | 4.2 / 5.9 | 0 | 0, 13.74 |
-| Inserts: soft both ends | 27/30/6 | 13.50 | 4.0 / 5.6 | 16/22/9 | not tested |
-| Hard both ends | 1/8/0 | 13.49 | 4.1 / 5.9 | 0/4/0 | not tested |
+| Inserts: soft both ends | 27/30/6 | 13.50 | 4.0 / 5.6 | 16/22/9 | 0, 13.61 |
+| Hard both ends | 1/8/0 | 13.49 | 4.1 / 5.9 | 0/4/0 | 0, 13.69 |
+
+M-08, rolls and lap: glue none 43/40/15, 14.38; part way 12/17/6, 13.74; just short 0, 13.88; to the edge 0, 14.02. Inserts soft 0, 13.84; hard 0, 13.92.
 
 Rear sauce width, M-05, hold and flick, full to 1/4: 12/20, 11/16, 12/15, 10/13 at 50% sauce; 26/30, 26/30, 23/30, 22/24 at 100%.
 
@@ -53,5 +55,20 @@ Rear sauce width, M-05, hold and flick, full to 1/4: 12/20, 11/16, 12/15, 10/13 
 ## Checks and gaps
 
 - Of 38 reference laps only the M-05 and M-06 differ from 2.2, and all 38 match the earlier edge-fold trial exactly.
-- Mistakes made during a CARCAR lap weren't rerun: at the starting setup nothing changed from the earlier trial (13 and 14 of 480).
-- Not checked: browser, phone, spins, settings on the M-08, asphalt.
+- One mistake on a lap of the CARCAR track, starting setup, rolls of 480 (hold, flick and floor it, 160 each):
+
+| | 2.2 | 2.3 |
+|---|---|---|
+| M-05, normal pace | 3 | 3 |
+| M-05, driver 20% quicker | 9 | 13 |
+| M-06, normal pace | 5 | 20 |
+| M-06, driver 5% quicker | 7 | 14 |
+| M-07, M-08, normal pace | not run | 0 |
+
+  So on track the M-06 now rolls more often than the M-05, mostly when the throttle is floored in a corner. On open carpet it's the M-05.
+- Spins: a steady corner, then lift off or full throttle, at 60 and 100% steering, on black carpet and outdoor asphalt. All four Minis slide within a few degrees of 2.2, and none rolls. The M-06 and M-08 spin out on asphalt before the throttle even changes, exactly as they did in 2.2.
+- Menus: glue shows on every carpet car; inserts show only for the Mini tires and do nothing elsewhere. Rally and dirt show neither. Pad, save, load and old saves checked in script.
+
+**For later:** limited front droop makes the Minis roll more in the sim, against drivers' advice.
+
+Not checked: browser, phone, driving by hand.

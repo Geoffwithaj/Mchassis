@@ -549,6 +549,11 @@ func uses_tire_prep() -> bool:
 	return not front_tire_data.get("no_prep", false)
 
 
+## Inserts are a choice for the Mini tires only; the others keep the medium they were tuned with
+func has_inserts(is_front: bool) -> bool:
+	return uses_tire_prep() and (front_tire_data if is_front else rear_tire_data).has("edge_fold")
+
+
 func get_sauce_grip() -> float:
 	if not uses_tire_prep():
 		return 1.0
