@@ -17,6 +17,7 @@ enum {FABRIC, PLASTIC, PAINT, LAMINATE, WOOD, RUBBER, PRINT, PLAIN} # Strips of 
 
 var _parts: VenueMesh
 var _shadows: VenueMesh
+var _spots: VenueMesh
 var _rng := RandomNumberGenerator.new()
 
 
@@ -27,6 +28,12 @@ func _init(parts: VenueMesh, shadows: VenueMesh, seed_number: int) -> void:
 	_rng.seed = seed_number
 
 
+## Where the next things go. spots takes the shade on table tops; null leaves it out.
+func set_parts(parts: VenueMesh, spots: VenueMesh) -> void:
+	_parts = parts
+	_spots = spots
+
+
 func _of(material: int) -> VenueMesh:
 	_parts.strip = material
 	return _parts
@@ -34,9 +41,11 @@ func _of(material: int) -> VenueMesh:
 
 ## Shade under something that stands on a table.
 func _settle(o: Vector3, size: Vector2, yaw: float) -> void:
+	if _spots == null:
+		return
 	if absf(sin(yaw)) > 0.7:
 		size = Vector2(size.y, size.x)
-	_shadows.shadow_rect(o + Vector3(0, 0.0035, 0), size, 0.035, 0.75)
+	_spots.shadow_rect(o + Vector3(0, 0.0035, 0), size, 0.035, 0.75)
 
 
 ## A folding table facing +Z of its yaw, with a driver's kit on it.

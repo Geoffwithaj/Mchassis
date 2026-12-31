@@ -4,6 +4,7 @@ extends RefCounted
 ## Everything round an outdoor track: ground, sky, trees, fence, tents and vans. Seeded, so it is the same every time.
 ## Only for looks. The car drives on TrackData.
 
+const TREE_TOPS: Array[float] = [0.98, 0.92, 0.86, 0.80, 0.93, 0.93, 0.38, 0.36] # How much of its picture each kind fills, from the foot
 const GROUND_SHADER := preload("res://src/render/ground.gdshader")
 const FOLIAGE_SHADER := preload("res://src/render/foliage.gdshader")
 const REACH := 52.0       # Distance to the painted horizon (m)
@@ -203,6 +204,7 @@ func _add_trees() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var clear := Vector2(_track.half_width + 5.0, _track.half_depth + 4.0)
 	var spots: Array[Vector3] = [] # x, z and size
+	var cards: Array = []
 	for _i in range(900):
 		if spots.size() >= 125:
 			break
@@ -221,9 +223,15 @@ func _add_trees() -> void:
 			continue
 		spots.append(Vector3(p.x, p.y, tall))
 		var kind: int = _rng.randi_range(6, 7) if bush else (_rng.randi_range(0, 3) if _rng.randf() < 0.72 else _rng.randi_range(4, 5))
-		_add_card(st, p, tall * (2.4 if bush else 1.0), kind, _rng.randf_range(0.86, 1.10))
+		var light: float = _rng.randf_range(0.86, 1.10)
+		cards.append([far, p, tall * (2.4 if bush else 1.0), kind, light, _rng.randf() < 0.5])
+		if far > 30.0: # Too far off for its shade to show
+			continue
 		var spread: float = tall * (0.5 if bush else 0.20)
 		_shadows.shadow_rect(Vector3(p.x - spread * 0.5, 0.004, p.y - spread * 0.5), Vector2(spread, spread), spread, 0.75)
+	cards.sort_custom(func(a, b): return a[0] < b[0]) # Nearest first, so trees hidden behind others are not painted
+	for c in cards:
+		_add_card(st, c[1], c[2], c[3], c[4], c[5])
 	var mat := ShaderMaterial.new()
 	mat.shader = FOLIAGE_SHADER
 	mat.set_shader_parameter("tex", load(TrackBuilder.TEXTURES % "trees"))
@@ -231,12 +239,12 @@ func _add_trees() -> void:
 	_show(st, mat)
 
 
-func _add_card(st: SurfaceTool, p: Vector2, tall: float, kind: int, light: float) -> void:
+func _add_card(st: SurfaceTool, p: Vector2, tall: float, kind: int, light: float, mirror: bool) -> void:
 	var half: float = tall * 0.25
-	var mirror: bool = _rng.randf() < 0.5
+	var used: float = TREE_TOPS[kind] # The empty part above it is cut off
 	var c := Color(light, light, light) * (0.8 / 1.28)
 	for k in [0, 1, 2, 0, 2, 3]:
-		var corner := Vector2([-1, 1, 1, -1][k], [0, 0, 1, 1][k])
+		var corner := Vector2([-1, 1, 1, -1][k], [0.0, 0.0, used, used][k])
 		st.set_color(c)
 		st.set_uv(Vector2((kind + 0.5 + corner.x * (0.49 if not mirror else -0.49)) / 8.0, 1.0 - corner.y))
 		st.set_uv2(Vector2(corner.x * half, corner.y * tall))
@@ -268,6 +276,7 @@ func _add_fence() -> void:
 ## Pit tents in a row behind the far fence, with the vans that brought them.
 func _add_paddock() -> void:
 	var z: float = -_track.half_depth - 8.2 # Far enough back to stay clear of the lap box and buttons
+	_props.plain = true # Always seen from far away
 	var props := PitProps.new(_props, _shadows, 5)
 	var roofs: Array = [[NAVY, WHITE], [WHITE, ORANGE], [ORANGE, WHITE], [NAVY, ORANGE], [Color(0.55, 0.08, 0.10), WHITE]]
 	var x: float = -9.4

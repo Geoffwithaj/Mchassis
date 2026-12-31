@@ -29,6 +29,7 @@ var _ceiling_parts: Dictionary = {}
 var _stand_parts: Dictionary = {}
 var _shadows: VenueMesh
 var _tubes: Array = []
+var _gear: PitGear
 
 
 ## The ceiling would hide the view from above, and the stand its own driver's view along the rail.
@@ -38,10 +39,17 @@ func set_camera_mode(mode: int) -> void:
 	_stand_node.visible = mode != CameraRig.Mode.ROSTRUM
 
 
+## Called once a frame, after the camera has moved.
+func update_detail(camera: Camera3D) -> void:
+	if _gear != null:
+		_gear.update(camera)
+
+
 func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	if _track_root != null:
 		_track_root.queue_free()
 	_ceiling_node = null
+	_gear = null
 	_track_root = Node3D.new()
 	_track_root.name = "TrackGeometry"
 	add_child(_track_root)
@@ -428,9 +436,16 @@ func _add_stand(track: TrackData) -> void:
 
 ## Pit tables, the same every time.
 func _add_pits(track: TrackData) -> void:
+	_gear = PitGear.new()
+	_track_root.add_child(_gear)
+	var shade := ShaderMaterial.new()
+	shade.shader = SHADOW_SHADER
+	_gear.build(_place_pits.bind(track), _tubes, _shadows, _material("props"), shade, 7)
+
+
+func _place_pits(props: PitProps, pick: Callable, track: TrackData) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	var props := PitProps.new(_part("props"), _shadows, 7)
 	var places: Array = []
 	for i in range(-6, 6): # Two rows ahead of the stand and a few down the left side
 		places.append([Vector3(i * 2.25 + 1.1, 0, -track.half_depth - 1.2), 0.0])
@@ -442,6 +457,7 @@ func _add_pits(track: TrackData) -> void:
 		var o: Vector3 = place[0]
 		var yaw: float = place[1] + rng.randf_range(-0.05, 0.05)
 		var b := Basis(Vector3.UP, yaw)
+		pick.call(o)
 		props.add_table(o, yaw, rng.randi_range(4, 7))
 		if rng.randf() < 0.8:
 			props.add_chair(o + b * Vector3(rng.randf_range(-0.5, 0.5), 0, -0.78), yaw + rng.randf_range(-0.5, 0.5), rng.randf() < 0.3)

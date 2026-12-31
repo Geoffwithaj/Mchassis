@@ -3,7 +3,7 @@ shader_type spatial;
 // `fibre` is the pile close up: slopes in red and green, shade in blue.
 render_mode unshaded;
 
-uniform sampler2D layout : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D layout : filter_linear_mipmap, repeat_disable;
 uniform sampler2D fibre : filter_linear_mipmap, repeat_enable;
 uniform vec2 half_size;
 uniform vec3 dye = vec3(0.225, 0.222, 0.225);
@@ -15,7 +15,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 big = texture(layout, UV / (half_size * 2.0) + 0.5).rgb;
+	vec3 big = texture(layout, UV / (half_size * 2.0) + 0.5, -0.7).rgb;
 	vec3 pile = texture(fibre, UV / 0.30).rgb;
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - at);
 	vec2 slope = (pile.rg - 0.5) * 2.0;

@@ -13,6 +13,8 @@ var tube_y: float = 4.5
 ## Which strip of a picture sheet the next shapes take their material from, out of STRIPS. Below 0 the whole picture is used.
 const STRIPS := 8
 var strip: int = -1
+## Fewer faces for rounded and turned shapes, for things seen small.
+var plain: bool = false
 
 var _verts := PackedVector3Array()
 var _uvs := PackedVector2Array()
@@ -94,6 +96,9 @@ func taper(base: Vector3, bottom: Vector2, top: Vector2, height: float, color: C
 ## The foot is darker where it stands on something. In a strip, a metre of the way round takes one length of the picture.
 func rounded(base: Vector3, bottom: Vector2, top: Vector2, height: float, radius: float, color: Color, yaw: float = 0.0, foot: float = 0.55) -> void:
 	var b := Basis(Vector3.UP, yaw)
+	if plain:
+		_plain_block(base, b, bottom, top, height, minf(radius * 0.5, height * 0.4), color, foot)
+		return
 	var r: float = minf(radius, minf(height * 0.6, minf(top.x, top.y) * 0.45))
 	var levels: Array = [[0.0, 0.0, 0.0, foot], [minf(0.06, height * 0.4), 0.0, 0.0, 1.0], [height - r, 0.0, 0.0, 1.0], [height - r * 0.3, r * 0.3, 0.7, 1.0], [height, r, 1.0, 1.0]]
 	var first: int = _verts.size()
@@ -125,8 +130,34 @@ func rounded(base: Vector3, bottom: Vector2, top: Vector2, height: float, radius
 		_face([_verts[first], _verts[first + 1], _verts[first + 2], _verts[first + 3], _verts[first + 4], _verts[first + 5], _verts[first + 6], _verts[first + 7]], Vector3.DOWN, color * 0.6)
 
 
+## Stands in for a rounded block from far away: four sides and a lid, a little smaller to match its rim.
+func _plain_block(base: Vector3, b: Basis, bottom: Vector2, top: Vector2, height: float, cut: float, color: Color, foot: float) -> void:
+	var ring: Array[Vector3] = []
+	for level in [[bottom * 0.5, 0.0], [top * 0.5 - Vector2.ONE * cut * 0.5, height]]:
+		for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			ring.append(base + b * Vector3(c.x * level[0].x, level[1], c.y * level[0].y))
+	for i in range(4):
+		var j: int = (i + 1) % 4
+		var n: Vector3 = (ring[i] + ring[j]) * 0.5 - base
+		n.y = 0.0
+		var first: int = _verts.size()
+		var wide: float = ring[i].distance_to(ring[j])
+		for at in [[i, foot, 0.0, 1.0], [j, foot, wide, 1.0], [4 + j, 1.0, wide, 0.0], [4 + i, 1.0, 0.0, 0.0]]:
+			_point(ring[at[0]], n.normalized(), color * at[1], Vector2(at[2], at[3]), 0.0)
+		_tri(first, first + 1, first + 2, false)
+		_tri(first, first + 2, first + 3, false)
+	var lid: int = _verts.size()
+	for i in range(4):
+		_point(ring[4 + i], Vector3.UP, color, Vector2(0.1 + 0.4 * (i % 2), 0.3), 0.0)
+	_tri(lid, lid + 1, lid + 2, false)
+	_tri(lid, lid + 2, lid + 3, false)
+
+
 ## Turned shape standing on base: outline lists [radius, height, shade] from the foot up. Closed on top.
 func turned(base: Vector3, outline: Array, color: Color, sides: int = 12) -> void:
+	if plain:
+		sides = 6
+		outline = [outline[0], outline[-1]] if outline.size() < 4 else [outline[0], outline[-2], outline[-1]]
 	var first: int = _verts.size()
 	var tall: float = maxf(outline[-1][1], 0.001)
 	for k in range(outline.size()):

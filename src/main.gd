@@ -360,5 +360,6 @@ func _process(delta: float) -> void:
 
 	_car_node.sync_from_state(_state, _cfg)
 	_camera.update_camera(_state, delta)
+	_track_builder.update_detail(_camera)
 	_sound.update(_state, _cfg, _track, _camera, delta, not ui_open and not _page_paused)
 	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)
