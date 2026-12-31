@@ -22,6 +22,8 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 
 **What the tires must get right.** The owner: "You try to chase grip on an m chassis, but too much and the car flips. It's a nuanced thing." More grip makes a Mini faster until it starts to roll, sooner on the M-05 and M-06 than on the M-07 and M-08. Touring cars can use the grip. Saving a car on two wheels is "possible, not something you can do reliably". Glue mainly stops the sidewall buckling. An AI assistant's estimates of weight height and tip angle are only a sanity check, not targets.
 
+The owner has never seen an F1 car roll, "and probably not a touring car either, though I'm sure it's still theoretically possible." In 2.2, F1 never lifts a side and touring and USGT never roll at normal setups. Without glue and with the full front width sauced, touring and USGT roll in up to half of hard moves at 100% sauce, which is too often. Fix that when those classes get the new tires.
+
 A first small trial (5f54207 on `-tireroll`, tires that fold more as the car leans) went the right way: calmer clean laps and a few more rolls from mistakes. It is the fallback if the full tire model doesn't work out.
 
 Other sims with tires split across the width: [Speed](https://github.com/philippkaser/Speed) (3 ribs, load shifts with camber and cornering; no license shown) and [LibreCorsa](https://github.com/librecorsa/librecorsa) (3 strips; AGPL 3.0). Learn from the ideas, don't copy code. None found models inserts or sidewall glue.
