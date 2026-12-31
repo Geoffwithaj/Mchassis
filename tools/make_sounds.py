@@ -117,6 +117,7 @@ def knocks():
     for i, up in enumerate((1.0, 1.12, 0.90)):  # Car shell against a hollow plastic wall
         x = struck(0.35, [(165 * up, 1.0, .045), (410 * up, .8, .030), (760 * up, .55, .020), (1290 * up, .35, .012), (2300 * up, .2, .007)], 0.9, 5)
         save("knock_%d" % (i + 1), in_room(x))
+        save("knock_dry_%d" % (i + 1), x * np.minimum(1, (len(x) - np.arange(len(x))) / (0.02 * SR)))
     land = struck(0.4, [(74, 1.2, .060), (128, .8, .045), (310, .30, .025), (930, .16, .014), (1900, .10, .009)], 0.35, 9)
     for at in (0.045, 0.075):  # Suspension settling
         k = int(at * SR)

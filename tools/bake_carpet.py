@@ -68,9 +68,9 @@ def bake(godot, track):
     rubber = gaussian_filter(rubber, 0.6)
     rubber = 1 - np.exp(-rubber / 6.0)
 
-    tone = 1 + 0.035 * soft(60) + 0.03 * soft(9) + 0.03 * soft(1.2)
+    tone = 1 + 0.020 * soft(90) + 0.008 * soft(9) + 0.022 * soft(1.2)
     roll = np.floor(z / ROLL + 0.5).astype(int)
-    nap = rng.uniform(-0.055, 0.055, 64)  # Rolls laid opposite ways catch the light differently
+    nap = rng.uniform(-0.035, 0.035, 64)  # Rolls laid opposite ways catch the light differently
     tone *= (1 + nap[roll + 32])[:, None]
     seam = np.abs((z / ROLL + 0.5) % 1.0 - 0.0)
     seam = np.minimum(seam, 1 - seam) * ROLL
@@ -79,12 +79,12 @@ def bake(godot, track):
     tone += (0.05 * np.exp(-(np.abs(seam - 0.03) / 0.012) ** 2))[:, None] * ripple
 
     dust = (1 - step(0.02, 0.35, rubber)) * (0.35 + 0.65 * np.exp(-gap / 0.30)) * (0.6 + 0.4 * step(-1.2, 1.4, soft(14)))
-    tone += 0.17 * dust
-    tone *= 1 - 0.36 * rubber * (1 + 0.10 * soft(2))
+    tone += 0.09 * dust
+    tone *= 1 - 0.42 * rubber * (1 + 0.07 * soft(2))
 
     marks = Image.new("L", SIZE, 0)
     pen = ImageDraw.Draw(marks)
-    for _ in range(420):  # Scuffs from slides and marshals' shoes
+    for _ in range(300):  # Scuffs from slides and marshals' shoes
         k = rng.integers(len(s))
         p = mid[k] + rng.normal(0, 0.45, 2)
         a, r, turn = np.arctan2(*ahead[k][::-1]) + rng.normal(0, 0.5), rng.uniform(0.05, 0.45), rng.uniform(-1, 1)
@@ -92,9 +92,9 @@ def bake(godot, track):
         pts = px(p + r * np.stack([t * np.cos(a + turn * t), t * np.sin(a + turn * t)], 1))
         pen.line([tuple(q) for q in pts], fill=int(rng.uniform(40, 190)), width=int(rng.integers(1, 3)))
     marks = gaussian_filter(np.asarray(marks) / 255.0, 0.7)
-    tone += np.where(soft(40) > 0.2, 0.11, -0.13) * marks
-    lint = gaussian_filter((rng.random((h, w)) > 0.9993) * 1.0, 0.55)
-    tone += 0.55 * lint * (1 - rubber)
+    tone += np.where(soft(40) > 0.2, 0.05, -0.13) * marks
+    lint = gaussian_filter((rng.random((h, w)) > 0.99985) * 1.0, 0.55)
+    tone += 0.30 * lint * (1 - rubber)
 
     direct = np.zeros(h)
     for row in data["tubes"]:

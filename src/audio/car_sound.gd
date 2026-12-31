@@ -21,7 +21,8 @@ var place_volume: float = 0.6
 var _players: Dictionary = {}
 var _volume: Dictionary = {}    # Eased, so nothing clicks
 var _hits: Array[AudioStreamPlayer] = []
-var _knocks: Array[AudioStream] = []
+var _knocks: Array[AudioStream] = []     # With the hall's echo
+var _dry_knocks: Array[AudioStream] = [] # Outdoors
 var _landing: AudioStream
 var _next_hit: int = 0
 var _quiet_for: float = 0.0     # Seconds until the next knock may sound
@@ -51,6 +52,7 @@ func _ready() -> void:
 		_volume[key] = 0.0
 	for i in range(3):
 		_knocks.append(load(FOLDER + "knock_%d.wav" % (i + 1)))
+		_dry_knocks.append(load(FOLDER + "knock_dry_%d.wav" % (i + 1)))
 		_hits.append(_add_player(null, "Car"))
 	_landing = load(FOLDER + "landing.wav")
 	_load_settings()
@@ -112,7 +114,7 @@ func update(state: VehicleState, cfg: ChassisConfig, track: TrackData, camera: C
 		var hit: float = Vector2(jolt.x, jolt.z).length()
 		if state.wall_contact and hit > 0.25 and _quiet_for <= 0.0:
 			var hard: float = clampf(hit / 5.0, 0.0, 1.0)
-			_strike(_knocks[randi() % 3], near * (0.10 + 0.90 * hard), lerpf(1.12, 0.92, hard) * randf_range(0.96, 1.04))
+			_strike((_dry_knocks if outdoors else _knocks)[randi() % 3], near * (0.10 + 0.90 * hard), lerpf(1.12, 0.92, hard) * randf_range(0.96, 1.04))
 			_quiet_for = 0.09
 		elif jolt.y > 0.7 and _before.y < -0.6 and touching > 0.0 and _quiet_for <= 0.0:
 			var hard: float = clampf(jolt.y / 3.5, 0.0, 1.0)

@@ -135,11 +135,11 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	var half := Vector2(track.half_width + 0.2, track.half_depth + 0.2)
 	var mesh := VenueMesh.new(_tubes)
 	if track.has_relief:
-		OutdoorScene.new().build(track, _track_root, _part(), _shadows, surface_data)
+		OutdoorScene.new().build(track, _track_root, _part(), _part("props"), _shadows, surface_data)
 		return
 	elif track.has_grass:
 		_add_lane(track, mesh, surface_data)
-		OutdoorScene.new().build(track, _track_root, _part(), _shadows, surface_data)
+		OutdoorScene.new().build(track, _track_root, _part(), _part("props"), _shadows, surface_data)
 	elif track.lane_half_width > 0.0: # Bare floor shows either side of the carpet lane
 		_part("floor").quad(Vector3(-half.x, -0.004, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP, Color(0.62, 0.62, 0.60), Rect2(Vector2.ZERO, half / 4.0))
 		mesh.ribbon(Array(track.centre_line), -track.lane_half_width, track.lane_half_width, 0.0, _color(surface_data.get("surface_color", [0.11, 0.12, 0.14])))
@@ -151,7 +151,7 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 		_light_by_tubes(mat, CARPET_SHADER)
 		mat.set_shader_parameter("layout", load(TEXTURES % ("floor_" + track.track_id)))
 		mat.set_shader_parameter("fibre", load(TEXTURES % "fibre"))
-		var dye: Color = _color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.75) * 1.93
+		var dye: Color = _color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.75) * 1.38
 		mat.set_shader_parameter("dye", Vector3(dye.r, dye.g, dye.b))
 		mat.set_shader_parameter("half_size", half)
 		mat.render_priority = 5 # After the pipes and props that stand on it
@@ -360,8 +360,9 @@ func _add_carcar_hall(track: TrackData) -> void:
 	for i in range(-4, 5):
 		var at := Vector3(i * 2.7, 0.0, track.half_depth + 0.42)
 		if absf(at.x - track.rostrum_pos.x) > 3.2:
-			_part().box(Vector3(0.27, 0.03, 0.27), at + Vector3(0, 0.0, 0), Color(0.90, 0.30, 0.06))
-			_part().cone(at, 0.10, 0.025, 0.46, Color(1.0, 0.36, 0.07))
+			_part("props").strip = PitProps.RUBBER
+			_part("props").rounded(at - Vector3(0, 0.012, 0), Vector2(0.28, 0.28), Vector2(0.27, 0.27), 0.028, 0.02, Color(0.92, 0.32, 0.08), i * 0.4, 0.6)
+			_part("props").turned(at + Vector3(0, 0.014, 0), [[0.108, 0.0, 0.62], [0.100, 0.02, 0.85], [0.082, 0.12, 1.0], [0.036, 0.40, 1.0], [0.028, 0.445, 1.0], [0.020, 0.452, 0.7]], Color(1.0, 0.37, 0.08), 18)
 			_shadows.shadow_rect(at + Vector3(0, -0.012, 0), Vector2(0.24, 0.24), 0.14)
 
 	# Ceiling, hidden for the overhead camera
@@ -429,7 +430,7 @@ func _add_stand(track: TrackData) -> void:
 func _add_pits(track: TrackData) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	var props := PitProps.new(_part(), _shadows, 7)
+	var props := PitProps.new(_part("props"), _shadows, 7)
 	var places: Array = []
 	for i in range(-6, 6): # Two rows ahead of the stand and a few down the left side
 		places.append([Vector3(i * 2.25 + 1.1, 0, -track.half_depth - 1.2), 0.0])

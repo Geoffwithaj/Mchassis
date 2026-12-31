@@ -16,14 +16,16 @@ const WHITE := Color(0.93, 0.93, 0.91)
 var _track: TrackData
 var _root: Node3D
 var _parts: VenueMesh     # Plain painted things
+var _props: VenueMesh     # Pit tables and what is on them
 var _shadows: VenueMesh
 var _rng := RandomNumberGenerator.new()
 
 
-func build(track: TrackData, root: Node3D, parts: VenueMesh, shadows: VenueMesh, surface: Dictionary) -> void:
+func build(track: TrackData, root: Node3D, parts: VenueMesh, props: VenueMesh, shadows: VenueMesh, surface: Dictionary) -> void:
 	_track = track
 	_root = root
 	_parts = parts
+	_props = props
 	_shadows = shadows
 	_rng.seed = 11
 	_add_ground(surface)
@@ -266,7 +268,7 @@ func _add_fence() -> void:
 ## Pit tents in a row behind the far fence, with the vans that brought them.
 func _add_paddock() -> void:
 	var z: float = -_track.half_depth - 8.2 # Far enough back to stay clear of the lap box and buttons
-	var props := PitProps.new(_parts, _shadows, 5)
+	var props := PitProps.new(_props, _shadows, 5)
 	var roofs: Array = [[NAVY, WHITE], [WHITE, ORANGE], [ORANGE, WHITE], [NAVY, ORANGE], [Color(0.55, 0.08, 0.10), WHITE]]
 	var x: float = -9.4
 	for i in range(roofs.size()):

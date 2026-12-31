@@ -10,6 +10,10 @@ const LIGHT_STEP := 1.6 # Large faces are split this often (m) so the light can 
 var tube_z: Array = []
 var tube_y: float = 4.5
 
+## Which strip of a picture sheet the next shapes take their material from, out of STRIPS. Below 0 the whole picture is used.
+const STRIPS := 8
+var strip: int = -1
+
 var _verts := PackedVector3Array()
 var _uvs := PackedVector2Array()
 var _normals := PackedVector3Array()
@@ -84,6 +88,65 @@ func taper(base: Vector3, bottom: Vector2, top: Vector2, height: float, color: C
 		var j: int = (i + 1) % 4
 		_face([ring[i], ring[j], ring[4 + j], ring[4 + i]], (ring[i] + ring[j]) * 0.5 - base, color)
 	_face([ring[4], ring[5], ring[6], ring[7]], Vector3.UP, color)
+
+
+## Like taper, with rounded upright corners and a rounded rim: neighbouring faces share their light, so edges look soft.
+## The foot is darker where it stands on something. In a strip, a metre of the way round takes one length of the picture.
+func rounded(base: Vector3, bottom: Vector2, top: Vector2, height: float, radius: float, color: Color, yaw: float = 0.0, foot: float = 0.55) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var r: float = minf(radius, minf(height * 0.6, minf(top.x, top.y) * 0.45))
+	var levels: Array = [[0.0, 0.0, 0.0, foot], [minf(0.06, height * 0.4), 0.0, 0.0, 1.0], [height - r, 0.0, 0.0, 1.0], [height - r * 0.3, r * 0.3, 0.7, 1.0], [height, r, 1.0, 1.0]]
+	var first: int = _verts.size()
+	for l in levels:
+		var half: Vector2 = bottom.lerp(top, l[0] / height) * 0.5 - Vector2.ONE * l[1]
+		var cut: float = maxf(r - l[1], 0.0) * 0.75
+		var ring: Array = [Vector2(half.x, half.y - cut), Vector2(half.x - cut, half.y), Vector2(cut - half.x, half.y), Vector2(-half.x, half.y - cut),
+			Vector2(-half.x, cut - half.y), Vector2(cut - half.x, -half.y), Vector2(half.x - cut, -half.y), Vector2(half.x, cut - half.y), Vector2(half.x, half.y - cut)]
+		var out: Array = [Vector2(1, 0), Vector2(0, 1), Vector2(0, 1), Vector2(-1, 0), Vector2(-1, 0), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0)]
+		var around: float = 0.0
+		for i in range(9):
+			if i > 0:
+				around += ring[i].distance_to(ring[i - 1])
+			var side: Vector2 = out[i] * (1.0 - l[2])
+			_point(base + b * Vector3(ring[i].x, l[0], ring[i].y), b * Vector3(side.x, l[2], side.y).normalized(), color * l[3], Vector2(around, 1.0 - l[0] / height), 0.0)
+	for k in range(levels.size() - 1):
+		for i in range(8):
+			var a: int = first + k * 9 + i
+			_tri(a, a + 1, a + 10, false)
+			_tri(a, a + 10, a + 9, false)
+	var lid: int = _verts.size()
+	for i in range(8):
+		var p: Vector3 = _verts[first + 36 + i]
+		var q: Vector3 = b.inverse() * (p - base)
+		_point(p, Vector3.UP, color, Vector2(q.x + 0.37, 0.5 + q.z / maxf(top.y, 0.4)), 0.0)
+	for i in range(1, 7):
+		_tri(lid, lid + i, lid + i + 1, false)
+	if base.y > 0.3: # Seen from below in the chase view
+		_face([_verts[first], _verts[first + 1], _verts[first + 2], _verts[first + 3], _verts[first + 4], _verts[first + 5], _verts[first + 6], _verts[first + 7]], Vector3.DOWN, color * 0.6)
+
+
+## Turned shape standing on base: outline lists [radius, height, shade] from the foot up. Closed on top.
+func turned(base: Vector3, outline: Array, color: Color, sides: int = 12) -> void:
+	var first: int = _verts.size()
+	var tall: float = maxf(outline[-1][1], 0.001)
+	for k in range(outline.size()):
+		var lower: Array = outline[maxi(k - 1, 0)]
+		var upper: Array = outline[mini(k + 1, outline.size() - 1)]
+		var slope: Vector2 = Vector2(upper[1] - lower[1], lower[0] - upper[0]).normalized()
+		for i in range(sides + 1):
+			var d := Vector3(cos(TAU * i / sides), 0.0, sin(TAU * i / sides))
+			_point(base + d * outline[k][0] + Vector3.UP * outline[k][1], (d * slope.x + Vector3.UP * slope.y).normalized(), color * outline[k][2], Vector2(TAU * outline[0][0] * i / sides, 1.0 - outline[k][1] / tall), 0.0)
+	for k in range(outline.size() - 1):
+		for i in range(sides):
+			var a: int = first + k * (sides + 1) + i
+			_tri(a, a + sides + 1, a + sides + 2, false)
+			_tri(a, a + sides + 2, a + 1, false)
+	var rim: int = first + (outline.size() - 1) * (sides + 1)
+	var lid: int = _verts.size()
+	for i in range(sides):
+		_point(_verts[rim + i], Vector3.UP, color * outline[-1][2], Vector2(0.1, 0.3), 0.0)
+	for i in range(1, sides - 1):
+		_tri(lid, lid + i, lid + i + 1, false)
 
 
 ## Straight board from a to b, `wide` across and `deep` upright.
@@ -333,6 +396,8 @@ static func mitres(points: Array, closed: bool) -> PackedVector2Array:
 
 func _point(p: Vector3, n: Vector3, color: Color, uv: Vector2, glow: float) -> void:
 	_verts.append(p)
+	if strip >= 0:
+		uv.y = (strip + 0.04 + 0.92 * clampf(uv.y, 0.0, 1.0)) / STRIPS
 	_uvs.append(uv)
 	_normals.append(n)
 	var l: float = glow if glow > 0.0 else light_at(p, n)
