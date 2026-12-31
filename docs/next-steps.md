@@ -38,6 +38,8 @@ The owner's idea, for a later update: a rally style dirt track for AWD Tamiya ra
 - Tracks: a flowing club dirt circuit (20 to 25 s), then a longer, narrower loop like a stage (35 to 45 s). Gentle rises and banked turns, no big jumps, soft edges that don't catch cars.
 - Order: first a small playable (track 1, XV-02, one body) on a separate private trial page. The rest follows once the owner likes the feel. Nothing merges before that.
 
+**Round 1 verdict from the owner:** "pretty slippery and spinny. Probably too slippery", and "The ground is lumpy but there's no real Crests etc." Round 2, on the trial page: more grip, harder to spin, longer suspension travel, and real crests with small hops. Track 2 waits for this.
+
 What it would probably need:
 
 - A loose surface. Today's tires are tuned for carpet and asphalt; on dirt, grip builds with more slip and the car slides far more.
