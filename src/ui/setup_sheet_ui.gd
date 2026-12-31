@@ -26,7 +26,7 @@ const DIFF_OIL_OPTIONS: Array = [
 	{"label": "Locked Spool (Solid Axle)", "cst": 2500000.0, "spool": true}
 ]
 
-## Quarters of the front tire sauced, from the inside edge
+## Quarters of a tire's width sauced, from the inside edge
 const SAUCE_WIDTHS: Array[String] = ["None", "Inner 1/4", "Inner 1/2", "Inner 3/4", "Full"]
 
 const CHOICE_COLORS := {"normal": UiTheme.RAISED, "hover": UiTheme.LIFTED, "pressed": UiTheme.LINE}
@@ -394,7 +394,11 @@ func _rebuild_controls() -> void:
 			_cfg.sauce_front_width = idx * 0.25
 			setup_changed.emit(false, false)
 		)
-		_add_help("In a corner the outside front tire leans on its outer edge, so a dry outer edge pushes more and rolls less.")
+		_add_dropdown("Rear Sauce Width", SAUCE_WIDTHS, roundi(_cfg.sauce_rear_width * 4.0), func(idx: int):
+			_cfg.sauce_rear_width = idx * 0.25
+			setup_changed.emit(false, false)
+		)
+		_add_help("In a corner the outside front tire leans on its outer edge, so a dry outer edge pushes more and rolls less. Less on the rear lets the tail come around more.")
 		_add_checkbox("Front Tire Sidewall CA Glue (reduces black-carpet traction roll)", _cfg.front_sidewall_glue, func(on: bool):
 			_cfg.front_sidewall_glue = on
 			setup_changed.emit(false, false)
