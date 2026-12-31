@@ -92,3 +92,20 @@ Papers with 1/10 cars measured on real floors: [MAP](https://arxiv.org/pdf/2209.
 - Later, the owner: "in the corner after the straight it more tended to push", they don't really remember the rest, and "the m05 had serious consistency problems". So pushing there is right, and the end swaps are not a firm target. Decision: no M-05 retune from this. `docs/end-swap.md` on the `-endswap` branch has the diagnosis if better evidence turns up.
 - Idea, not started: make the M-05 inconsistent instead, with front and rear sauce that come in and fade at different rates over a run.
 - The owner hasn't driven their M-07 on the track, so there is no real comparison for it yet.
+
+## 7. M-07 and M-08 handling guide
+
+The owner supplied a general handling guide (no sources listed). Checked against main at 0154cb9 on flat carpet, 50% sauce, corners entered at 3 and 4 m/s.
+
+| Guide says | Sim |
+|---|---|
+| M-07 pushes on early throttle | Yes. Full throttle opens a 1.3 m corner to 2.2 m within a quarter second |
+| M-07 tightens when you lift | Yes, gently: 1.5 to 1.4 m |
+| M-07 rolls on power; a loose front diff and glued sidewalls help | Yes, at Full width and 100% sauce |
+| M-07 diff: about 10k or kit oil, 30k to 60k is heavy | **No.** The sim starts at 300k. The spec document lists 100k as an owner's figure for the kit oil |
+| M-07 can spin off the throttle on entry | **No.** The tail barely moves |
+| M-08 is upset by braking while turning | Yes. It spins |
+| M-08 snaps loose with too much throttle | **No** as set up. It pushes wide instead. It spins at 0% sauce, and slides about 25 degrees at Full front width |
+| M-08 front sauce: 1/2, up to 3/4 for push, down to 1/4 if twitchy | Weak. Width hardly changes the corner |
+
+With 10k oil the M-07's full-throttle corner is 1.6 m instead of 2.2 m at 3 m/s, and it stops rolling at half throttle on Full width and 100% sauce.
