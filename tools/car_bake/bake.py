@@ -487,7 +487,14 @@ def bake(id, spec, detail):
 	score = np.c_[fn[:, 0], fn[:, 1] * 1.25, np.where(mid_z < nose + spec.get("front_reach", 500), -fn[:, 2], -1), np.where(mid_z > tail - spec.get("rear_reach", 700), fn[:, 2], -1)]
 	low = lv[lt].mean(1)[:, 1] < b.belt(mid_z) - 45 # Ledges and flares belong to the view they are seen in
 	score[low, 1] = -1
+	if "hollow" in spec: # Walls of a sunken headlamp: x, y, radius, z from, z to. They are painted in the top view
+		c, (hx, hy, r, z0a, z1a) = lv[lt].mean(1), spec["hollow"]
+		score[(np.hypot(c[:, 0] - hx, c[:, 1] - hy) < r) & (c[:, 2] > z0a) & (c[:, 2] < z1a) & (fn[:, 2] > -0.6), 1] = 9
 	score[lv[lt].mean(1)[:, 1] < spec.get("floor_top", -1e9), 0] = 9
+	# What lies under a spoiler can't be drawn in the top view, where the spoiler is
+	only = EmbreeScene(); TriangleMesh(only, full_v[full_t].astype(np.float32))
+	under = only.run((lv[lt].mean(1) + fn * 6 + [0, 8, 0]).astype(np.float32), np.tile(np.array([0, 1, 0], np.float32), (len(lt), 1)), query="DISTANCE") < 1e6
+	score[under & (score[:, 3] > 0.15), 1] = -1
 	pick = score.argmax(1)
 	pos, nor, uv, idx = [], [], [], []
 	base = 0
