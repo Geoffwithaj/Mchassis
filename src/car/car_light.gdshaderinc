@@ -1,6 +1,7 @@
 // Light for everything on the car, worked out here instead of by the engine, so it looks the same in every
-// renderer and a pixel costs no light, probe or texture. Colours come in as sRGB and are lit in linear light.
+// renderer and a pixel costs one small texture instead of lights and probes. Colours are lit in linear light.
 
+uniform sampler2D room : filter_linear_mipmap, repeat_disable, hint_default_black; // What shiny parts mirror, see tools/car_bake/rooms.py
 uniform float outdoor = 0.0; // 0 = hall with rows of ceiling lights, 1 = open sky
 uniform float dirt = 0.0;    // 0 = clean, 1 = after a long run on loose dirt
 
@@ -10,38 +11,38 @@ vec3 to_linear(vec3 c) {
 	return c * c * (0.3 * c + 0.7);
 }
 
-// What a mirror facing along r would show: dark floor, walls, then lights or sky
-vec3 surroundings(vec3 r) {
-	float up = max(r.y, 0.0);
-	vec3 floor_col = mix(vec3(0.035, 0.037, 0.042), vec3(0.12, 0.09, 0.06), outdoor);
-	vec3 wall = mix(vec3(0.30, 0.29, 0.27), vec3(0.30, 0.35, 0.40), outdoor);
-	vec3 top = mix(vec3(0.20, 0.21, 0.23), vec3(0.13, 0.26, 0.50), outdoor);
-	vec3 c = mix(floor_col, mix(wall, top, sqrt(up)), smoothstep(-0.06, 0.10, r.y));
-	// Rows of tube lights, seen in perspective on a flat ceiling
-	vec2 at = r.xz / (up + 0.12);
-	float row = abs(fract(at.x * 1.5 + 0.25) - 0.5);
-	float gap = abs(fract(at.y * 0.45 + 0.1) - 0.5);
-	float blur = fwidth(at.x) + fwidth(at.y); // Rows closer than a pixel melt into the ceiling instead of sparkling
-	float tube = smoothstep(0.5, 0.15, blur) * smoothstep(0.17, 0.05, row) * smoothstep(0.44, 0.38, gap) * smoothstep(0.10, 0.40, up);
-	return c + vec3(2.3, 2.3, 2.2) * tube * (1.0 - outdoor);
+// What a mirror facing along r would show. rough 0 = sharp, 1 = only a soft glow
+vec3 surroundings(vec3 r, float rough) {
+	vec3 a = r / (abs(r.x) + abs(r.y) + abs(r.z));
+	vec2 at = a.xz - vec2(a.x < 0.0 ? -1.0 : 1.0, a.z < 0.0 ? -1.0 : 1.0) * max(-a.y, 0.0);
+	vec3 step_r = fwidth(r);
+	float lod = max(log2(max(step_r.x, max(step_r.y, step_r.z)) * 100.0 + 0.001), max(rough * 5.0, 0.7));
+	vec3 c = textureLod(room, at * 0.5 + 0.5, lod).rgb;
+	return c * c * 6.0;
 }
 
 // n, v: world space normal and direction to the eye. gloss 0 = rubber, 1 = polished. occ: 0 = hidden from the light
-vec3 light_car(vec3 albedo, vec3 n, vec3 v, float gloss, float metal, float occ) {
+// flake: how much the paint glitters like a metallic, 0 to 1
+vec3 light_car(vec3 albedo, vec3 n, vec3 v, float gloss, float metal, float occ, float flake) {
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float sun = max(dot(n, SUN), 0.0);
-	float strength = mix(0.80, 0.86, outdoor);
-	vec3 ambient = mix(vec3(0.13, 0.125, 0.12), mix(vec3(0.56, 0.57, 0.59), vec3(0.38, 0.43, 0.50), outdoor), n.y * 0.5 + 0.5);
-	vec3 c = albedo * (1.0 - metal * 0.75) * (ambient + sun * strength) * occ;
-
-	float graze = min(1.0 - nv, 0.85); // Less than a true mirror at the very edge, which would sparkle
-	graze *= graze;
-	vec3 mirror = mix(vec3(0.045 + 0.60 * graze * graze), albedo, metal) * gloss;
+	vec3 ambient = mix(mix(vec3(0.10, 0.098, 0.095), vec3(0.17, 0.14, 0.11), outdoor), mix(vec3(0.40, 0.41, 0.42), vec3(0.34, 0.39, 0.47), outdoor), n.y * 0.5 + 0.5);
 	vec3 r = reflect(-v, n);
-	c += surroundings(r) * mirror * mix(0.4, 1.0, occ);
 	float spot = max(dot(r, SUN), 0.0);
-	spot *= spot; spot *= spot; spot *= spot; spot *= spot;
-	c += spot * spot * mix(0.10, 0.9, gloss * gloss) * (gloss + 0.05) * occ;
+	float wide = spot * spot;
+	wide *= wide;
+	vec3 base = albedo * mix(1.0, 0.62 + 0.36 * nv + 0.45 * wide, flake);
+	float open = occ * occ;
+	vec3 c = base * (1.0 - metal * 0.85) * (ambient * occ + sun * mix(0.55, 0.92, outdoor) * smoothstep(0.15, 0.75, occ));
+
+	float graze = 1.0 - nv;
+	float edge = graze * graze;
+	edge *= edge * graze;
+	vec3 mirror = mix(vec3(0.04 + 0.50 * edge), albedo * (1.0 - edge) + edge, metal) * gloss;
+	c += surroundings(r, 1.0 - gloss) * mirror * mix(0.15, 1.0, open);
+	spot = wide * wide;
+	spot *= spot;
+	c += spot * spot * spot * spot * mix(0.04, 1.3, gloss * gloss) * gloss * open;
 	return c;
 }
 
@@ -63,11 +64,11 @@ float dirt_noise(vec2 p) {
 	return 0.6 * blotches(p * vec2(60.0, 90.0)) + 0.4 * blotches(p * 420.0);
 }
 
-// Ready for the screen: bright parts roll off instead of clipping. The Compatibility renderer shows unlit colours as they are
+// Ready for the screen: bright parts roll off instead of clipping
 vec3 to_screen(vec3 c) {
 	float top = max(max(c.r, c.g), c.b);
 	float over = max(top - 0.75, 0.0);
 	float kept = (min(top, 0.75) + 0.25 * over / (over + 0.25)) / max(top, 0.001);
 	vec3 even = c * kept; // Keeps the colour of bright paint. Highlights still go white
-	return mix(even, min(c, 1.0), 0.35);
+	return mix(even, min(c, 1.0), 0.15);
 }

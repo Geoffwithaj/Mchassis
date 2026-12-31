@@ -1,7 +1,8 @@
 extends SceneTree
 ## Pictures of cars as the player sees them, one row per car: from the driver's stand, from the chase camera, front corner, rear corner.
 ## Also prints triangles, draw calls and the time of a frame filled by the car. Needs a display (or xvfb-run):
-##   godot --path . --resolution 640x400 -s tools/car_shots.gd -- out=cars.png cars=xv02:rally_wrx:deep_blue,m05:honda_crx [track=dirt_lot_a] [dirt=0.6]
+##   godot --path . --resolution 640x400 -s tools/car_shots.gd -- out=cars.png cars=xv02:rally_wrx:deep_blue,m05:honda_crx [track=dirt_lot_a] [dirt=0.6] [fov=11]
+## fov is the zoom of the first picture: 22 as on the stand, 11 with the car twice as wide.
 
 var _main: Node
 var _cam: Camera3D
@@ -79,7 +80,7 @@ func _place() -> void:
 	var turn := Basis(_main._state.orientation)
 	match _shot % 4:
 		0: # The stand's own place and zoom at 6 m, the car turned three quarters
-			_cam.fov = 22.0
+			_cam.fov = float(_opts.get("fov", "22"))
 			_cam.global_position = at + turn * Vector3(3.6, 2.6, -4.2)
 		1:
 			_cam.fov = 45.0
