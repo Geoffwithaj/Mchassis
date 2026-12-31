@@ -156,8 +156,8 @@ func _build_carcar(id: String, d: Dictionary) -> void:
 	var heading: Vector2 = _vec2(d["spawn_heading"])
 	spawn_pos = Vector3(spawn.x, 0.0, spawn.y)
 	spawn_yaw_rad = atan2(-heading.x, -heading.y)
-	# Eye height of a driver on the 1.3 m deck; the stand sits right of centre
-	rostrum_pos = Vector3(1.4, 2.95, half_depth + 0.85)
+	# Eyes of a driver leaning on the rail of the 1.3 m deck; the stand sits right of centre
+	rostrum_pos = Vector3(1.4, 2.90, half_depth + 0.45)
 	rostrum_look_center = Vector3(0.0, 0.0, -0.6)
 
 	for strip in d["pipes"].values():
@@ -228,7 +228,7 @@ func _build_circuit(id: String, d: Dictionary) -> void:
 	var ahead: Vector2 = centre_line[1] - centre_line[0]
 	spawn_pos = Vector3(centre_line[0].x, 0.0, centre_line[0].y)
 	spawn_yaw_rad = atan2(-ahead.x, -ahead.y)
-	rostrum_pos = Vector3(0.0, 4.4 if has_grass else 3.2, half_depth + 1.6)
+	rostrum_pos = Vector3(0.0, 4.4, half_depth + 1.6) if has_grass else Vector3(0.0, 2.90, half_depth + 0.45)
 
 	var sides: PackedVector2Array = VenueMesh.mitres(driving_line, true)
 	if has_grass:
@@ -283,7 +283,7 @@ func _build_dirt_lot(id: String, d: Dictionary) -> void:
 	var heading: Vector2 = _vec2(d["spawn_heading"])
 	spawn_pos = Vector3(d["spawn"][0], 0.0, d["spawn"][1])
 	spawn_yaw_rad = atan2(-heading.x, -heading.y)
-	rostrum_pos = Vector3(0.0, 5.0, half_depth + 2.8)
+	rostrum_pos = Vector3(0.0, 4.0, half_depth + 1.1) # On a 2.35 m deck: high enough to see over every wall and jump
 
 
 ## Walls round a blocked-off patch, except along the boundary, which has its own. Tight bends get red and white curbing.

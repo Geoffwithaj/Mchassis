@@ -27,6 +27,7 @@ var drive: float = 0.0      # +1 full throttle .. -1 full brake
 var reverse: bool:
 	get: return _finger_reverse != NO_FINGER
 
+var _fade: Tween
 var _finger_reverse: int = NO_FINGER
 var _finger_steer: int = NO_FINGER
 var _finger_drive: int = NO_FINGER
@@ -45,7 +46,15 @@ func set_active(on: bool) -> void:
 	if active == on:
 		return
 	active = on
-	visible = on
+	if _fade != null:
+		_fade.kill()
+	if on:
+		visible = true
+		modulate.a = 1.0
+	elif visible:
+		_fade = create_tween()
+		_fade.tween_property(self, "modulate:a", 0.0, 0.35)
+		_fade.tween_callback(hide)
 	release()
 
 

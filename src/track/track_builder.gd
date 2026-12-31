@@ -19,8 +19,10 @@ const CURB_TILE := 0.8  # Four red and four white blocks
 
 var _track_root: Node3D
 var _ceiling_node: Node3D
+var _stand_node: Node3D
 var _parts: Dictionary = {} # Texture name ("" for plain paint) -> VenueMesh
 var _ceiling_parts: Dictionary = {}
+var _stand_parts: Dictionary = {}
 var _shadows: VenueMesh
 var _tubes: Array = []
 var _car_shadow: MeshInstance3D
@@ -39,9 +41,11 @@ func place_car_shadow(track: TrackData, state: VehicleState) -> void:
 	_car_shadow.global_transform = Transform3D(Basis(ahead.cross(n) * spread, n, -ahead * spread), Vector3(at.x, ground, at.z) + n * 0.008)
 
 
-func set_ceiling_visible(vis: bool) -> void:
+## The ceiling would hide the view from above, and the stand its own driver's view along the rail.
+func set_camera_mode(mode: int) -> void:
 	if _ceiling_node != null:
-		_ceiling_node.visible = vis
+		_ceiling_node.visible = mode != CameraRig.Mode.OVERHEAD
+	_stand_node.visible = mode != CameraRig.Mode.ROSTRUM
 
 
 func build_track(track: TrackData, surface_data: Dictionary) -> void:
@@ -51,8 +55,12 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	_track_root = Node3D.new()
 	_track_root.name = "TrackGeometry"
 	add_child(_track_root)
+	_stand_node = Node3D.new()
+	_stand_node.name = "DriversStand"
+	_track_root.add_child(_stand_node)
 	_parts.clear()
 	_ceiling_parts.clear()
+	_stand_parts.clear()
 	_tubes = TUBE_ROWS if track.has_club_props else ([] if track.has_grass or track.has_relief else HALL_TUBE_ROWS)
 	_shadows = VenueMesh.new()
 
@@ -68,7 +76,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	for arrow in track.direction_arrows:
 		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe, 1.6 if track.has_relief else 1.0, track.get_drawn_height(arrow["pos"]))
 	if track.timing_gates.size() > 0:
-		_add_start_finish(track, not track.has_club_props and not track.has_relief)
+		_add_start_finish(track, track.has_grass) # Indoors a gantry would block the view from the stand
 
 	if track.has_club_props:
 		_add_carcar_hall(track)
@@ -83,11 +91,12 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 		for r in ([Rect2(-apron, apron * 2.0)] if not track.has_relief else [Rect2(-apron.x, -apron.y, apron.x * 2.0, apron.y - hole.y), Rect2(-apron.x, hole.y, apron.x * 2.0, apron.y - hole.y),
 				Rect2(-apron.x, -hole.y, apron.x - hole.x, hole.y * 2.0), Rect2(hole.x, -hole.y, apron.x - hole.x, hole.y * 2.0)]):
 			_part("grime").quad(Vector3(r.position.x, -0.015, r.position.y), Vector3(r.size.x, 0, 0), Vector3(0, 0, r.size.y), Vector3.UP, grass, Rect2((r.position + apron) / 8.0, r.size / 8.0))
-		var deck := Vector3(track.rostrum_pos.x, track.rostrum_pos.y - 1.4, track.rostrum_pos.z + 0.5)
-		_part().box(Vector3(7.5, 0.2, 1.6), deck, Color(0.22, 0.25, 0.30))
+	_add_stand(track)
 
 	for key in _parts:
 		_parts[key].commit(_track_root, _material(key))
+	for key in _stand_parts:
+		_stand_parts[key].commit(_stand_node, _material(key))
 	if _ceiling_node != null:
 		for key in _ceiling_parts:
 			_ceiling_parts[key].commit(_ceiling_node, _material(key))
@@ -101,6 +110,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 		_car_shadow = under.commit(_track_root, shadow_mat)
 	_parts.clear()
 	_ceiling_parts.clear()
+	_stand_parts.clear()
 
 
 func _part(texture: String = "", store: Dictionary = _parts) -> VenueMesh:
@@ -322,7 +332,6 @@ func _add_carcar_hall(track: TrackData) -> void:
 	_part("wall").quad(Vector3(left_x, 0, near_z), across, Vector3(0, 1.4, 0), Vector3.FORWARD, brown * 1.07, Rect2(0, 0, w / 5.0, 0.28))
 	_part("mural").quad(Vector3(left_x, 1.4, near_z), across, Vector3(0, WALL_H - 1.4, 0), Vector3.FORWARD, Color.WHITE, Rect2(2, 1, -2, -1))
 
-	_add_stand(track)
 	_add_pits(track)
 	_add_horseshoe_wing(track, far_z + d * 0.5, d)
 
@@ -357,20 +366,24 @@ func _add_door(wall_x: float, z: float) -> void:
 func _add_stand(track: TrackData) -> void:
 	var orange := Color(0.93, 0.35, 0.11)
 	var wood := Color(0.66, 0.54, 0.37)
+	var deck: float = track.rostrum_pos.y - 1.58 # The driver's eyes are just over the rail
 	var sx: float = track.rostrum_pos.x
-	var sz: float = track.rostrum_pos.z + 0.45
-	_part("wall").box(Vector3(5.8, 0.14, 1.55), Vector3(sx, 1.32, sz), wood * 1.07)
-	for y in [2.28, 1.84]:
-		_part().box(Vector3(5.8, 0.07, 0.05), Vector3(sx, y, sz - 0.74), orange)
+	var sz: float = track.rostrum_pos.z + 0.89
+	var parts: VenueMesh = _part("", _stand_parts)
+	_part("wall", _stand_parts).box(Vector3(5.8, 0.14, 1.55), Vector3(sx, deck, sz), wood * 1.07)
+	for y in [0.96, 0.52]:
+		parts.box(Vector3(5.8, 0.07, 0.05), Vector3(sx, deck + y, sz - 0.74), orange)
 	for px in [-2.87, -0.96, 0.96, 2.87]:
-		_part().box(Vector3(0.09, 2.32, 0.09), Vector3(sx + px, 1.16, sz - 0.74), orange)
-		_part().box(Vector3(0.09, 1.25, 0.09), Vector3(sx + px, 0.62, sz + 0.70), orange)
+		parts.box(Vector3(0.09, deck + 1.0, 0.09), Vector3(sx + px, deck * 0.5 + 0.5, sz - 0.74), orange)
+		parts.box(Vector3(0.09, deck, 0.09), Vector3(sx + px, deck * 0.5, sz + 0.70), orange)
+	var steps: int = roundi(deck / 0.24) - 1
 	for side in [-1.0, 1.0]: # Steps at both ends
-		for k in range(5):
-			_part().box(Vector3(0.30, 0.05, 1.1), Vector3(sx + side * (3.05 + k * 0.28), 1.12 - k * 0.24, sz + 0.1), wood)
-		_part().box(Vector3(0.06, 1.0, 0.06), Vector3(sx + side * 4.25, 0.5, sz - 0.45), wood)
-	for k in range(2): # Banners, facing the track
-		_part("signs").quad(Vector3(sx + 0.12 + (k - 1) * 2.05, 0.46, sz - 0.80), Vector3(1.85, 0, 0), Vector3(0, 0.78, 0), Vector3.FORWARD, Color.WHITE, Rect2(0.5 + k * 0.5, 1.0, -0.5, -0.414))
+		for k in range(steps):
+			parts.box(Vector3(0.30, 0.05, 1.1), Vector3(sx + side * (3.05 + k * 0.28), deck - 0.2 - k * 0.24, sz + 0.1), wood)
+		parts.box(Vector3(0.06, 1.0, 0.06), Vector3(sx + side * (3.05 + steps * 0.28 - 0.2), 0.5, sz - 0.45), wood)
+	if track.has_club_props:
+		for k in range(2): # Banners, facing the track
+			_part("signs", _stand_parts).quad(Vector3(sx + 0.12 + (k - 1) * 2.05, 0.46, sz - 0.80), Vector3(1.85, 0, 0), Vector3(0, 0.78, 0), Vector3.FORWARD, Color.WHITE, Rect2(0.5 + k * 0.5, 1.0, -0.5, -0.414))
 	_shadows.shadow_rect(Vector3(sx, -0.012, sz + 0.1), Vector2(5.6, 1.5), 0.5)
 
 

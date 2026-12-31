@@ -13,6 +13,12 @@ var _lbl_status: Label
 var _opt_mode: OptionButton
 var _axis_bars: Array[ProgressBar] = []
 var _axis_vals: Array[Label] = []
+var _btn_reverse: Button
+var _waiting_for_button: bool = false
+var _lbl_pad: Label
+var pad_hint: Label
+var _swap: CheckBox
+var _radio_box: VBoxContainer # Only RC radios need their channels set up
 var _lbl_steer_info: Label
 var _lbl_thr_info: Label
 var _bar_out_steer: ProgressBar
@@ -35,6 +41,8 @@ func _ready() -> void:
 func open_wizard(radio: RadioInput) -> void:
 	_radio = radio
 	_detect_mode = ""
+	_waiting_for_button = false
+	_swap.set_pressed_no_signal(_radio.triggers_swapped)
 	if _opt_mode != null and _radio != null:
 		var m: String = _radio.controller_mode
 		_opt_mode.selected = 0 if m == "auto" else (1 if m == "gamepad" else 2)
@@ -44,6 +52,27 @@ func open_wizard(radio: RadioInput) -> void:
 		t["label"].text = "%.1f%%" % pct
 	visible = true
 	_refresh_labels()
+	await get_tree().process_frame # Nothing has a size until it is laid out
+	focus_first()
+
+
+func focus_first() -> void:
+	_btn_reverse.grab_focus()
+
+
+## While waiting for the player to pick a reverse button, takes the press. True if it did.
+func take_button(presses: Array[int]) -> bool:
+	if not _waiting_for_button or presses.is_empty():
+		return _waiting_for_button
+	_waiting_for_button = false
+	if presses[0] == JOY_BUTTON_START:
+		_lbl_status.text = "%s opens the menu, so it can't be reverse." % RadioInput.get_button_name(JOY_BUTTON_START)
+	else:
+		_radio.reverse_button = presses[0]
+		_radio.save_calibration()
+		_lbl_status.text = "Reverse is now %s." % RadioInput.get_button_name(presses[0])
+	_refresh_labels()
+	return true
 
 
 ## Narrows the panel on screens it would not fit.
@@ -67,10 +96,14 @@ func _process(_dt: float) -> void:
 	var pads: Array[int] = _radio.get_connected_devices()
 	_lbl_device.text = "Connected Device: %s" % _radio.get_device_label()
 	if pads.is_empty():
+		_lbl_pad.text = "Connect a controller to set its buttons."
 		return
 
 	var dev: int = _radio.device_id if (_radio.device_id in pads) else pads[0]
-	_radio.device_id = dev
+	var pulls: Vector2 = _radio.get_triggers(dev)
+	_lbl_pad.text = "Last button: %s   |   Throttle trigger: %.2f   |   Brake trigger: %.2f" % [
+		"none yet" if _radio.last_button < 0 else "%s (no. %d)" % [RadioInput.get_button_name(_radio.last_button), _radio.last_button], pulls.x, pulls.y]
+	_radio_box.visible = not _radio.is_using_gamepad_triggers(dev)
 
 	for ax in range(8):
 		var v: float = Input.get_joy_axis(dev, ax)
@@ -115,9 +148,11 @@ func _build_ui() -> void:
 	sb.content_margin_top = 14
 	sb.content_margin_bottom = 14
 	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.theme = UiTheme.make()
 	add_child(_panel)
 
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true # For gamepads
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_panel.add_child(scroll)
 
@@ -142,6 +177,8 @@ func _build_ui() -> void:
 	_lbl_device = Label.new()
 	_lbl_device.add_theme_color_override("font_color", Color(0.70, 0.90, 1.0))
 	vb.add_child(_lbl_device)
+	pad_hint = UiTheme.make_pad_hint()
+	vb.add_child(pad_hint)
 
 	# Controller Mode selector (Auto / Xbox LT+RT / RC Radio Combined Trigger)
 	var mode_hb := HBoxContainer.new()
@@ -164,10 +201,28 @@ func _build_ui() -> void:
 	mode_hb.add_child(_opt_mode)
 
 	_lbl_status = Label.new()
-	_lbl_status.text = "Xbox / PlayStation controllers work plug-and-play (Left Stick + RT/LT, Y=Cam, B=Reset, Start=Setup). For RC USB adapters, calibrate endpoints below."
+	_lbl_status.text = "Xbox / PlayStation controllers work plug-and-play (Left Stick + RT/LT, X=Reverse, Y=Cam, B=Reset, Start=Setup). For RC USB adapters, calibrate endpoints below."
 	_lbl_status.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_lbl_status.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
 	vb.add_child(_lbl_status)
+
+	_lbl_pad = Label.new()
+	_lbl_pad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_pad.add_theme_color_override("font_color", Color(0.70, 0.90, 1.0))
+	vb.add_child(_lbl_pad)
+	var pad_row := HFlowContainer.new()
+	vb.add_child(pad_row)
+	_btn_reverse = Button.new()
+	_btn_reverse.custom_minimum_size = Vector2(0, 40)
+	_btn_reverse.pressed.connect(func():
+		_waiting_for_button = not _waiting_for_button
+		_refresh_labels()
+	)
+	pad_row.add_child(_btn_reverse)
+	_swap = CheckBox.new()
+	_swap.text = "Swap throttle and brake triggers"
+	_swap.toggled.connect(func(on: bool): _radio.triggers_swapped = on)
+	pad_row.add_child(_swap)
 
 	# --- Live Raw Axis Monitor ---
 	var grid := GridContainer.new()
@@ -202,6 +257,11 @@ func _build_ui() -> void:
 	vb.add_child(HSeparator.new())
 
 	# --- Steering Channel Controls ---
+	_radio_box = VBoxContainer.new()
+	_radio_box.add_theme_constant_override("separation", 8)
+	var whole: VBoxContainer = vb
+	vb.add_child(_radio_box)
+	vb = _radio_box
 	_lbl_steer_info = Label.new()
 	vb.add_child(_lbl_steer_info)
 	var shb := HBoxContainer.new()
@@ -234,6 +294,7 @@ func _build_ui() -> void:
 	)
 
 	vb.add_child(HSeparator.new())
+	vb = whole
 
 	# --- Transmitter Dual Rate / Expo / Trim / Deadzone ---
 	_add_tuning_slider(vb, "Steering Dual Rate (D/R)", 40.0, 100.0, 1.0, "steer_dual_rate")
@@ -280,6 +341,7 @@ func _capture_endpoint(field: String) -> void:
 func _refresh_labels() -> void:
 	if _radio == null:
 		return
+	_btn_reverse.text = "Press the button for reverse..." if _waiting_for_button else "Reverse button: %s  (change)" % RadioInput.get_button_name(_radio.reverse_button)
 	_lbl_steer_info.text = "Steering: Axis %d  [Min %.2f | Ctr %.2f | Max %.2f | Inv: %s]" % [
 		_radio.steer_axis, _radio.steer_min, _radio.steer_center, _radio.steer_max,
 		"YES" if _radio.steer_invert else "NO"
@@ -312,6 +374,7 @@ func _add_tuning_slider(parent: Control, label_text: String, mn: float, mx: floa
 	sl.step = step_v
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(sl)
+	UiTheme.outline_row(hb, sl)
 	var vl := Label.new()
 	vl.custom_minimum_size = Vector2(64, 22)
 	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

@@ -292,7 +292,7 @@ func _refresh_text(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, rad
 		cfg.get_fdr(), cfg.pinion_teeth,
 		int(Engine.get_frames_per_second())
 	]
-	_lbl_controls_hint.text = "Input: %s%s" % [radio.active_source, "  REVERSE" if radio.get_drive() < 0.0 else "   X: reverse"]
+	_lbl_controls_hint.text = "Input: %s%s" % [radio.active_source, "  REVERSE" if radio.get_drive() < 0.0 else "   %s: reverse" % (RadioInput.get_button_name(radio.reverse_button) if radio.pad_in_use else "X")]
 
 
 func _make_panel() -> PanelContainer:

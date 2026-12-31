@@ -7,6 +7,10 @@ extends CanvasLayer
 
 signal setup_changed(rebuild_car: bool, rebuild_track: bool)
 signal closed()
+signal calibration_requested()
+signal camera_cycle_requested()
+signal reset_car_requested()
+signal sound_toggle_requested()
 
 const USER_SETUP_PATH := "user://m_chassis_setup.json"
 
@@ -31,9 +35,14 @@ var _tracks: Array[Dictionary] = TrackData.list_tracks()
 var _cfg: ChassisConfig
 var _current_track_id: String = "carcar_a"
 var _panel: PanelContainer
+var _scroll: ScrollContainer
 var _content_vb: VBoxContainer
+var pad_hint: Label
 var _lbl_summary: Label
 var _lbl_notice: Label # What the last class change did to the setup
+var _btn_camera: Button
+var _btn_sound: Button
+var _new_section: bool = false # The next control added starts a section
 var _building: bool = false
 
 
@@ -43,16 +52,27 @@ func _ready() -> void:
 	_build_shell()
 
 
-func open_sheet(cfg: ChassisConfig, track_id: String) -> void:
+## Touch users get no highlight until a pad or keyboard asks for one.
+func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) -> void:
 	_cfg = cfg
 	_current_track_id = track_id
 	_show_notice("")
 	visible = true
 	_rebuild_controls()
 	await get_tree().process_frame # Rows have no size until they are laid out
+	if highlight:
+		focus_first()
+		await get_tree().process_frame
+	_scroll.scroll_vertical = 0
+
+
+func focus_first() -> void:
 	_focus_row("class:" + _cfg.class_id)
-	await get_tree().process_frame
-	(_content_vb.get_parent() as ScrollContainer).scroll_vertical = 0
+
+
+func set_quick_labels(camera_name: String, sound_on: bool) -> void:
+	_btn_camera.text = "Camera: %s" % camera_name.get_slice(" (", 0)
+	_btn_sound.text = "Sound: %s" % ("On" if sound_on else "Off")
 
 
 ## Narrows the panel on screens it would not fit.
@@ -94,6 +114,7 @@ func _build_shell() -> void:
 	sb.content_margin_top = 14
 	sb.content_margin_bottom = 14
 	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.theme = UiTheme.make()
 	add_child(_panel)
 
 	var outer_vb := VBoxContainer.new()
@@ -125,6 +146,14 @@ func _build_shell() -> void:
 	btn_close.pressed.connect(close_sheet)
 	hdr.add_child(btn_close)
 
+	# The buttons at the top of the game screen, for gamepads
+	var quick := HFlowContainer.new()
+	outer_vb.add_child(quick)
+	_btn_camera = _add_quick(quick, func(): camera_cycle_requested.emit())
+	_btn_sound = _add_quick(quick, func(): sound_toggle_requested.emit())
+	_add_quick(quick, func(): reset_car_requested.emit()).text = "Put Car on the Grid"
+	_add_quick(quick, func(): calibration_requested.emit()).text = "Radio Cal"
+
 	_lbl_summary = Label.new()
 	_lbl_summary.add_theme_font_size_override("font_size", 13)
 	_lbl_summary.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0))
@@ -143,11 +172,21 @@ func _build_shell() -> void:
 	scroll.follow_focus = true # For gamepads
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer_vb.add_child(scroll)
+	_scroll = scroll
+	pad_hint = UiTheme.make_pad_hint()
+	outer_vb.add_child(pad_hint)
 
 	_content_vb = VBoxContainer.new()
 	_content_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content_vb.add_theme_constant_override("separation", 10)
 	scroll.add_child(_content_vb)
+
+
+func _add_quick(row: Control, cb: Callable) -> Button:
+	var b := Button.new()
+	b.pressed.connect(cb)
+	row.add_child(b)
+	return b
 
 
 func _rebuild_controls() -> void:
@@ -156,7 +195,9 @@ func _rebuild_controls() -> void:
 	_building = true
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	if focused != null and _content_vb.is_ancestor_of(focused):
-		_focus_row.call_deferred(str(focused.get_meta("row", "")))
+		_return_to.call_deferred(str(focused.get_meta("row", "")), _scroll.scroll_vertical)
+	elif visible:
+		_return_to.call_deferred("", _scroll.scroll_vertical)
 	for c in _content_vb.get_children():
 		_content_vb.remove_child(c)
 		c.queue_free()
@@ -520,6 +561,13 @@ func _show_notice(text: String) -> void:
 	_lbl_notice.visible = text != ""
 
 
+## After the sheet is rebuilt: back to the same place, with the same row picked.
+func _return_to(row: String, scrolled: int) -> void:
+	await get_tree().process_frame # Rows have no size until they are laid out
+	_scroll.scroll_vertical = scrolled
+	_focus_row(row)
+
+
 ## Moves focus to a row by its name, so gamepad users keep their place when the sheet is rebuilt.
 func _focus_row(row: String) -> void:
 	for c in _content_vb.find_children("*", "Control", true, false):
@@ -558,6 +606,7 @@ func _add_choices(prefix: String, labels: Dictionary, selected: String, columns:
 				cb.call(id)
 		)
 		grid.add_child(b)
+		_mark(b)
 
 
 func _add_section(title_text: String) -> void:
@@ -568,6 +617,13 @@ func _add_section(title_text: String) -> void:
 	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
 	_content_vb.add_child(l)
+	_new_section = true
+
+
+func _mark(c: Control) -> void:
+	if _new_section:
+		c.set_meta("section", true)
+		_new_section = false
 
 
 func _add_help(text: String) -> void:
@@ -610,6 +666,7 @@ func _add_dropdown(label_text: String, items: Array[String], selected_idx: int, 
 			cb.call(idx)
 	)
 	hb.add_child(ob)
+	_mark(ob)
 
 
 func _add_diff_dropdown(label_text: String, oil_cst: float, spool: bool, apply: Callable) -> void:
@@ -645,7 +702,10 @@ func _add_slider(label_text: String, mn: float, mx: float, step_val: float, curr
 	sl.step = step_val
 	sl.value = current
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.set_meta("row", label_text)
 	hb.add_child(sl)
+	_mark(sl)
+	UiTheme.outline_row(hb, sl)
 
 	var val_lbl := Label.new()
 	val_lbl.custom_minimum_size = Vector2(85, 26)
@@ -676,6 +736,7 @@ func _add_color_picker(label_text: String, current: Color, cb: Callable) -> void
 	picker.custom_minimum_size = Vector2(0, 32)
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.color_changed.connect(cb)
+	picker.set_meta("row", label_text)
 	hb.add_child(picker)
 
 
