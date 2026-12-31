@@ -221,7 +221,7 @@ func _rebuild_controls() -> void:
 	credit.add_theme_color_override("font_color", Color(0.65, 0.72, 0.80))
 	_content_vb.add_child(credit)
 
-	var surf_ids: Array = _cfg.surface_catalog.keys()
+	var surf_ids: Array[String] = ["crc_black_carpet", "grey_carpet", "outdoor_asphalt"]
 	var surf_labels: Array[String] = []
 	var surf_idx: int = 0
 	for i in range(surf_ids.size()):

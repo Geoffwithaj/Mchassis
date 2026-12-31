@@ -198,6 +198,7 @@
     "load_sensitivity": 0.06,
     "cg_offset_mm": 1.5,
     "no_prep": true,
-    "notes": "26 mm block tread for dirt, never sauced or glued. Breaks away gently and keeps most of its grip in a slide. The size is an estimate (a 1.9 inch soft rally tire is listed at 70 mm), and so is the grip."
+    "loose_grip": 1.1,
+    "notes": "26 mm block tread for dirt, never sauced or glued. Breaks away gently and keeps most of its grip in a slide. The size is an estimate (a 1.9 inch soft rally tire is listed at 70 mm), and so is the grip. loose_grip is its grip on loose dirt."
   }
 }
