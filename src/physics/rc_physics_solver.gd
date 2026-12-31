@@ -248,21 +248,18 @@ func _substep(
 		var world_attach: Vector3 = state.position + basis * _corner_local[i]
 		var gh: float = 0.0
 		_grip[i] = 1.0
-		if _relief:
+		if track != null and track.has_active_discs():
 			gh = track.get_ground_height(world_attach.x, world_attach.z)
 			_grip[i] = track.get_grip_scale(world_attach.x, world_attach.z)
-			_normal[i] = track.ground_normal
-			_soft[i] = track.ground_drag
-		elif track != null and track.has_active_discs():
-			gh = track.get_ground_height(world_attach.x, world_attach.z)
-			_grip[i] = track.get_grip_scale(world_attach.x, world_attach.z)
+			if _relief: # Measure along the car's own upright to the slope, not to level ground
+				_normal[i] = track.ground_normal
+				_soft[i] = track.ground_drag
+				gh = world_attach.y - (world_attach.y - gh) * _normal[i].y / max(up_w.dot(_normal[i]), 0.35) * up_cos
 		# Micro surface texture variation (carpet seam / asphalt aggregate)
 		if _bump_amp > 0.0:
 			gh += _bump_amp * sin(world_attach.x * 13.7 + world_attach.z * 9.3) * 0.5
 
 		var dist_to_ground: float = (world_attach.y - gh) / up_cos
-		if _relief: # Straight down through the car to the slope
-			dist_to_ground = (world_attach.y - gh) * _normal[i].y / max(up_w.dot(_normal[i]), 0.35)
 		var max_ext: float = _cg_h + _droop[ax]
 		_dists[i] = dist_to_ground
 		if _pod and ax == 1:
@@ -350,16 +347,19 @@ func _substep(
 		var w_fwd_local := Vector3(sin(steer_r), 0.0, -cos(steer_r))
 		var w_right_local := Vector3(cos(steer_r), 0.0, sin(steer_r))
 		var w_fwd_w: Vector3 = (basis * w_fwd_local)
-		if _relief:
-			w_fwd_w -= _normal[i] * w_fwd_w.dot(_normal[i])
-		else:
-			w_fwd_w.y = 0.0
-		w_fwd_w = w_fwd_w.normalized()
 		var w_right_w: Vector3 = (basis * w_right_local)
 		if _relief:
+			w_fwd_w -= _normal[i] * w_fwd_w.dot(_normal[i])
 			w_right_w -= _normal[i] * w_right_w.dot(_normal[i])
+			if _soft[i] > 0.0: # Grass and soft ground hold the wheel back
+				var slide_v: Vector3 = v_cp_w - _normal[i] * v_cp_w.dot(_normal[i])
+				var hold: Vector3 = slide_v * (-_soft[i] * fz / max(slide_v.length(), 0.5))
+				total_force_w += hold
+				total_torque_w += r_cp_world.cross(hold)
 		else:
+			w_fwd_w.y = 0.0
 			w_right_w.y = 0.0
+		w_fwd_w = w_fwd_w.normalized()
 		w_right_w = w_right_w.normalized()
 
 		var v_long: float = v_cp_w.dot(w_fwd_w)
@@ -396,12 +396,6 @@ func _substep(
 		_tire_fx[i] = fx
 		_tire_slope[i] = slope
 		_wheel_fwd[i] = w_fwd_w
-
-		if _relief and _soft[i] > 0.0: # Grass and soft ground hold the wheel back
-			var slide_v: Vector3 = w_fwd_w * v_long + w_right_w * v_lat
-			var hold: Vector3 = slide_v * (-_soft[i] * fz / max(slide_v.length(), 0.5))
-			total_force_w += hold
-			total_torque_w += r_cp_world.cross(hold)
 
 		# Apply horizontal tire force at contact patch
 		# Roll center subtly modifies effective lateral moment arm on sprung body
