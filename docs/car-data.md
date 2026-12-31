@@ -140,7 +140,9 @@ Two shaft-drive 4WD Tamiyas for dirt, in a class of our own: CARCAR has no rally
 
 The user chose the 2002 WRX STI, Stratos and RS200 bodies. The RS200 is the Mini body at touring size. The Stratos wheelbase (2180 mm for real) is stretched to fit.
 
-The tire is marked `no_prep`, so it is never sauced or glued and the setup sheet hides those rows. On a stand-in dirt surface (grip 0.55 and 0.75, not the game's), both cars swing the tail on a lift or a flick, spin if the throttle is held down with full lock, never roll, and hold a 15 or 30 degree slide when the driver counter-steers.
+The tire is marked `no_prep`, so it is never sauced or glued and the setup sheet hides those rows. On loose dirt only its `loose_grip` (1.1) counts, with the curve coming from the surface. The value is **judgement**: at 0.9 both cars came round too easily.
+
+On the sim's loose dirt, both cars hold a 15 or 30 degree slide when the driver counter-steers, a lift swings the tail further than steady throttle does, and full lock with more than about 40% throttle spins them. Steering lock (27 and 26 degrees), 3 degrees of rear toe-in and the XV-02's front bar were chosen to calm that. All are **estimates**.
 
 ## Checking a change
 
