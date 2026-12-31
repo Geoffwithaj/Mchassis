@@ -44,7 +44,7 @@ func set_ceiling_visible(vis: bool) -> void:
 		_ceiling_node.visible = vis
 
 
-func build_track(track: TrackData, surface_data: Dictionary, tarmac := Color.BLACK) -> void:
+func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	if _track_root != null:
 		_track_root.queue_free()
 	_ceiling_node = null
@@ -57,20 +57,21 @@ func build_track(track: TrackData, surface_data: Dictionary, tarmac := Color.BLA
 	_shadows = VenueMesh.new()
 
 	var stripe: Color = _color(surface_data.get("stripe_color", [0.92, 0.92, 0.94]))
-	_add_surface(track, surface_data, tarmac)
-	if track.has_relief:
+	_add_surface(track, surface_data)
+	if track.has_relief and not track.has_walls_on_dirt:
 		_add_fence(track)
 		_add_crest_markers(track)
 	else:
 		_add_pipes(track, stripe)
+		_add_posts(track)
 	for outline in track.tarps:
 		_part("tarp").polygon(outline, 0.006, Color.WHITE, 2.6)
 	for disc in track.apex_discs:
 		var r: float = disc["radius"]
 		_part().cone(Vector3(disc["pos"].x, 0.0, disc["pos"].y), r, r * 0.72, disc["height"], Color(0.98, 0.48, 0.08), 24)
 		_shadows.shadow_rect(Vector3(disc["pos"].x, 0.002, disc["pos"].y), Vector2(r, r) * 1.6, 0.12)
-	for arrow in ([] if track.has_relief else track.direction_arrows): # Tape would not follow the slopes
-		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe)
+	for arrow in track.direction_arrows:
+		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe, 1.6 if track.has_walls_on_dirt else 1.0, track.get_drawn_height(arrow["pos"]))
 	if track.timing_gates.size() > 0:
 		_add_start_finish(track, not track.has_club_props and not track.has_relief)
 
@@ -127,11 +128,11 @@ static func _color(a: Array) -> Color:
 
 # --- Circuit ---
 
-func _add_surface(track: TrackData, surface_data: Dictionary, tarmac: Color) -> void:
+func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	var half := Vector2(track.half_width + 0.2, track.half_depth + 0.2)
 	var mesh := VenueMesh.new(_tubes)
 	if track.has_relief:
-		mesh.terrain(track, _color(surface_data["surface_color"]), _color(surface_data["infield_color"]), tarmac)
+		mesh.terrain(track, _color(surface_data["surface_color"]), _color(surface_data["infield_color"]))
 	elif track.has_grass:
 		_add_lane(track, mesh, surface_data)
 	elif track.lane_half_width > 0.0: # Bare floor shows either side of the carpet lane
@@ -228,10 +229,12 @@ func _add_plain_hall(track: TrackData) -> void:
 func _add_pipes(track: TrackData, stripe: Color) -> void:
 	var w: float = TrackData.BARRIER_HALF_WIDTH
 	var profile: Array = [[-w, 0.0], [-w, PIPE_H * 0.62], [-w * 0.55, PIPE_H], [w * 0.55, PIPE_H], [w, PIPE_H * 0.62], [w, 0.0]]
-	for strip in track.barrier_strips:
+	var ground: TrackData = track if track.has_relief else null
+	var step: float = 2.0 if ground == null else 0.5
+	for strip in track.barrier_strips.slice(0, track.barrier_strips.size() - track.posts.size()): # The posts come last
 		var is_curb: bool = strip in track.curb_strips
-		var pts: Array = _spaced(strip)
-		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE)
+		var pts: Array = _spaced(strip, false, step)
+		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground)
 		_shadows.shadow_line(pts, false, w, 0.10, 0.002)
 	var edge: Array = _spaced(track.get_outer_perimeter_points(), true)
 	_part("pipe").sweep(edge, true, profile, stripe, PIPE_TILE)
@@ -239,12 +242,12 @@ func _add_pipes(track: TrackData, stripe: Color) -> void:
 
 
 ## Splits long runs so the light can change along them, and drops repeated points.
-func _spaced(raw: Array, closed: bool = false) -> Array:
+func _spaced(raw: Array, closed: bool = false, step: float = 2.0) -> Array:
 	var pts: Array = []
 	for i in range(raw.size() if closed else raw.size() - 1):
 		var a: Vector2 = raw[i]
 		var b: Vector2 = raw[(i + 1) % raw.size()]
-		var pieces: int = ceili(a.distance_to(b) / 2.0)
+		var pieces: int = ceili(a.distance_to(b) / step)
 		for k in range(pieces):
 			pts.append(a.lerp(b, float(k) / pieces))
 	if not closed:
@@ -252,13 +255,32 @@ func _spaced(raw: Array, closed: bool = false) -> Array:
 	return pts
 
 
-func _add_direction_arrow(pos: Vector2, dir: Vector2, color: Color) -> void:
+## Slalom posts: two old tires with a coloured cap. Red ones are passed on the far side, blue ones on the near side.
+func _add_posts(track: TrackData) -> void:
+	for i in range(track.posts.size()):
+		var p: Vector2 = track.posts[i]
+		var side: float = signf(track.timing_gates.filter(func(g): return g.has("wrong"))[i]["b"].y - p.y)
+		var paint := Color(0.90, 0.14, 0.10) if side < 0.0 else Color(0.12, 0.36, 0.92)
+		var r: float = TrackData.POST_RADIUS + TrackData.BARRIER_HALF_WIDTH
+		for k in range(2):
+			_part().cone(Vector3(p.x, 0.055 * k, p.y), r * 0.86, r, 0.027, Color(0.09, 0.09, 0.10), 16)
+			_part().cone(Vector3(p.x, 0.055 * k + 0.027, p.y), r, r * 0.86, 0.028, Color(0.12, 0.12, 0.13), 16)
+		_part().cone(Vector3(p.x, 0.11, p.y), r * 0.8, r * 0.62, 0.05, paint, 16)
+		_shadows.shadow_rect(Vector3(p.x, 0.003, p.y), Vector2(r, r) * 1.5, 0.12)
+		# Which side to pass, painted on the ground in the post's colour
+		_add_direction_arrow(p + Vector2(0.12, side * 0.85), track.timing_gates.filter(func(g): return g.has("wrong"))[i]["forward"], paint, 1.3)
+
+
+func _add_direction_arrow(pos: Vector2, dir: Vector2, color: Color, size: float = 1.0, y: float = 0.0) -> void:
 	# Two flat strips of tape, dulled into the surface instead of blended
 	var angle: float = atan2(dir.x, dir.y)
 	var basis := Basis(Vector3.UP, angle)
 	for side in [-1.0, 1.0]:
-		var at: Vector3 = Vector3(pos.x, 0.002, pos.y) + basis * Vector3(side * 0.13, 0.0, -0.04)
-		_part("grime").box(Vector3(0.05, 0.002, 0.42), at, color.darkened(0.25), angle + side * -0.65)
+		var at: Vector3 = Vector3(pos.x, y + 0.002 * size, pos.y) + basis * Vector3(side * 0.13, 0.0, -0.04) * size
+		if size > 1.0: # Painted on dirt
+			_part().box(Vector3(0.07, 0.003, 0.42) * size, at, color, angle + side * -0.65)
+		else:
+			_part("grime").box(Vector3(0.05, 0.002, 0.42), at, color.darkened(0.25), angle + side * -0.65)
 
 
 func _add_start_finish(track: TrackData, with_gantry: bool) -> void:

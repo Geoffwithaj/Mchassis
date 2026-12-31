@@ -218,7 +218,7 @@ func show_alert(msg: String, color: Color = Color(1.0, 0.80, 0.20), duration: fl
 func update_badge(cfg: ChassisConfig, track: TrackData) -> void:
 	var tire_tag: String = "%dD" % roundi(cfg.front_tire_data.get("diameter_mm", 60.0))
 	var motor_tag: String = str(cfg.motor_data.get("short", cfg.motor_id))
-	var surf_tag: String = "Black Carpet" if cfg.surface_id == "crc_black_carpet" else ("Grey Carpet" if cfg.surface_id == "grey_carpet" else (("Dirt + Asphalt" if track != null and track.has_tarmac else "Dirt") if cfg.surface_data.has("loose") else "Asphalt"))
+	var surf_tag: String = "Black Carpet" if cfg.surface_id == "crc_black_carpet" else ("Grey Carpet" if cfg.surface_id == "grey_carpet" else ("Dirt" if cfg.surface_data.has("loose") else "Asphalt"))
 	_lbl_car_badge.text = "%s (%dmm | %s | %s) — %s" % [
 		cfg.chassis_name.get_slice(" (", 0), int(cfg.wheelbase_mm), tire_tag, motor_tag, surf_tag
 	]

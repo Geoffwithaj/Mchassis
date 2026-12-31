@@ -47,6 +47,11 @@ func update(pos: Vector3, track: TrackData, dt: float) -> Dictionary:
 		var g: Dictionary = track.timing_gates[_next_sector_idx]
 		if _crossed_gate(_prev_pos_2d, cur_2d, g["a"], g["b"], g["forward"]):
 			_next_sector_idx += 1
+	if timer_active and not track.posts.is_empty():
+		for i in range(_next_sector_idx, num_gates):
+			var post: Dictionary = track.timing_gates[i]
+			if post.has("wrong") and _crossed_gate(_prev_pos_2d, cur_2d, post["a"], post["wrong"], post["forward"]):
+				event["missed"] = "WRONG SIDE OF THE POST"
 
 	# Check Start/Finish gate (index 0)
 	var sf: Dictionary = track.timing_gates[0]
@@ -64,6 +69,10 @@ func update(pos: Vector3, track: TrackData, dt: float) -> Dictionary:
 			if best_lap_time <= 0.0 or last_lap_time < best_lap_time:
 				best_lap_time = last_lap_time
 				event["new_best"] = true
+			current_lap_time = 0.0
+			_next_sector_idx = 1
+		elif not track.posts.is_empty() and _next_sector_idx > 1: # Missed a post or cut the track: start again from here
+			event["missed"] = "LAP NOT COUNTED"
 			current_lap_time = 0.0
 			_next_sector_idx = 1
 

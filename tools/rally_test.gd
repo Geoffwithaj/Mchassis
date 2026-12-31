@@ -260,6 +260,10 @@ func _grass(o: Dictionary) -> void:
 			x += 1.45
 			if _track.get_edge_distance(p) < 0.3:
 				continue
+			if _track.has_walls_on_dirt: # Only where a car can get to
+				_track.get_ground_height(p.x, p.y)
+				if _track.ground_rough > 0.0 or _track.wall_segments.any(func(w): return p.distance_to(Geometry2D.get_closest_point_to_segment(p, w["a"], w["b"])) < 0.3):
+					continue
 			tries += 1
 			var solver := RCPhysicsSolver.new()
 			_track.place_car(_car, p.x, p.y, tries * 2.4, _cfg.get_cg_height_m())

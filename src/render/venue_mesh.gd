@@ -40,7 +40,7 @@ func light_at(p: Vector3, n: Vector3) -> float:
 
 
 ## The ground of a hilly track, one point per cell of its height map. Slopes are lit as if steeper, so they can be seen.
-func terrain(track: TrackData, dirt: Color, grass: Color, tarmac := Color.BLACK) -> void:
+func terrain(track: TrackData, dirt: Color, grass: Color) -> void:
 	var size: Vector2i = track.relief_size
 	var row: int = size.x
 	var first: int = _verts.size()
@@ -56,8 +56,6 @@ func terrain(track: TrackData, dirt: Color, grass: Color, tarmac := Color.BLACK)
 			var patch: float = 1.0 + 0.10 * sin(p.x * 0.9 + 2.0 * sin(p.y * 0.7)) * sin(p.y * 1.3 + p.x * 0.4)
 			var paint: Color = dirt.lerp(grass, rough) * (patch if rough > 0.5 else 1.0)
 			paint *= 1.0 - 0.16 * track.worn[at] # The line the cars wear in
-			if track.has_tarmac:
-				paint = paint.lerp(tarmac * (1.0 + 0.12 * track.worn[at]), track.paved[at]) # Dusty where the cars run
 			paint = paint.lerp(Color(0.72, 0.58, 0.41), clamp((track.shape[at] - 0.10) * 3.2, 0.0, 0.75)) # Dry, pale crests
 			paint *= 1.0 + clamp(track.shape[at] * 2.2, -0.35, 0.0) # Damp, dark dips
 			_verts.append(Vector3(p.x, h, p.y))
@@ -124,10 +122,13 @@ func cone(base: Vector3, r0: float, r1: float, height: float, color: Color, side
 
 ## Pipe or board following a polyline. profile lists [offset, height] from the left foot to the right foot.
 ## uv.x is the distance along it divided by tile.
-func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: float) -> void:
+func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: float, ground: TrackData = null) -> void:
 	var sides: PackedVector2Array = mitres(points, closed)
 	var count: int = points.size()
 	var stations: int = count + 1 if closed else count
+	var foot := PackedFloat32Array() # Height of the ground at each point
+	for c in points:
+		foot.append(ground.get_drawn_height(c) if ground != null else 0.0)
 	for f in range(profile.size() - 1):
 		var p0: Array = profile[f]
 		var p1: Array = profile[f + 1]
@@ -144,7 +145,7 @@ func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: floa
 			for k in range(2):
 				var p: Array = p0 if k == 0 else p1
 				var at: Vector2 = c + side * p[0]
-				_point(Vector3(at.x, p[1], at.y), n, color, Vector2(along / tile, float(f + k) / (profile.size() - 1)), 0.0)
+				_point(Vector3(at.x, p[1] + foot[s % count], at.y), n, color, Vector2(along / tile, float(f + k) / (profile.size() - 1)), 0.0)
 		for s in range(stations - 1):
 			var a: int = first + s * 2
 			_tri(a, a + 1, a + 3, false)
@@ -157,7 +158,7 @@ func sweep(points: Array, closed: bool, profile: Array, color: Color, tile: floa
 		var first: int = _verts.size()
 		for p in profile:
 			var at: Vector2 = c + sides[e] * p[0]
-			_point(Vector3(at.x, p[1], at.y), Vector3(out.x, 0.0, out.y), color * 0.8, Vector2(0.3, 0.5), 0.0)
+			_point(Vector3(at.x, p[1] + foot[e], at.y), Vector3(out.x, 0.0, out.y), color * 0.8, Vector2(0.3, 0.5), 0.0)
 		for i in range(1, profile.size() - 1):
 			_tri(first, first + i, first + i + 1, e != 0)
 
