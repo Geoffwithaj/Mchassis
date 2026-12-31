@@ -85,10 +85,10 @@ var has_relief: bool = false
 var ground_normal := Vector3.UP # From the last get_ground_height()
 var ground_drag: float = 0.0
 var ground_rough: float = 0.0   # 0 on the lane, 1 in the grass
-var _relief := PackedFloat32Array()
-var _rough := PackedFloat32Array()
-var _relief_size := Vector2i.ZERO
-var _relief_origin := Vector2.ZERO
+var relief := PackedFloat32Array()
+var rough := PackedFloat32Array()
+var relief_size := Vector2i.ZERO
+var relief_origin := Vector2.ZERO
 
 # Optional club venue props (pit tables along far edge, safety cones along stand wall)
 var has_club_props: bool = false
@@ -276,21 +276,21 @@ func _build_rally(id: String, d: Dictionary) -> void:
 
 ## Fills the height map: hills, banked bends, a soft lip along the lane and a grass bank inside the boundary.
 func _shape_ground(hills: Array) -> void:
-	_relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
-	_relief_size = Vector2i((-_relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
-	var count: int = _relief_size.x * _relief_size.y
-	_relief.resize(count)
-	_rough.resize(count)
-	_rough.fill(1.0)
+	relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
+	relief_size = Vector2i((-relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
+	var count: int = relief_size.x * relief_size.y
+	relief.resize(count)
+	rough.resize(count)
+	rough.fill(1.0)
 	for h in hills:
-		var from := Vector2i(((Vector2(h[0] - h[2], h[1] - h[3]) - _relief_origin) / RELIEF_CELL).ceil())
-		var to := Vector2i(((Vector2(h[0] + h[2], h[1] + h[3]) - _relief_origin) / RELIEF_CELL).floor())
-		for iz in range(max(from.y, 0), min(to.y, _relief_size.y - 1) + 1):
-			for ix in range(max(from.x, 0), min(to.x, _relief_size.x - 1) + 1):
-				var off: Vector2 = (_relief_origin + Vector2(ix, iz) * RELIEF_CELL - Vector2(h[0], h[1])) / Vector2(h[2], h[3])
+		var from := Vector2i(((Vector2(h[0] - h[2], h[1] - h[3]) - relief_origin) / RELIEF_CELL).ceil())
+		var to := Vector2i(((Vector2(h[0] + h[2], h[1] + h[3]) - relief_origin) / RELIEF_CELL).floor())
+		for iz in range(max(from.y, 0), min(to.y, relief_size.y - 1) + 1):
+			for ix in range(max(from.x, 0), min(to.x, relief_size.x - 1) + 1):
+				var off: Vector2 = (relief_origin + Vector2(ix, iz) * RELIEF_CELL - Vector2(h[0], h[1])) / Vector2(h[2], h[3])
 				var r: float = off.length()
 				if r < 1.0:
-					_relief[iz * _relief_size.x + ix] += float(h[4]) * pow(cos(r * PI * 0.5), 2.0)
+					relief[iz * relief_size.x + ix] += float(h[4]) * pow(cos(r * PI * 0.5), 2.0)
 
 	# How far each cell is from the lane's centre line, sideways (+ = the side orthogonal() points to), and the slope there
 	var n: int = centre_line.size()
@@ -315,22 +315,22 @@ func _shape_ground(hills: Array) -> void:
 	for i in range(n):
 		var a: Vector2 = centre_line[i]
 		var ab: Vector2 = centre_line[(i + 1) % n] - a
-		var from := Vector2i(((a - Vector2.ONE * reach - _relief_origin) / RELIEF_CELL).floor())
-		var to := Vector2i(((a + Vector2.ONE * reach - _relief_origin) / RELIEF_CELL).ceil())
-		for iz in range(max(from.y, 0), min(to.y, _relief_size.y - 1) + 1):
-			for ix in range(max(from.x, 0), min(to.x, _relief_size.x - 1) + 1):
-				var p: Vector2 = _relief_origin + Vector2(ix, iz) * RELIEF_CELL - a
+		var from := Vector2i(((a - Vector2.ONE * reach - relief_origin) / RELIEF_CELL).floor())
+		var to := Vector2i(((a + Vector2.ONE * reach - relief_origin) / RELIEF_CELL).ceil())
+		for iz in range(max(from.y, 0), min(to.y, relief_size.y - 1) + 1):
+			for ix in range(max(from.x, 0), min(to.x, relief_size.x - 1) + 1):
+				var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL - a
 				var t: float = clamp(p.dot(ab) / ab.length_squared(), 0.0, 1.0)
 				var off: Vector2 = p - ab * t
 				var d: float = off.length()
-				var at: int = iz * _relief_size.x + ix
+				var at: int = iz * relief_size.x + ix
 				if d < near[at]:
 					near[at] = d
 					side[at] = 1.0 if off.dot(ab.orthogonal()) > 0.0 else -1.0
 					slope[at] = lerp(bank[i], bank[(i + 1) % n], t)
-	for iz in range(_relief_size.y):
-		for ix in range(_relief_size.x):
-			var at: int = iz * _relief_size.x + ix
+	for iz in range(relief_size.y):
+		for ix in range(relief_size.x):
+			var at: int = iz * relief_size.x + ix
 			if near[at] < reach:
 				var out: float = near[at] - lane_half_width
 				var lift: float = slope[at] * side[at] * min(near[at], lane_half_width)
@@ -338,10 +338,10 @@ func _shape_ground(hills: Array) -> void:
 					lift *= 1.0 - smoothstep(0.0, 1.6, out)
 					if out < BERM_WIDTH:
 						lift += BERM_HEIGHT * pow(sin(out / BERM_WIDTH * PI), 2.0)
-				_relief[at] += lift
-				_rough[at] = smoothstep(0.0, 0.5, out)
-			var p: Vector2 = _relief_origin + Vector2(ix, iz) * RELIEF_CELL
-			_relief[at] += EDGE_BANK.y * smoothstep(EDGE_BANK.x, 0.0, get_edge_distance(p))
+				relief[at] += lift
+				rough[at] = smoothstep(0.0, 0.5, out)
+			var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL
+			relief[at] += EDGE_BANK.y * smoothstep(EDGE_BANK.x, 0.0, get_edge_distance(p))
 
 
 ## How far inside the boundary a point is.
@@ -353,25 +353,25 @@ func get_edge_distance(p: Vector2) -> float:
 
 ## Height of the ground, also setting ground_normal, ground_drag and ground_rough.
 func _query_relief(x: float, z: float) -> float:
-	var gx: float = clamp((x - _relief_origin.x) / RELIEF_CELL, 0.0, _relief_size.x - 1.001)
-	var gz: float = clamp((z - _relief_origin.y) / RELIEF_CELL, 0.0, _relief_size.y - 1.001)
+	var gx: float = clamp((x - relief_origin.x) / RELIEF_CELL, 0.0, relief_size.x - 1.001)
+	var gz: float = clamp((z - relief_origin.y) / RELIEF_CELL, 0.0, relief_size.y - 1.001)
 	var ix: int = int(gx)
 	var iz: int = int(gz)
 	gx -= ix
 	gz -= iz
-	var at: int = iz * _relief_size.x + ix
-	var below: int = at + _relief_size.x
-	var a: float = _relief[at]
-	var b: float = _relief[at + 1]
-	var c: float = _relief[below]
-	var d: float = _relief[below + 1]
+	var at: int = iz * relief_size.x + ix
+	var below: int = at + relief_size.x
+	var a: float = relief[at]
+	var b: float = relief[at + 1]
+	var c: float = relief[below]
+	var d: float = relief[below + 1]
 	var near_edge: float = a + (b - a) * gx
 	var far_edge: float = c + (d - c) * gx
 	a = b - a + (d - c - b + a) * gz # Rise across the cell along x
-	var ra: float = _rough[at]
-	var rc: float = _rough[below]
-	ra += (_rough[at + 1] - ra) * gx
-	rc += (_rough[below + 1] - rc) * gx
+	var ra: float = rough[at]
+	var rc: float = rough[below]
+	ra += (rough[at + 1] - ra) * gx
+	rc += (rough[below + 1] - rc) * gx
 	ground_rough = ra + (rc - ra) * gz
 	ground_drag = ROUGH_DRAG * ground_rough
 	_wheel_grip = 1.0 - (1.0 - ROUGH_GRIP) * ground_rough
@@ -382,6 +382,11 @@ func _query_relief(x: float, z: float) -> float:
 	var rise_2: float = ripple * cos(cross)
 	ground_normal = Vector3(-a / RELIEF_CELL - rise * 5.1 - rise_2 * 2.9, 1.0, -(far_edge - near_edge) / RELIEF_CELL - rise * 3.7 + rise_2 * 4.6).normalized()
 	return near_edge + (far_edge - near_edge) * gz + ripple * (sin(phase) + sin(cross))
+
+
+## Ground height for drawing, 0 on a flat track.
+func get_drawn_height(p: Vector2) -> float:
+	return _query_relief(p.x, p.y) if has_relief else 0.0
 
 
 ## Stands the car on the ground at (x, z), square to the slope.

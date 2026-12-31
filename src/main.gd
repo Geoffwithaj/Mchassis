@@ -147,7 +147,7 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	_camera.configure_for_track(_track)
 
 	# Adjust ambient mood slightly for outdoor asphalt vs indoor carpet gym
-	var is_outdoor: bool = _cfg.surface_id == "outdoor_asphalt"
+	var is_outdoor: bool = _cfg.surface_id == "outdoor_asphalt" or _track.has_relief
 	if _world_env != null and _world_env.environment != null:
 		_world_env.environment.background_color = Color(0.45, 0.66, 0.90) if is_outdoor else Color(0.11, 0.13, 0.17)
 		_world_env.environment.ambient_light_energy = 0.55 if not _track.has_club_props else 0.92
