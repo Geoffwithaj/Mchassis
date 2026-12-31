@@ -2,7 +2,7 @@
 
 December 31, 2026. Stage A, scripts only. Not in any release. Nobody has driven it, and no menu exists for it.
 
-**Answer: promising, not ready.** With believable centre of gravity heights the M-05 rolls and the M-07 and M-08 don't, and glue does what the owner says it does. But the M-06 never rolls, rolling on the club track is rarer than in 2.2, and the wall has to fold further than a real one can.
+**Verdict: stopped. It doesn't beat the simpler edge-fold trial (`docs/tire-edge-roll.md`, commit 5f54207).** With believable centre of gravity heights the M-05 rolls and the M-07 and M-08 don't, and glue does what the owner says it does. But the M-06 never rolls, rolling on the club track is rarer than in 2.2, and the wall has to fold further than a real one can.
 
 ## How it works
 
@@ -11,7 +11,7 @@ December 31, 2026. Stage A, scripts only. Not in any release. Nobody has driven 
 - **Five strips across the tire:** three wide ones and a 1.5 mm band at each corner. Load squashes the tire, lean tips it, and each strip carries load and grips on its own. Sauce, dry edges, load and lean all come out of that sum.
 - **Support** is even across the width (the insert), with more in the corner bands (the walls) and more again in the outer one (glue).
 - **The wall bends, then folds.** Up to a certain side force it only bends. Past that it folds under over a short range, letting the wheel down and moving the support in under the car. It stands up again when the force goes. Glue raises the force it takes.
-- **A bare corner digs into carpet** and grips more than the tread. A glued one slides.
+- **A bare corner digs into carpet** and grips more than the tread.
 - It replaces the tuck-under effect, the camber factor and the flat 6% grip loss for glue. The tire's delay from sideways bending works out at about 2 ms at speed, so it was left out.
 
 **Every number is a judgement. None was measured, and no measured figures for these tires were found or searched for beyond earlier work.**
@@ -65,10 +65,9 @@ A 60D wall is about 10 mm tall, so 12 mm is about the most it could do. **24 mm 
 | None | 21 | 6 / 13 | 3.7 / 5.6 m | 13.18 s | 3.6 / 4.9 m | 13.42 s |
 | Part way | 20 | 3 / 11 | 3.8 / 5.7 | 13.21 | 3.6 / 4.9 | 13.45 |
 | Just short of the tread | 20 | 0 / 9 | 3.9 / 5.7 | 13.24 | 3.6 / 4.9 | 13.44 |
-| To the edge | 0 | - | 4.3 / 6.3 | 13.57 | 3.8 / 5.3 | 13.67 |
-| Over the edge | 0 | - | 4.8 / 6.9 | 13.98 | 4.2 / 5.7 | 13.95 |
+| To the edge | 0 | - | 3.9 / 5.7 | 13.24 | not rerun | not rerun |
 
-Further out pushes more and rolls less, and glue short of the edge doesn't make rolling worse. The step from "just short" to "to the edge" is abrupt for the M-05.
+"To the edge" is the stiffest wall. An "over the edge" step with a slippery corner was tried and taken out at the owner's request. More glue rolls less and hardly changes laps. The last step is abrupt.
 
 ## What it shows
 
@@ -77,6 +76,29 @@ Further out pushes more and rolls less, and glue short of the edge doesn't make 
 3. Rear-drive cars fold their rear tires, which carry no glue. The M-06 therefore depends on the rear corner, and one set of numbers for both ends hasn't suited both cars.
 
 **What would settle it:** a tilt test of the owner's M-05, or finding its balance point on edge.
+
+## A higher centre of gravity doesn't rescue it
+
+The estimated heights aren't a target, so the M-05 was tried higher, with the wall folding a believable 12 mm: 34 mm with corner grip 1.3, 35 and 37 mm with 1.15, and 38 mm with 1.0. **None of the four rolled once**, at 0, 50 or 100% sauce. The older tires roll because their tuck-under effect is as strong as moving the support in by more than 20 mm. That is a stand-in too, but it's one number, and it works for both cars.
+
+## The grip trade-off, in the edge-fold trial
+
+The owner: "You try to chase grip on an m chassis, but too much and the car flips." Quickest clean lap (s), then rolls in turn in and hold (80), flick (80) and floor it (20) on flat carpet:
+
+| | M-05 | M-06 | M-07 | M-08 | X4 |
+|---|---|---|---|---|---|
+| Sauce 0%, own width | 13.67, 0/3/0 | 14.39, 0/3/0 | 13.87, 0 | 14.07, 0 | 11.96, 0 |
+| 25% | 13.56, 7/15/0 | 14.33, 1/13/1 | 13.75, 0 | 13.97, 0 | 11.81, 0 |
+| 50% | 13.45, 12/20/0 | 14.29, 3/13/6 | 13.64, 0 | 13.88, 0 | 11.63, 0 |
+| 75% | 13.43, 20/28/3 | 14.16, 9/13/7 | 13.55, 0 | 13.79, 0 | 11.49, 0 |
+| 100% | 13.39, 26/30/4 | 14.09, 13/12/8 | 13.45, 0 | 13.70, 0 | 11.36, 0 |
+| 50%, front width 1/4 | 13.56, 4/11/0 | 14.36, 0/6/1 | 13.76, 0 | 13.99, 0 | 11.88, 0 |
+| 50%, 3/4 | **13.42**, 26/31/6 | 14.09, 17/20/8 | 13.53, 0 | 13.74, 0 | 11.63, 0 |
+| 50%, full | 13.60, 38/44/12 | 13.75, 40/31/14 | 13.42, 0 | 13.62, 2/10/3 | 11.49, 0 |
+
+- The M-05 has the edge the owner describes: quickest at 3/4 width, slower and far more likely to roll past it. The M-06 rolls more and more, but a careful scripted driver never pays for it in lap time.
+- The M-07 only gains. The M-08 starts to roll at full width.
+- The X4 never rolls glued. Unglued, at full width and 100% sauce it still does: 40/40/8.
 
 ## Cost and other cars
 

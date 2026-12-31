@@ -541,7 +541,7 @@ func uses_tire_prep() -> bool:
 	return not front_tire_data.get("no_prep", false)
 
 
-## How far up the outer sidewall the glue reaches: 0 none, 1 part way, 2 just short of the tread, 3 to the edge, 4 over it
+## How far up the outer sidewall the glue reaches: 0 none, 1 part way, 2 just short of the tread, 3 to the edge
 var glue_front: float = -1.0 # Below 0: follow the glue switch
 var glue_rear: float = -1.0
 

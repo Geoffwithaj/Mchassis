@@ -24,7 +24,6 @@ static var P := {
 	"fold_drop_mm": 6.0, # and the wheel this much lower
 	"fold_width": 5.0,   # mm of width still carrying load
 	"bite": 1.3,         # Grip of a bare corner digging into carpet, against the tread
-	"slick": 0.6,        # Grip of a corner covered in glue
 	"fold_s": 0.06,      # Seconds to fold
 	"unfold_s": 0.05,
 	"mu": 0.94,          # Grip level, to keep lap times where they were
@@ -92,9 +91,8 @@ func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: flo
 		total += _k[j]
 	squash_n_per_m = total * 1000.0
 	var bite: float = lerp(1.0, float(P["bite"]), clamp(float(surface_data.get("traction_roll_bite", 1.0)), 0.0, 1.2))
-	var slick: float = lerp(bite, float(P["slick"]), clamp((_glue - 2.0) * 0.5, 0.0, 1.0))
-	_fold_mu = _strip_mu[4] * slick
-	_strip_mu[4] *= slick
+	_fold_mu = _strip_mu[4] * bite
+	_strip_mu[4] *= bite
 	_hold = (float(P["hold"]) + float(P["hold_glue"]) * minf(_glue, 3.0)) / _tall
 
 
