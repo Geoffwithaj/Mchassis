@@ -29,20 +29,6 @@ var _ceiling_parts: Dictionary = {}
 var _stand_parts: Dictionary = {}
 var _shadows: VenueMesh
 var _tubes: Array = []
-var _car_shadow: MeshInstance3D
-
-
-## On hilly tracks a soft shadow stays on the ground below the car, which is what shows that it is in the air.
-func place_car_shadow(track: TrackData, state: VehicleState) -> void:
-	if _car_shadow == null:
-		return
-	var at: Vector3 = state.render_position
-	var basis := Basis(state.render_orientation)
-	var ground: float = track.get_drawn_height(Vector2(at.x, at.z))
-	var n: Vector3 = track.ground_normal
-	var ahead: Vector3 = (-basis.z - n * n.dot(-basis.z)).normalized()
-	var spread: float = 1.0 + clamp((at.y - ground - 0.05) * 1.5, 0.0, 0.5)
-	_car_shadow.global_transform = Transform3D(Basis(ahead.cross(n) * spread, n, -ahead * spread), Vector3(at.x, ground, at.z) + n * 0.008)
 
 
 ## The ceiling would hide the view from above, and the stand its own driver's view along the rail.
@@ -101,11 +87,6 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	var shadow_mat := ShaderMaterial.new()
 	shadow_mat.shader = SHADOW_SHADER
 	_shadows.commit(_track_root, shadow_mat)
-	_car_shadow = null
-	if track.has_relief:
-		var under := VenueMesh.new()
-		under.shadow_rect(Vector3.ZERO, Vector2(0.16, 0.36), 0.05)
-		_car_shadow = under.commit(_track_root, shadow_mat)
 	_parts.clear()
 	_ceiling_parts.clear()
 	_stand_parts.clear()
@@ -170,6 +151,8 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 		_light_by_tubes(mat, CARPET_SHADER)
 		mat.set_shader_parameter("layout", load(TEXTURES % ("floor_" + track.track_id)))
 		mat.set_shader_parameter("fibre", load(TEXTURES % "fibre"))
+		var dye: Color = _color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.75) * 1.93
+		mat.set_shader_parameter("dye", Vector3(dye.r, dye.g, dye.b))
 		mat.set_shader_parameter("half_size", half)
 		mat.render_priority = 5 # After the pipes and props that stand on it
 		mesh.commit(_track_root, mat)

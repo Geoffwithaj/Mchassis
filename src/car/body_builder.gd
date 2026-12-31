@@ -208,7 +208,7 @@ static func _ring_positions(map: ShellMap) -> Array[float]:
 		zs.append(map.nose + float(map.spec["round"][0]) * f)
 	var z0: float = map.nose + float(map.spec["round"][0])
 	var z1: float = map.tail - float(map.spec["round"][1])
-	var n: int = int(ceil((z1 - z0) / 36.0))
+	var n: int = int(ceil((z1 - z0) / 50.0))
 	for i in range(n + 1):
 		zs.append(lerp(z0, z1, float(i) / float(n)))
 	for f in [0.78, 0.52, 0.3, 0.14, 0.04, 0.0]:
@@ -243,6 +243,9 @@ static func _build_shell_mesh(spec: Dictionary, map: ShellMap) -> ArrayMesh:
 		var width: float = map.curve("width", zr, 90.0)
 		var nose_w: float = pow(clamp(1.0 - (zr - map.nose) / 700.0, 0.0, 1.0), 2.0) * float(spec["bow"][0])
 		var tail_w: float = pow(clamp(1.0 - (map.tail - zr) / 700.0, 0.0, 1.0), 2.0) * float(spec["bow"][1])
+		# The very corners turn in more sharply. The slope is limited, so that no ring overtakes the next
+		var round_f: float = _corner_sweep(spec, 0) * pow(clamp(1.0 - (zr - map.nose) / 500.0, 0.0, 1.0), 2.0)
+		var round_r: float = _corner_sweep(spec, 1) * pow(clamp(1.0 - (map.tail - zr) / 500.0, 0.0, 1.0), 2.0)
 		var screen_w: float = 0.0
 		if glass_f[1] > glass_f[0]:
 			var t: float = (zr - float(glass_f[0])) / float(glass_f[1] - glass_f[0])
@@ -251,7 +254,7 @@ static func _build_shell_mesh(spec: Dictionary, map: ShellMap) -> ArrayMesh:
 			var p: Vector3 = ring[c if c < half else cols - 1 - c]
 			var side: float = 1.0 if c < half else -1.0
 			var bend: float = pow(p.x / width, 2.0)
-			var zd: float = zr + bend * (nose_w - tail_w + screen_w * clamp(p.z - 1.0, 0.0, 1.0))
+			var zd: float = zr + pow(bend, 4.0) * (round_f - round_r) + bend * (nose_w - tail_w + screen_w * clamp(p.z - 1.0, 0.0, 1.0))
 			var v := Vector3(p.x * map.kx, map.y(p.y), map.z(zd))
 			if p.z < 1.0: # Flares swell out around the wheel openings
 				var dz: float = min(abs(v.z), abs(v.z - map.wb))
@@ -293,6 +296,11 @@ static func _build_shell_mesh(spec: Dictionary, map: ShellMap) -> ArrayMesh:
 	return mesh
 
 
+## How far the outer corners of the nose (0) or tail (1) are swept back, in real-car millimetres.
+static func _corner_sweep(spec: Dictionary, end: int) -> float:
+	return min(float(spec.get("corners", [150, 120])[end]), (0.85 - float(spec["bow"][end]) / 350.0) * 250.0)
+
+
 static func _shrink(ring: PackedVector3Array, f: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for p in ring:
@@ -303,8 +311,8 @@ static func _shrink(ring: PackedVector3Array, f: float) -> PackedVector3Array:
 static func _make_shell_material(spec: Dictionary, map: ShellMap, paint: Dictionary) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = SHELL_SHADER
-	mat.set_shader_parameter("paint", paint["main"])
-	mat.set_shader_parameter("accent", paint["accent"])
+	for part in [["paint", paint["main"]], ["accent", paint["accent"]]]: # As plain numbers: some renderers convert a Color, some do not
+		mat.set_shader_parameter(part[0], Vector3(part[1].r, part[1].g, part[1].b))
 	for id in ["window_a", "window_b"]:
 		var pts := PackedVector2Array()
 		for p in spec[id]:
@@ -328,9 +336,10 @@ static func _make_shell_material(spec: Dictionary, map: ShellMap, paint: Diction
 
 	var boxes := PackedVector4Array()
 	var kinds := PackedVector4Array()
-	for d in spec["decals"]:
+	for d in spec["decals"] + _race_numbers(spec):
 		boxes.append(Vector4(d[1], d[2], d[3], d[4]))
 		kinds.append(Vector4(d[5], d[6], d[0], d[7]))
+	mat.set_shader_parameter("race_number", 2 + absi(str(spec["name"]).hash()) % 97) # Made up, but always the same for a body
 	mat.set_shader_parameter("decal_count", boxes.size())
 	boxes.resize(30)
 	kinds.resize(30)
@@ -348,8 +357,28 @@ static func _make_shell_material(spec: Dictionary, map: ShellMap, paint: Diction
 	mat.set_shader_parameter("roof_zone", Vector2(spec["roof_zone"][0], spec["roof_zone"][1]))
 	mat.set_shader_parameter("nose_tail", Vector2(map.nose + float(spec["round"][0]) * 1.1, map.tail - float(spec["round"][1]) * 1.1))
 	mat.set_shader_parameter("arches", Vector4(0.0, map.wb, map.arch_radius, map.axle_y))
+	var sill: float = spec["sill"]
+	var ends: Array = spec.get("bumpers", [lerp(sill, float(spec["top"][0][1]), 0.55), lerp(sill, float(spec["top"][-1][1]), 0.42)])
+	var door: Array = spec["lines"][0]
+	mat.set_shader_parameter("creases", Vector3(ends[0], ends[1], lerp(sill, float(door[3]), 0.80)))
 	mat.set_shader_parameter("arch_trim", spec["arch_trim"])
 	return mat
+
+
+## Number plates on the doors, and on the roof of the bigger closed cars, where the driver's stand sees them best.
+static func _race_numbers(spec: Dictionary) -> Array:
+	var out: Array = []
+	var door: Array = spec["lines"]
+	var on_door: bool = false
+	for d in spec["decals"]:
+		on_door = on_door or (d[0] == 3 and d[6] == 11)
+	if not on_door:
+		out.append([3, 0.5 * (door[0][0] + door[1][0]), lerp(float(door[0][1]), float(door[0][3]), 0.52), 170, 150, 26, 11, 0])
+	var fg: Array = spec["front_glass"]
+	var rg: Array = spec["rear_glass"]
+	if spec.get("kind", "mini") != "mini" and not spec.has("open") and rg[1] > fg[1] + 500.0:
+		out.append([2, 0, 0.5 * (fg[1] + rg[1]), 230, 205, 30, 11, 0])
+	return out
 
 
 static func _vec4(a: Array) -> Vector4:
@@ -366,6 +395,7 @@ static func _add_parts(parent: Node3D, spec: Dictionary, map: ShellMap, paint: D
 	var chrome_mat := _make_material(Color(0.82, 0.84, 0.87), 0.16, 0.85)
 	var lamp_mat := _make_material(Color(0.95, 0.96, 0.92), 0.08, 0.0)
 	lamp_mat.emission_enabled = true
+	var dish_mat := _make_material(Color(0.72, 0.75, 0.80), 0.12, 0.6)
 	lamp_mat.emission = Color(1.0, 0.96, 0.85)
 	lamp_mat.emission_energy_multiplier = 0.4
 
@@ -385,7 +415,7 @@ static func _add_parts(parent: Node3D, spec: Dictionary, map: ShellMap, paint: D
 					parent.add_child(_make_box(Vector3(p[4], p[5], p[6]) * 0.001, map.at(side * p[1], p[2], p[3]), mat))
 			"lamp": # x, y, z, radius
 				for side in ([-1.0, 1.0] if p[1] > 0 else [0.0]):
-					_add_lamp(parent, map.at(side * p[1], p[2], p[3]), p[4] * map.k, mat, lamp_mat)
+					_add_lamp(parent, map.at(side * p[1], p[2], p[3]), p[4] * map.k, mat, dish_mat, lamp_mat, 0.55 if p[-1] == "paint" else 0.0)
 			"wedge": # half width, y, z of the front foot, front lip and rear end
 				_add_wedge(parent, map, Vector3(p[1], p[2], p[3]), Vector3(p[4], p[5], p[6]), Vector3(p[7], p[8], p[9]), mat)
 	if spec.has("open"):
@@ -401,6 +431,7 @@ static func _add_parts(parent: Node3D, spec: Dictionary, map: ShellMap, paint: D
 			pc.bottom_radius = 0.0016
 			pc.height = 0.012
 			pc.radial_segments = 8
+			pc.rings = 1
 			post.mesh = pc
 			post.position = map.at(side * 330.0, deck, zr) + Vector3(0.0, 0.003, 0.0)
 			post.material_override = trim_mat
@@ -440,24 +471,27 @@ static func _add_blade(parent: Node3D, map: ShellMap, zr: float, yr: float, half
 	c.bottom_radius = 0.5
 	c.height = 1.0
 	c.radial_segments = 20
+	c.rings = 1
 	m.mesh = c
 	m.material_override = mat
 	m.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-tilt_deg)) * Basis(Vector3(0.0, 0.0032, 0.0), Vector3(half_x * 2.0 * map.kx, 0.0, 0.0), Vector3(0.0, 0.0, -chord * map.k)), map.at(0.0, yr, zr))
 	parent.add_child(m)
 
 
-static func _add_lamp(parent: Node3D, pos: Vector3, radius: float, shell_mat: Material, lens_mat: Material) -> void:
-	for part in [[radius, 0.010, 0.0, shell_mat], [radius * 0.86, 0.0100, -0.0008, lens_mat]]:
+## Round lamp: housing, chrome dish and a bright bulb. Lamps in the paint colour lie back in the fender, the rest stand on the bumper.
+static func _add_lamp(parent: Node3D, pos: Vector3, radius: float, shell_mat: Material, dish_mat: Material, bulb_mat: Material, lean: float) -> void:
+	var turn := Basis(Vector3.RIGHT, -PI * 0.5 + lean)
+	for part in [[1.0, 1.0, 0.0100, 0.0, shell_mat], [0.88, 0.84, 0.0010, 0.0052, dish_mat], [0.42, 0.34, 0.0006, 0.0060, bulb_mat]]:
 		var m := MeshInstance3D.new()
 		var c := CylinderMesh.new()
-		c.top_radius = part[0]
-		c.bottom_radius = part[0]
-		c.height = part[1]
+		c.top_radius = radius * part[1]
+		c.bottom_radius = radius * part[0]
+		c.height = part[2]
 		c.radial_segments = 20
+		c.rings = 1
 		m.mesh = c
-		m.rotation.x = PI * 0.5
-		m.position = pos + Vector3(0.0, 0.0, part[2])
-		m.material_override = part[3]
+		m.transform = Transform3D(turn, pos + turn.y * float(part[3]))
+		m.material_override = part[4]
 		parent.add_child(m)
 
 
@@ -573,15 +607,27 @@ static func build_wheel_mesh(parent: Node3D, cfg: ChassisConfig, is_front: bool)
 	var t_rad: float = cfg.get_tire_radius_m(is_front)
 	var half_w: float = cfg.get_tire_width_m(is_front) * 0.5
 	var paint: Dictionary = get_paint(cfg.body_color_id)
-	var tire_mat := _make_material(Color(0.035, 0.035, 0.038), 0.9, 0.0)
+	var tire_mat := _make_material(Color(0.13, 0.13, 0.135), 0.82, 0.0)
+	tire_mat.set_meta("dirt", 1.0)
+	var wall_mat := _make_material(Color(0.20, 0.20, 0.205), 0.7, 0.0)
+	wall_mat.set_meta("dirt", 0.9)
 	var rim_mat := _make_material(paint["rim"], 0.28, 0.2)
-	var dark_mat := _make_material(Color(0.05, 0.05, 0.055), 0.6, 0.1)
+	var dark_mat := _make_material(Color(0.10, 0.10, 0.105), 0.6, 0.1)
+	dark_mat.set_meta("shade", 0.5)
 	var nut_mat := _make_material(Color(0.35, 0.37, 0.42), 0.3, 0.7)
 
 	# Taller sidewall on 60D than on low-profile tires
 	var rim: float = t_rad * (0.68 if t_rad > 0.0285 else 0.78)
-	_add_lathe(parent, [[-half_w * 0.86, rim], [-half_w * 0.98, rim * 1.08], [-half_w, lerp(rim, t_rad, 0.55)], [-half_w * 0.9, t_rad * 0.965], [-half_w * 0.72, t_rad],
-		[half_w * 0.72, t_rad], [half_w * 0.9, t_rad * 0.965], [half_w, lerp(rim, t_rad, 0.55)], [half_w * 0.98, rim * 1.08], [half_w * 0.86, rim]], tire_mat)
+	var blocks: bool = cfg.front_tire_data.get("no_prep", false)
+	var tread: float = t_rad - (0.0022 if blocks else 0.0)
+	_add_lathe(parent, [[-half_w * 0.9, tread * 0.965], [-half_w * 0.72, tread], [half_w * 0.72, tread], [half_w * 0.9, tread * 0.965]], tire_mat)
+	for side in [-1.0, 1.0]: # Sidewall, with a raised ring to catch the light
+		var ring: float = lerp(rim, t_rad, 0.5)
+		_add_lathe(parent, [[side * half_w * 0.9, tread * 0.965], [side * half_w, lerp(rim, t_rad, 0.66)], [side * half_w * 0.985, ring + 0.0006]], tire_mat)
+		_add_lathe(parent, [[side * half_w * 0.985, ring + 0.0006], [side * half_w * 1.015, ring], [side * half_w * 0.985, ring - 0.0006]], wall_mat)
+		_add_lathe(parent, [[side * half_w * 0.985, ring - 0.0006], [side * half_w * 0.98, rim * 1.08], [side * half_w * 0.86, rim]], tire_mat)
+	if blocks:
+		_add_tread_blocks(parent, half_w, tread, t_rad, wall_mat)
 	_add_lathe(parent, [[-half_w * 0.35, 0.0], [-half_w * 0.35, rim]], dark_mat)
 	_add_lathe(parent, [[half_w * 0.35, 0.0], [half_w * 0.35, rim]], dark_mat)
 
@@ -614,6 +660,34 @@ static func build_wheel_mesh(parent: Node3D, cfg: ChassisConfig, is_front: bool)
 		parent.add_child(m)
 		_add_lathe(parent, [[side * half_w * 0.6, rim * 0.27], [side * half_w * 0.8, rim * 0.25], [side * half_w * 0.8, 0.0]], rim_mat)
 		_add_lathe(parent, [[side * half_w * 0.8, rim * 0.13], [side * half_w * 1.0, rim * 0.12], [side * half_w * 1.0, 0.0]], nut_mat, 6)
+
+
+## Rows of rubber blocks round a dirt tire, each row set half a step on from the last.
+static func _add_tread_blocks(parent: Node3D, half_w: float, inner: float, outer: float, mat: Material) -> void:
+	const PER_ROW := 20
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in range(4):
+		var x: float = half_w * (-0.75 + 0.5 * row)
+		var hx: float = half_w * (0.21 if row in [0, 3] else 0.18)
+		for i in range(PER_ROW):
+			var mid: float = TAU * (i + 0.5 * (row % 2)) / PER_ROW
+			var c: Array[Vector3] = []
+			for r in [inner * 0.99, outer]:
+				var half_a: float = TAU / PER_ROW * (0.33 if r == outer else 0.37)
+				for k in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+					var a: float = mid + k[1] * half_a
+					var drop: float = 0.0008 if r == outer and absf(x + k[0] * hx) > half_w * 0.8 else 0.0
+					c.append(Vector3(x + k[0] * hx, cos(a) * (r - drop), sin(a) * (r - drop)))
+			_add_quad(st, c[7], c[6], c[5], c[4])
+			for k in range(4):
+				var n: int = (k + 1) % 4
+				_add_quad(st, c[k + 4], c[n + 4], c[n], c[k])
+	st.generate_normals()
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = mat
+	parent.add_child(m)
 
 
 ## Revolves [x, radius] points around the X axis, with a hard edge between segments that turn sharply.

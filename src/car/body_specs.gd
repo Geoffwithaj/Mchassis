@@ -233,7 +233,7 @@ static func _expand(c: Dictionary) -> Dictionary:
 	spec["rear_glass"] = c.get("rg", [0, 0])
 
 	var w: Array = c["w"]
-	spec["width"] = [[nose, w[0]], [nose + 220.0, lerp(float(w[0]), float(w[1]), 0.72)], [0, w[1]], [wb, w[1]], [tail - 260.0, lerp(float(w[2]), float(w[1]), 0.75)], [tail, w[2]]]
+	spec["width"] = c["width"] if c.has("width") else [[nose, w[0]], [nose + 220.0, lerp(float(w[0]), float(w[1]), 0.72)], [0, w[1]], [wb, w[1]], [tail - 260.0, lerp(float(w[2]), float(w[1]), 0.75)], [tail, w[2]]]
 
 	# The shoulder runs just below the hood and deck, straight along the cabin
 	var cowl: float = c["fg"][0] if c.has("fg") else float(c["open"][0]) - 40.0

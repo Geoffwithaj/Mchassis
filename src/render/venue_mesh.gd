@@ -292,7 +292,7 @@ func shadow_rect(centre: Vector3, size: Vector2, reach: float, strength: float =
 			_tri(a, b + 12, a + 12, false)
 
 
-func commit(parent: Node3D, material: Material, with_normals: bool = false) -> MeshInstance3D:
+func commit(parent: Node, material: Material, with_normals: bool = false) -> MeshInstance3D:
 	if _verts.is_empty():
 		return null
 	var arrays: Array = []

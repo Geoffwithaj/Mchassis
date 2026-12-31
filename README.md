@@ -72,7 +72,11 @@ On a phone or tablet, slide the left thumb to steer and the right thumb up for t
 ## Adding a CARCAR Layout
 Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
 
-Every picture in `assets/track` (carpet, dirt, grass, sky, trees, pipes, walls, mural) is our own, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow; add names to repaint only those). Outdoor surroundings are built in `src/track/outdoor_scene.gd` and pit tables in `src/track/pit_props.gd`; all of it is still scenery and cannot be hit. The menus and on-screen display take their colours from `src/ui/ui_theme.gd`. Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
+Every picture in `assets/track` (carpet, dirt, grass, sky, trees, pipes, walls, mural) is our own, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow; add names to repaint only those). The carpets of the CARCAR layouts (`floor_carcar_*.png`: rubbered line, seams, dust, and the light with the shade along the walls) come from `python3 tools/bake_carpet.py <godot> carcar_a ...` (also needs scipy); run it again after changing a layout or its driving line.
+
+The sounds in `assets/sound` are made by `tools/make_sounds.py`; the two backgrounds use CC0 recordings, listed in `assets/sound/SOURCES.md`. `src/audio/car_sound.gd` plays them from the car's real motor speed, throttle, tire slip and knocks. Car and surroundings have their own volume at the end of the Pit Setup sheet, where the telemetry details can also be switched on or off (off to begin with on phones).
+
+Outdoor surroundings are built in `src/track/outdoor_scene.gd` and pit tables in `src/track/pit_props.gd`; all of it is still scenery and cannot be hit. The menus and on-screen display take their colours from `src/ui/ui_theme.gd`. Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
 - `pipes`: straight white barriers. `curbs`: curved red/white barriers, smoothed through their points.
 - `tarps`: covered infield (visual only), outlined by points and/or curb names.
 - Leave no pipe end bare: finish it with a closed curb, and block off corners that lead nowhere, so cars don't get caught.

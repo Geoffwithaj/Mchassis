@@ -44,6 +44,9 @@ var _btn_camera: Button
 var _btn_sound: Button
 var sound: CarSound
 var hud: MainHUD
+var _split: BoxContainer
+var _quick: HFlowContainer
+var _showroom: CarShowroom
 var _new_section: bool = false # The next control added starts a section
 var _building: bool = false
 
@@ -61,6 +64,7 @@ func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) ->
 	_show_notice("")
 	visible = true
 	_rebuild_controls()
+	show_car()
 	await get_tree().process_frame # Rows have no size until they are laid out
 	if highlight:
 		focus_first()
@@ -91,11 +95,21 @@ func set_quick_labels(camera_name: String, sound_on: bool) -> void:
 	_btn_sound.text = "Sound: %s" % ("On" if sound_on else "Off")
 
 
-## Narrows the panel on screens it would not fit.
-func fit_width(available: float) -> void:
-	var half: float = min(430.0, available * 0.5 - 8.0)
+## Fits the panel to the screen. The car stands beside the settings, or above them on an upright screen.
+func fit(screen: Vector2) -> void:
+	var half: float = min(640.0, screen.x * 0.5 - 8.0)
 	_panel.offset_left = -half
 	_panel.offset_right = half
+	var upright: bool = screen.x < screen.y
+	_split.vertical = upright
+	_quick.alignment = FlowContainer.ALIGNMENT_BEGIN if upright else FlowContainer.ALIGNMENT_END # Above the list, where "up" on a pad finds them
+	_showroom.custom_minimum_size = Vector2(0.0, screen.y * 0.24) if upright else Vector2(half * (0.86 if half > 560.0 else 0.72), 0.0)
+
+
+## Puts the chosen car on the turntable.
+func show_car() -> void:
+	if visible:
+		_showroom.show_car(_cfg)
 
 
 func close_sheet() -> void:
@@ -156,6 +170,7 @@ func _build_shell() -> void:
 
 	# The buttons at the top of the game screen, for gamepads
 	var quick := HFlowContainer.new()
+	_quick = quick
 	outer_vb.add_child(quick)
 	_btn_camera = _add_quick(quick, func(): camera_cycle_requested.emit())
 	_btn_sound = _add_quick(quick, func(): sound_toggle_requested.emit())
@@ -175,11 +190,19 @@ func _build_shell() -> void:
 	_lbl_notice.visible = false
 	outer_vb.add_child(_lbl_notice)
 
+	_split = BoxContainer.new()
+	_split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_split.add_theme_constant_override("separation", 14)
+	outer_vb.add_child(_split)
+	_showroom = CarShowroom.new()
+	_split.add_child(_showroom)
+
 	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.follow_focus = true # For gamepads
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer_vb.add_child(scroll)
+	_split.add_child(scroll)
 	_scroll = scroll
 	pad_hint = UiTheme.make_pad_hint()
 	outer_vb.add_child(pad_hint)
@@ -598,7 +621,7 @@ func _add_choices(prefix: String, labels: Dictionary, selected: String, columns:
 		b.button_group = group
 		b.button_pressed = id == selected
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size = Vector2(0, 40)
+		b.custom_minimum_size = Vector2(0, 66 if "\n" in b.text else 40)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_vertical = Control.SIZE_FILL
 		b.mouse_filter = Control.MOUSE_FILTER_PASS # Lets a drag that starts on a button scroll the sheet

@@ -153,7 +153,7 @@ func _update_layout() -> void:
 	_camera.set_portrait(portrait)
 	_hud.apply_layout(portrait, _touch_mode)
 	_hud.set_camera_label(_camera.get_short_name())
-	_setup_ui.fit_width(win.get_visible_rect().size.x)
+	_setup_ui.fit(win.get_visible_rect().size)
 	_cal_ui.fit_width(win.get_visible_rect().size.x)
 
 
@@ -181,6 +181,7 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on the dirt lots
 		_cfg.apply_surface_preset(_track.default_surface_id)
 	_track_builder.build_track(_track, _cfg.surface_data)
+	_car_node.track = _track
 	_dirt_spray.set_surface(_cfg.surface_data)
 	_camera.configure_for_track(_track)
 
@@ -298,6 +299,7 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 			_reset_car_to_grid()
 	if rebuild_car:
 		_car_node.rebuild_visuals(_cfg)
+		_setup_ui.show_car()
 		# Keep car settled cleanly at new ride height / wheelbase
 		_state.position.y = max(_state.position.y, _cfg.get_cg_height_m())
 		_state.update_render_pose(0.0)
@@ -357,7 +359,6 @@ func _process(delta: float) -> void:
 				_hud.show_alert("LAP %d:  %s" % [_lap_timer.lap_count, t_str], Color(0.95, 0.95, 1.0), 1.8)
 
 	_car_node.sync_from_state(_state, _cfg)
-	_track_builder.place_car_shadow(_track, _state)
 	_camera.update_camera(_state, delta)
 	_sound.update(_state, _cfg, _track, _camera, delta, not ui_open and not _page_paused)
 	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)
