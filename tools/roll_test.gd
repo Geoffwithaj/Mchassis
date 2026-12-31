@@ -1,7 +1,7 @@
 extends SceneTree
 ## Which mistakes roll a car, on flat, open carpet. Every move is made at several speeds and steering angles.
 ##   godot --headless --path . -s tools/roll_test.gd -- class=vintage_mini chassis=m05 sauces=0.5,0.75,1
-## Options: width=1 (front sauce width; the car's own if left out)  glue=0  set=<ChassisConfig property>:<value>,...
+## Options: width=1 (front sauce width; the car's own if left out)  glue=0  front_tire=<id>  set=<ChassisConfig property>:<value>,...
 ##          show=1 (every move that rolled)
 ## Moves: "hold" = turn in and keep the steering and throttle there, "flick" = hard left, then right,
 ##        "power" = turn in off the throttle, then floor it 0.4 s later, "ease" = as hold, but the steering is halved as
@@ -24,6 +24,7 @@ func _initialize() -> void:
 	cfg.apply_chassis_preset(o["chassis"])
 	cfg._enforce_class()
 	if o.has("width"): cfg.sauce_front_width = float(o["width"])
+	if o.has("front_tire"): cfg.apply_front_tire_preset(o["front_tire"])
 	if o.has("glue"): cfg.front_sidewall_glue = o["glue"] != "0"
 	for change in o["set"].split(",", false):
 		cfg.set(change.get_slice(":", 0), float(change.get_slice(":", 1)))
@@ -32,7 +33,7 @@ func _initialize() -> void:
 		var out: Array[String] = []
 		var rolled_moves: Array[String] = []
 		var warned: Array[float] = []
-		for move in ["hold", "flick", "power", "ease"]:
+		for move in ["hold", "flick", "power", "ease", "late"]:
 			var made: int = 0
 			var rolled: int = 0
 			var lifted: int = 0
@@ -45,7 +46,7 @@ func _initialize() -> void:
 						lifted += int(r.y >= 0.0)
 						if r.x >= 0.0:
 							rolled_moves.append("%s %.1f m/s %d%% steering %d%% throttle at %.2f s" % [move, v, steer * 100.0, throttle * 100.0, r.x])
-							if move != "ease":
+							if move != "ease" and move != "late":
 								warned.append(r.x - r.y if r.y >= 0.0 else 0.0)
 			out.append("%s %d/%d lift %d" % [move, rolled, made, lifted])
 		warned.sort()
@@ -74,7 +75,7 @@ func _drive(cfg: ChassisConfig, move: String, v: float, steer: float, throttle: 
 			wheel = -wheel
 		elif move == "power":
 			gas = throttle if t >= 0.4 else 0.0
-		elif move == "ease" and mark >= 0.0 and t > mark + 0.15: # A driver's reaction
+		elif (move == "ease" or move == "late") and mark >= 0.0 and t > mark + (0.15 if move == "ease" else 0.3): # A driver's reaction
 			wheel *= 0.5
 		solver.step(car, cfg, null, wheel, gas, 0.0, STEP)
 		if car.is_flipped:
