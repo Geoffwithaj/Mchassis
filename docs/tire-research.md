@@ -20,3 +20,18 @@ December 31, 2026. Collected by the owner with an AI assistant. The sources were
 | No maker publishes hardness numbers for on-road inserts | Makers |
 
 It found nobody gluing to the edge or over it on these tires. The owner says people definitely glue to the edge, just likely not beyond it, so the sim goes up to the edge.
+
+## Measured on a real M-07
+
+The owner tipped their M-07, body on, about its outside tires on a flat counter. The rear tires are about 163 mm across the outside. The angle was read off a photo afterwards: about 67 to 71 degrees, give or take a couple for the camera's position. The owner described it as "almost at 90 degrees before it rolls".
+
+Height of the weight above the ground = 81.5 mm / tan(angle):
+
+| Angle | Height |
+|---|---|
+| 68° | 33 mm |
+| 70° | 30 mm |
+| 72° | 26 mm |
+| 75° | 22 mm |
+
+The sim's M-07 has 27 mm above the ground, which would balance at 71.5 degrees by the same sum. So it fits, and there is no reason to change it. It isn't known whether the photo shows the exact balance point; a hand is under the chassis. If the car would still have dropped back onto its wheels, the real figure is lower than the photo suggests. The tilt test tool gives a lower angle (59 to 62) because its tires also fold, which they don't do on a car standing still.
