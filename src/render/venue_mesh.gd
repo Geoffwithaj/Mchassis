@@ -12,6 +12,7 @@ var tube_y: float = 4.5
 
 ## Which strip of a picture sheet the next shapes take their material from, out of STRIPS. Below 0 the whole picture is used.
 const STRIPS := 8
+const MANY := 1500 # Triangles from which a mesh is worth cutting into tiles
 var strip: int = -1
 ## Fewer faces for rounded and turned shapes, for things seen small.
 var plain: bool = false
@@ -153,6 +154,25 @@ func _plain_block(base: Vector3, b: Basis, bottom: Vector2, top: Vector2, height
 	_tri(lid, lid + 2, lid + 3, false)
 
 
+## Smooth skin over rows of points, all rows of the same length. Seen from outside, a row runs left to right and the rows go up.
+## shade: how much light each point of a row gets, 1 if left out.
+func skin(rows: Array, color: Color, stretch: float = 1.0, shade: Array = []) -> void:
+	var first: int = _verts.size()
+	var wide: int = rows[0].size()
+	for j in range(rows.size()):
+		var along: float = 0.0
+		for i in range(wide):
+			var right: Vector3 = rows[j][mini(i + 1, wide - 1)] - rows[j][maxi(i - 1, 0)]
+			var up: Vector3 = rows[mini(j + 1, rows.size() - 1)][i] - rows[maxi(j - 1, 0)][i]
+			along += rows[j][i].distance_to(rows[j][maxi(i - 1, 0)])
+			_point(rows[j][i], right.cross(up).normalized(), color if shade.is_empty() else color * shade[i], Vector2(along * stretch, 1.0 - float(j) / (rows.size() - 1)), 0.0)
+	for j in range(rows.size() - 1):
+		for i in range(wide - 1):
+			var a: int = first + j * wide + i
+			_tri(a, a + wide, a + wide + 1, false)
+			_tri(a, a + wide + 1, a + 1, false)
+
+
 ## Turned shape standing on base: outline lists [radius, height, shade] from the foot up. Closed on top.
 func turned(base: Vector3, outline: Array, color: Color, sides: int = 12) -> void:
 	if plain:
@@ -210,6 +230,11 @@ func extrude(o: Vector3, yaw: float, outline: Array, width: float, color: Color)
 		if out.dot((p + q) * 0.5 - mid) < 0.0:
 			out = -out
 		_face([o + b * Vector3(-width * 0.5, p.y, p.x), o + b * Vector3(width * 0.5, p.y, p.x), o + b * Vector3(width * 0.5, q.y, q.x), o + b * Vector3(-width * 0.5, q.y, q.x)], b * Vector3(0, out.y, out.x), color)
+
+
+## Flat piece within a ring of points. Must be convex.
+func fan(ring: Array, facing: Vector3, color: Color) -> void:
+	_face(ring, facing, color)
 
 
 ## Upright flat shape of (along, height) points, facing its own +X or -X. Must be convex.
@@ -386,7 +411,7 @@ func shadow_rect(centre: Vector3, size: Vector2, reach: float, strength: float =
 			_tri(a, b + 12, a + 12, false)
 
 
-func commit(parent: Node, material: Material, with_normals: bool = false) -> MeshInstance3D:
+func commit(parent: Node, material: Material, with_normals: bool = false, cuts: Array = []) -> MeshInstance3D:
 	if _verts.is_empty():
 		return null
 	var arrays: Array = []
@@ -397,6 +422,14 @@ func commit(parent: Node, material: Material, with_normals: bool = false) -> Mes
 	if with_normals:
 		arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_INDEX] = _indices
+	if not cuts.is_empty() and _indices.size() > 3 * MANY:
+		for tile in cut(arrays, cuts):
+			show(parent, tile, material)
+		return null
+	return show(parent, arrays, material)
+
+
+static func show(parent: Node, arrays: Array, material: Material) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var m := MeshInstance3D.new()
@@ -405,6 +438,45 @@ func commit(parent: Node, material: Material, with_normals: bool = false) -> Mes
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(m)
 	return m
+
+
+## Splits a mesh into tiles, so the ones out of view are not drawn. cuts: where to cut across x, and across z.
+static func cut(arrays: Array, cuts: Array) -> Array:
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var wide: int = cuts[0].size() + 1
+	var tile_of := PackedInt32Array()
+	tile_of.resize(at.size())
+	for i in range(at.size()):
+		tile_of[i] = cuts[0].bsearch(at[i].x) + wide * cuts[1].bsearch(at[i].z)
+	var out: Array = []
+	for t in range(wide * (cuts[1].size() + 1)):
+		var used := PackedInt32Array() # Old place of each point in the tile
+		var place: Dictionary = {}
+		var part := PackedInt32Array()
+		for i in range(0, index.size(), 3):
+			if tile_of[index[i]] != t: # A triangle belongs where its first corner is
+				continue
+			for k in range(i, i + 3):
+				var v: int = index[k]
+				if not place.has(v):
+					place[v] = used.size()
+					used.append(v)
+				part.append(place[v])
+		if part.is_empty():
+			continue
+		var tile: Array = []
+		tile.resize(Mesh.ARRAY_MAX)
+		for kind in range(Mesh.ARRAY_INDEX):
+			if arrays[kind] != null:
+				var values = arrays[kind].duplicate()
+				values.resize(used.size())
+				for i in range(used.size()):
+					values[i] = arrays[kind][used[i]]
+				tile[kind] = values
+		tile[Mesh.ARRAY_INDEX] = part
+		out.append(tile)
+	return out
 
 
 ## Sideways vector at each point of a polyline, lengthened at corners so the edges stay parallel.

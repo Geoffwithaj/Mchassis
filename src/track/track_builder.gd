@@ -85,8 +85,9 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 			_color(surface_data.get("infield_color", [0.16, 0.18, 0.22])) * 1.9, Rect2(Vector2.ZERO, apron / 4.0))
 	_add_stand(track)
 
+	var cuts: Array = OutdoorScene.cuts_for(track) if track.has_relief or track.has_grass else []
 	for key in _parts:
-		_parts[key].commit(_track_root, _material(key, track.has_club_props), track.has_club_props)
+		_parts[key].commit(_track_root, _material(key, track.has_club_props), track.has_club_props, cuts)
 	for key in _stand_parts:
 		_stand_parts[key].commit(_stand_node, _material(key))
 	if _ceiling_node != null:
@@ -94,7 +95,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 			_ceiling_parts[key].commit(_ceiling_node, _material(key))
 	var shadow_mat := ShaderMaterial.new()
 	shadow_mat.shader = SHADOW_SHADER
-	_shadows.commit(_track_root, shadow_mat)
+	_shadows.commit(_track_root, shadow_mat, false, cuts)
 	_parts.clear()
 	_ceiling_parts.clear()
 	_stand_parts.clear()
@@ -301,8 +302,12 @@ func _add_start_finish(track: TrackData, with_gantry: bool) -> void:
 			_part().box(Vector3(0.10, 0.72, 0.10), Vector3(pt.x, 0.36, pt.y), red)
 		_part().box(Vector3(0.12, 0.12, length + 0.12), Vector3(mid.x, 0.77, mid.y), Color(0.14, 0.16, 0.20), angle)
 	else:
-		for pt in [a, b]: # Low markers keep the view from the stand clear
-			_part().box(Vector3(0.13, 0.13, 0.13), Vector3(pt.x, 0.065 + track.get_drawn_height(pt), pt.y), red, angle)
+		for pt in [a, b]: # Low cones on rubber feet keep the view from the stand clear
+			var foot := Vector3(pt.x, track.get_drawn_height(pt) + PIPE_H - 0.004, pt.y)
+			_part().rounded(foot, Vector2(0.17, 0.17), Vector2(0.15, 0.15), 0.018, 0.02, Color(0.10, 0.10, 0.11), angle)
+			_part().turned(foot + Vector3(0, 0.018, 0), [[0.060, 0.0, 0.85], [0.045, 0.062, 1.0], [0.045, 0.063, 1.0]], Color(0.93, 0.33, 0.08), 16)
+			_part().turned(foot + Vector3(0, 0.080, 0), [[0.0455, 0.0, 1.0], [0.034, 0.045, 1.0], [0.034, 0.046, 1.0]], Color(0.90, 0.90, 0.88), 16)
+			_part().turned(foot + Vector3(0, 0.125, 0), [[0.0345, 0.0, 1.0], [0.015, 0.075, 1.0], [0.010, 0.082, 0.7]], Color(0.93, 0.33, 0.08), 16)
 
 
 # --- CARCAR hall ---

@@ -27,6 +27,7 @@ const SAVE_PATH := "user://view.json"
 const LEAD_SECONDS := 0.34     # How far ahead of the car the view aims
 const LEAD_LIMIT := 0.46       # Most the car may sit off centre, as a share of half the screen
 const LEAD_EASE := 0.22        # Seconds the aim takes to swing over when the car turns
+const STAND_EDGE := 0.84       # The car never gets closer to the edge of the screen than this share of the way
 const SPEED_ZOOM := 0.22       # How much wider the view gets at speed
 const FULL_SPEED := 8.0        # m/s
 const PORTRAIT_FRAME := 1.5
@@ -161,8 +162,27 @@ func _watch_from_stand(state: VehicleState, car: Vector3, dt: float, fresh: bool
 		var eased: Array = _ease(_lead - ahead, _lead_speed, 1.0 / LEAD_EASE, dt)
 		_lead = ahead + eased[0]
 		_lead_speed = eased[1]
-	look_at_from_position(_rostrum_pos, Vector3(car.x + _lead.x, _height, car.z + _lead.y), Vector3.UP)
 	fov = clampf(rad_to_deg(2.0 * atan(_frame * 0.5 / to_car.length())), 1.5, 75.0)
+	var side: float = tan(deg_to_rad(fov) * 0.5)
+	var edge: Vector2 = (Vector2(side, side / aspect) if upright else Vector2(side * aspect, side)) * STAND_EDGE
+	var share: float = 1.0
+	if not _aim_ahead(car, 1.0, edge): # Passing close under the stand the aim can run away from the car: hold it back just enough
+		var most: float = 1.0
+		share = 0.0
+		for _i in range(9):
+			var middle: float = (share + most) * 0.5
+			if _aim_ahead(car, middle, edge):
+				share = middle
+			else:
+				most = middle
+	_aim_ahead(car, share, edge)
+
+
+## Points the view at this share of the way ahead of the car. True if that keeps the car within the edge.
+func _aim_ahead(car: Vector3, share: float, edge: Vector2) -> bool:
+	look_at_from_position(_rostrum_pos, Vector3(car.x + _lead.x * share, _height, car.z + _lead.y * share), Vector3.UP)
+	var at: Vector3 = transform.basis.inverse() * (car - _rostrum_pos)
+	return at.z < 0.0 and absf(at.x) <= edge.x * -at.z and absf(at.y) <= edge.y * -at.z
 
 
 ## A person on the stand: the view only turns, and leaves the car some room before it does.

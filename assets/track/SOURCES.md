@@ -1,0 +1,14 @@
+# Sources of the outdoor pictures
+
+Everything else in this folder is painted by our own tools (`tools/make_track_textures.py`, `tools/bake_carpet.py`).
+These three are made from Poly Haven assets, all CC0 (public domain, https://polyhaven.com/license), with
+`tools/render_trees.gd` and `tools/make_outdoor_photos.py`.
+
+| Picture | Made from | Authors |
+|---|---|---|
+| `sky.png` | [alps_field](https://polyhaven.com/a/alps_field) (tone-mapped panorama) | Andreas Mischok |
+| `trees.png` | [fir_tree_01](https://polyhaven.com/a/fir_tree_01), [fir_sapling_medium](https://polyhaven.com/a/fir_sapling_medium), [jacaranda_tree](https://polyhaven.com/a/jacaranda_tree) | Rob Tuytel, Rico Cilliers |
+| `trees.png` | [searsia_lucida](https://polyhaven.com/a/searsia_lucida) | James Ray Cock, Jenelle van Heerden |
+| `ground.png` | [dry_mud_field_001](https://polyhaven.com/a/dry_mud_field_001) | Rob Tuytel, Rico Cilliers |
+| `ground.png` | [brown_mud_dry](https://polyhaven.com/a/brown_mud_dry), [forrest_ground_01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel |
+| `ground.png` | [dirt_floor](https://polyhaven.com/a/dirt_floor) | eye-candy.xyz |
