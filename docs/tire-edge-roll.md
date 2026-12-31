@@ -23,7 +23,7 @@ Flat black carpet, own setup, moves that rolled (`tools/roll_test.gd`):
 | | 75% | 17 | 9 | 16 | 13 | 7 | 7 | 2 | 1 |
 | | 100% | 23 | 13 | 25 | 12 | 9 | 8 | 5 | 6 |
 
-- The M-07 and M-08 still never roll on their own setup. With the full front width sauced at 100%, the M-07 goes from 29, 30 and 11 to 33, 33 and 14.
+- The M-07 and M-08 still never roll on their own setup. With the full front width sauced at 100%, the M-07 goes from 29, 30 and 11 to 33, 33 and 14. The M-08 goes from 34, 26 and 12 to 40, 38 and 15, and starts to roll at 50% sauce too: 2, 10 and 3, from none.
 - **Less warning.** At 50% sauce the mark comes on at least 0.28 s before a roll, 0.57 s typically (2.2: 0.47 and 0.93 for the M-05). Once the tire starts to fold it goes quicker.
 
 CARCAR A:
