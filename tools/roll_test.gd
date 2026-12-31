@@ -32,7 +32,7 @@ func _initialize() -> void:
 		var out: Array[String] = []
 		var rolled_moves: Array[String] = []
 		var warned: Array[float] = []
-		for move in ["hold", "flick", "power", "ease"]:
+		for move in ["hold", "flick", "power", "ease", "late"]:
 			var made: int = 0
 			var rolled: int = 0
 			var lifted: int = 0
@@ -45,7 +45,7 @@ func _initialize() -> void:
 						lifted += int(r.y >= 0.0)
 						if r.x >= 0.0:
 							rolled_moves.append("%s %.1f m/s %d%% steering %d%% throttle at %.2f s" % [move, v, steer * 100.0, throttle * 100.0, r.x])
-							if move != "ease":
+							if move != "ease" and move != "late":
 								warned.append(r.x - r.y if r.y >= 0.0 else 0.0)
 			out.append("%s %d/%d lift %d" % [move, rolled, made, lifted])
 		warned.sort()
@@ -74,7 +74,7 @@ func _drive(cfg: ChassisConfig, move: String, v: float, steer: float, throttle: 
 			wheel = -wheel
 		elif move == "power":
 			gas = throttle if t >= 0.4 else 0.0
-		elif move == "ease" and mark >= 0.0 and t > mark + 0.15: # A driver's reaction
+		elif (move == "ease" or move == "late") and mark >= 0.0 and t > mark + (0.15 if move == "ease" else 0.3): # A driver's reaction
 			wheel *= 0.5
 		solver.step(car, cfg, null, wheel, gas, 0.0, STEP)
 		if car.is_flipped:

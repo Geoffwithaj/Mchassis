@@ -135,11 +135,20 @@ func _prepare(cfg: ChassisConfig) -> void:
 		_arb[ax] = cfg.get_arb_stiffness_n_per_m(is_front)
 		_camber[ax] = cfg.camber_front_deg if is_front else cfg.camber_rear_deg
 		_roll_center[ax] = (cfg.roll_center_front_mm if is_front else cfg.roll_center_rear_mm) * 0.001
+		var tire_data: Dictionary = cfg.front_tire_data if is_front else cfg.rear_tire_data
+		var strips: bool = tire_data.has("wall_height_mm") and StripTire.enabled and not cfg.surface_data.has("loose")
+		if strips != (_tires[ax] is StripTire):
+			_tires[ax] = StripTire.new() if strips else TireModel.new()
+		if strips:
+			(_tires[ax] as StripTire).set_glue(cfg.get_glue_reach(is_front))
 		_tires[ax].configure(
 			cfg.front_tire_data if is_front else cfg.rear_tire_data,
 			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip(),
 			cfg.sauce_front_width if is_front else cfg.sauce_rear_width
 		)
+		if strips: # The tire squashes in series with the suspension
+			var kt: float = (_tires[ax] as StripTire).squash_n_per_m
+			_k_wheel[ax] *= kt / (kt + _k_wheel[ax])
 		# The slower the car, the stiffer a tire is against sliding. Below this speed (about walking pace) its force would
 		# throw the car back past standing still within one substep, which left coasting cars buzzing and creeping.
 		# There the force builds up over the first few millimetres rolled, as on a real tire, only sooner.
@@ -260,8 +269,10 @@ func _substep(
 			gh += _bump_amp * sin(world_attach.x * 13.7 + world_attach.z * 9.3) * 0.5
 
 		var dist_to_ground: float = (world_attach.y - gh) / up_cos
+		var true_dist: float = dist_to_ground
+		dist_to_ground += _tires[ax].get_drop_m((i & 1) == 0) # A folded sidewall lets the wheel down
 		var max_ext: float = _cg_h + _droop[ax]
-		_dists[i] = dist_to_ground
+		_dists[i] = true_dist
 		if _pod and ax == 1:
 			continue
 

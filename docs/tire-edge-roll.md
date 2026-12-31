@@ -1,5 +1,7 @@
 # Trial: Mini tires fold over their outer edge
 
+**Superseded and no longer in the code** (it is in commit 5f54207). See `docs/strip-tire.md`.
+
 December 31, 2026. A trial against version 2.2. The owner: "the tire edge is going to have more rollover, the tire is on its edge, so it has less contact and more weight."
 
 ## The change

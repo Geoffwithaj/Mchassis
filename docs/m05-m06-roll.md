@@ -1,6 +1,6 @@
 # Making the M-05 and M-06 able to traction roll
 
-**Trial:** `docs/tire-edge-roll.md` replaces most of the raised centre of gravity below with a tire that folds over its outer edge.
+**On this branch** the raised centre of gravity below is replaced by a concept test: `docs/strip-tire.md`.
 
 December 31, 2026, version 2.2. The owner had yet to roll a car in the game. Of the real M-05: "Once the setup was a little more refined on my m-05 it didn't roll unless I got reckless, but it was almost always possible."
 
