@@ -7,10 +7,15 @@ extends RefCounted
 
 const SAVE_PATH := "user://radio_calibration.json"
 
+## Godot before 4.4 sends a browser gamepad's triggers as axes 6 and 7 but its own mapping expects buttons, so they do
+## nothing. This is that mapping with the triggers corrected. The + means 0 to 1; without it they rest at half.
+const WEB_PAD_MAPPING := "standard,Standard Gamepad Mapping,leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:+a6,righttrigger:+a7,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,back:b8,start:b9,leftstick:b10,rightstick:b11,dpup:b12,dpdown:b13,dpleft:b14,dpright:b15,guide:b16,platform:Web"
+
 # Active calibrated outputs
 var steer: float = 0.0       # [-1 = Full Left, +1 = Full Right]
 var throttle: float = 0.0    # [0..1]
 var brake: float = 0.0       # [0..1]
+var reverse: bool = false    # Reverse button held. Throttle and brake come first
 var active_source: String = "Keyboard"
 
 # USB Radio / Gamepad calibration settings
@@ -41,6 +46,7 @@ var touch_active: bool = false
 var touch_steer: float = 0.0
 var touch_throttle: float = 0.0
 var touch_brake: float = 0.0
+var touch_reverse: bool = false
 
 # Smoothed keyboard state so keyboard driving feels controllable too
 var _kb_steer: float = 0.0
@@ -106,6 +112,11 @@ func save_calibration() -> void:
 		f.close()
 
 
+static func fix_web_triggers() -> void:
+	if OS.has_feature("web") and Engine.get_version_info()["hex"] < 0x040400:
+		Input.add_joy_mapping(WEB_PAD_MAPPING, true)
+
+
 ## Stores a captured endpoint exactly as the axis read it. Any invert flag is first folded into the
 ## endpoint order, so what the driver captured as "full throttle" is always full throttle.
 func set_endpoint(field: String, raw: float) -> void:
@@ -146,7 +157,13 @@ func get_device_label() -> String:
 	return "%s [%s]" % [Input.get_joy_name(dev), mode_tag]
 
 
+## Throttle for the solver: below 0 while reversing.
+func get_drive() -> float:
+	return -1.0 if reverse and throttle < 0.05 and brake < 0.05 else throttle
+
+
 func poll(dt: float, ui_blocking_keyboard: bool) -> void:
+	reverse = touch_reverse or (Input.is_key_pressed(KEY_X) and not ui_blocking_keyboard)
 	# 1. Keyboard input (always available as fallback when not typing in UI)
 	var kb_s_target: float = 0.0
 	var kb_t_target: float = 0.0
@@ -200,6 +217,7 @@ func poll(dt: float, ui_blocking_keyboard: bool) -> void:
 			lt = _apply_deadzone(lt, 0.03)
 			throttle = _apply_expo_unipolar(rt, throttle_expo)
 			brake = lt
+			reverse = reverse or Input.is_joy_button_pressed(dev, JOY_BUTTON_X)
 			active_source = "Gamepad (LT/RT)"
 			return
 

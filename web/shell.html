@@ -18,6 +18,12 @@ h1{margin:0;font-size:clamp(28px,6vw,46px);line-height:1.05;font-weight:800;lett
 #go{display:none;min-height:52px;padding:0 38px;border:0;border-radius:8px;background:#e0262d;color:#fff;font:700 20px system-ui,sans-serif;cursor:pointer}
 #go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .ready #go{display:block}.ready #kerb{display:none}
+#turn{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;box-sizing:border-box;text-align:center;background:#17191cf2}
+#turn[hidden]{display:none}
+#turn b{font-size:26px;line-height:1.15}
+#turn i{width:46px;height:78px;border:4px solid #fff;border-radius:10px;transform:rotate(90deg);margin:-6px 0}
+#turn button{min-height:52px;padding:0 30px;border:0;border-radius:8px;background:#e0262d;color:#fff;font:700 18px system-ui,sans-serif}
+#turn #upright{background:none;font-weight:400;font-size:15px;color:#d5d9de;text-decoration:underline}
 p{margin:0;max-width:34em;color:#d5d9de}
 </style>
 </head>
@@ -28,6 +34,13 @@ p{margin:0;max-width:34em;color:#d5d9de}
 <div id="kerb"><div id="bar"></div></div>
 <p id="note">Loading…</p>
 <button id="go" type="button">Drive</button>
+</div>
+<div id="turn" hidden>
+<i></i>
+<b>Turn your phone sideways</b>
+<p>Auto-rotate must be on. Or keep it as it is and turn the picture:</p>
+<button id="rotate" type="button">Rotate for me</button>
+<button id="upright" type="button">Play upright anyway</button>
 </div>
 <script src="$GODOT_URL"></script>
 <script>
@@ -58,12 +71,54 @@ const fail = err => {
 const start = () => {
 	cover.hidden = true;
 	$('canvas').focus();
-	if (coarse && document.documentElement.requestFullscreen) {
-		document.documentElement.requestFullscreen()
-			.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
-			.catch(() => {});
-	}
+	if (coarse) goSideways();
 };
+
+// Phones: landscape first. Full screen and the orientation lock can each be refused, by the browser or the page around
+// this one, so if the screen is still upright a moment later the player is asked to turn the phone.
+let playing = false, upright = false, turnPicture = false;
+const real = {w: Object.getOwnPropertyDescriptor(window, 'innerWidth').get.bind(window), h: Object.getOwnPropertyDescriptor(window, 'innerHeight').get.bind(window)};
+const isUpright = () => real.w() < real.h();
+async function goSideways() {
+	try { await document.documentElement.requestFullscreen(); } catch (e) {}
+	try { await screen.orientation.lock('landscape'); } catch (e) {}
+	setTimeout(() => { playing = true; checkTurn(); }, 500);
+}
+function checkTurn() {
+	drawTurned(turnPicture && isUpright());
+	const ask = playing && isUpright() && !upright && !turnPicture;
+	$('turn').hidden = !ask;
+	if (window.simPause) window.simPause(ask);
+	if (!ask && playing) $('canvas').focus();
+}
+addEventListener('resize', checkTurn);
+$('upright').onclick = () => { upright = true; checkTurn(); };
+$('rotate').onclick = () => { turnPicture = true; checkTurn(); };
+
+// "Rotate for me": the canvas is drawn a quarter turn clockwise. The engine is told the turned size and touch positions.
+let turned = false;
+const turnedX = (x, y) => y, turnedY = (x, y) => real.w() - x;
+function drawTurned(on) {
+	turned = on;
+	const s = $('canvas').style;
+	s.position = on ? 'fixed' : '';
+	s.top = on ? '0' : '';
+	s.left = on ? real.w() + 'px' : '';
+	s.transformOrigin = on ? '0 0' : '';
+	s.transform = on ? 'rotate(90deg)' : '';
+}
+if (coarse) {
+	Object.defineProperty(window, 'innerWidth', {configurable: true, get: () => turned ? real.h() : real.w()});
+	Object.defineProperty(window, 'innerHeight', {configurable: true, get: () => turned ? real.w() : real.h()});
+	const plainRect = $('canvas').getBoundingClientRect.bind($('canvas'));
+	$('canvas').getBoundingClientRect = () => turned ? new DOMRect(0, 0, real.h(), real.w()) : plainRect();
+	for (const kind of [window.Touch, MouseEvent]) {
+		if (!kind) continue;
+		const x = Object.getOwnPropertyDescriptor(kind.prototype, 'clientX').get, y = Object.getOwnPropertyDescriptor(kind.prototype, 'clientY').get;
+		Object.defineProperty(kind.prototype, 'clientX', {configurable: true, get() { return turned ? turnedX(x.call(this), y.call(this)) : x.call(this); }});
+		Object.defineProperty(kind.prototype, 'clientY', {configurable: true, get() { return turned ? turnedY(x.call(this), y.call(this)) : y.call(this); }});
+	}
+}
 const missing = Engine.getMissingFeatures({threads: false});
 if (missing.length) fail(missing.join(', '));
 else new Engine(config).startGame({
@@ -71,8 +126,8 @@ else new Engine(config).startGame({
 }).then(() => {
 	cover.classList.add('ready');
 	note.textContent = coarse
-		? 'Slide your left thumb to steer. Slide your right thumb up for throttle, down for brake.'
-		: 'Drive with WASD or the arrow keys, a gamepad, or a USB radio. Tab opens the pit setup sheet.';
+		? 'Slide your left thumb to steer. Slide your right thumb up for throttle, down for brake. Hold Reverse if you get stuck.'
+		: 'Drive with WASD or the arrow keys, a gamepad, or a USB radio. Hold X to reverse. Tab opens the pit setup sheet.';
 	cover.addEventListener('click', start);
 	$('go').focus();
 }, fail);

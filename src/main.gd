@@ -6,6 +6,7 @@ extends Node3D
 ## lap timer, live telemetry HUD, Tamiya-style pit setup sheet, and radio calibration wizard.
 
 const MARSHAL_AUTO_FLIP_SECONDS := 1.4
+const STUCK_HINT_SECONDS := 1.0
 const MAX_TOUCH_PIXELS := 1.3e6 # 3D resolution limit on phones and tablets
 
 var _cfg: ChassisConfig
@@ -17,6 +18,7 @@ var _radio: RadioInput
 
 var _track_builder: TrackBuilder
 var _car_node: RCCarNode
+var _dirt_spray: DirtSpray
 var _camera: CameraRig
 var _hud: MainHUD
 var _setup_ui: SetupSheetUI
@@ -24,6 +26,10 @@ var _cal_ui: CalibrationUI
 var _sun: DirectionalLight3D
 var _world_env: WorldEnvironment
 var _touch_mode: bool = false
+var _stuck_time: float = 0.0
+var _setup_before_dirt: Dictionary = {}
+var _page_paused: bool = false      # The web page is asking the player to turn their phone
+var _page_pause_callback: JavaScriptObject # Must be kept, or the browser loses it
 
 
 func _ready() -> void:
@@ -37,6 +43,7 @@ func _ready() -> void:
 	_solver = RCPhysicsSolver.new()
 	_lap_timer = LapTimer.new()
 
+	RadioInput.fix_web_triggers()
 	_radio = RadioInput.new()
 	_radio.load_calibration()
 
@@ -46,6 +53,9 @@ func _ready() -> void:
 
 	_car_node = RCCarNode.new()
 	add_child(_car_node)
+
+	_dirt_spray = DirtSpray.new()
+	add_child(_dirt_spray)
 
 	_camera = CameraRig.new()
 	_camera.current = true
@@ -71,9 +81,13 @@ func _ready() -> void:
 	_touch_mode = OS.has_feature("android") or _is_touch_browser()
 	_hud.touch.touched.connect(_on_first_touch, CONNECT_ONE_SHOT)
 	get_window().size_changed.connect(_update_layout)
+	if OS.has_feature("web"):
+		_page_pause_callback = JavaScriptBridge.create_callback(func(args: Array): _page_paused = bool(args[0]))
+		JavaScriptBridge.get_interface("window").simPause = _page_pause_callback
 
 	# Load default CARCAR club circuit & M-07 225mm 60D baseline
 	_load_track("carcar_a", true)
+	_follow_track_class()
 	_car_node.rebuild_visuals(_cfg)
 	_reset_car_to_grid()
 	_hud.update_badge(_cfg, _track)
@@ -132,13 +146,14 @@ func _setup_lighting() -> void:
 
 func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	_track = TrackData.create_preset(track_id)
-	if apply_default_surface:
+	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on the dirt lots
 		_cfg.apply_surface_preset(_track.default_surface_id)
 	_track_builder.build_track(_track, _cfg.surface_data)
+	_dirt_spray.set_surface(_cfg.surface_data)
 	_camera.configure_for_track(_track)
 
 	# Adjust ambient mood slightly for outdoor asphalt vs indoor carpet gym
-	var is_outdoor: bool = _cfg.surface_id == "outdoor_asphalt"
+	var is_outdoor: bool = _cfg.surface_id == "outdoor_asphalt" or _track.has_relief
 	if _world_env != null and _world_env.environment != null:
 		_world_env.environment.background_color = Color(0.45, 0.66, 0.90) if is_outdoor else Color(0.11, 0.13, 0.17)
 		_world_env.environment.ambient_light_energy = 0.55 if not _track.has_club_props else 0.92
@@ -147,7 +162,7 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 
 
 func _reset_car_to_grid() -> void:
-	_state.reset(_track.spawn_pos, _track.spawn_yaw_rad, _cfg.get_cg_height_m())
+	_track.place_car(_state, _track.spawn_pos.x, _track.spawn_pos.z, _track.spawn_yaw_rad, _cfg.get_cg_height_m())
 	_lap_timer.reset(_state.position)
 	_car_node.sync_from_state(_state, _cfg)
 
@@ -158,8 +173,7 @@ func _marshal_flip_in_place() -> void:
 	var yaw: float = _track.spawn_yaw_rad
 	if fwd_flat.length_squared() > 0.01:
 		yaw = atan2(-fwd_flat.x, -fwd_flat.z)
-	var safe_pos := Vector3(_state.position.x, 0.0, _state.position.z)
-	_state.reset(safe_pos, yaw, _cfg.get_cg_height_m())
+	_track.place_car(_state, _state.position.x, _state.position.z, yaw, _cfg.get_cg_height_m())
 	_hud.show_alert("Corner Marshal: Car back on wheels!", Color(0.45, 0.95, 0.55), 1.4)
 
 
@@ -222,6 +236,8 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 	var switched_track: bool = new_track_id != _track.track_id
 	if switched_track or rebuild_track:
 		_load_track(new_track_id, switched_track)
+		if switched_track and _follow_track_class():
+			rebuild_car = true
 		if switched_track:
 			_reset_car_to_grid()
 	if rebuild_car:
@@ -230,6 +246,31 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 		_state.position.y = max(_state.position.y, _cfg.get_cg_height_m())
 		_state.update_render_pose(0.0)
 	_hud.update_badge(_cfg, _track)
+
+
+## Puts a rally car on a dirt lot, and gives the old car back on the way to another track. True if the car changed.
+func _follow_track_class() -> bool:
+	var wanted: String = _track.default_class_id
+	if wanted != "" and _cfg.class_id != wanted and _cfg.class_catalog.has(wanted):
+		_setup_before_dirt = _cfg.to_setup_dict()
+		_cfg.apply_class(wanted)
+		return true
+	if wanted == "" and not _setup_before_dirt.is_empty():
+		var before: Dictionary = _setup_before_dirt
+		_setup_before_dirt = {}
+		before["surface_id"] = _cfg.surface_id
+		_cfg.from_setup_dict(before)
+		return true
+	return false
+
+
+## Points out the reverse button once the car has been pushing against something for a moment.
+func _watch_for_stuck_car(delta: float) -> void:
+	var stuck: bool = _state.wall_contact and _state.speed_mps < 0.15 and _radio.throttle > 0.1
+	_stuck_time = _stuck_time + delta if stuck else 0.0
+	if _stuck_time > STUCK_HINT_SECONDS:
+		_stuck_time = 0.0
+		_hud.show_alert("Stuck? Hold %s to back up" % ("Reverse" if _hud.touch.active else "X"), Color(0.65, 0.88, 1.0), 2.5)
 
 
 func _process(delta: float) -> void:
@@ -243,8 +284,10 @@ func _process(delta: float) -> void:
 	_radio.poll(delta, ui_open)
 
 	# Pause car physics while user is editing pit setup or calibrating radio
-	if not ui_open:
-		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.throttle, _radio.brake, delta)
+	if not ui_open and not _page_paused:
+		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.get_drive(), _radio.brake, delta)
+		_watch_for_stuck_car(delta)
+		_dirt_spray.throw_dirt(_state, _cfg, simulated)
 
 		# Automatic track marshal flip if traction-rolled onto roof
 		if _state.is_flipped and _state.flipped_timer >= MARSHAL_AUTO_FLIP_SECONDS:
@@ -259,5 +302,6 @@ func _process(delta: float) -> void:
 				_hud.show_alert("LAP %d:  %s" % [_lap_timer.lap_count, t_str], Color(0.95, 0.95, 1.0), 1.8)
 
 	_car_node.sync_from_state(_state, _cfg)
+	_track_builder.place_car_shadow(_track, _state)
 	_camera.update_camera(_state, delta)
 	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)

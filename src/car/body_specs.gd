@@ -166,7 +166,7 @@ static var _expanded: Dictionary = {}
 
 ## Every body id, shortest wheelbase first, then by name.
 static func get_ids() -> Array:
-	var ids: Array = ALL.keys() + BodyCatalog.ALL.keys()
+	var ids: Array = ALL.keys() + BodyCatalog.ALL.keys() + TouringBodies.ALL.keys() + RallyBodies.ALL.keys() + FormulaBody.ALL.keys()
 	ids.sort_custom(func(a, b):
 		if get_fit_mm(a) != get_fit_mm(b):
 			return get_fit_mm(a) < get_fit_mm(b)
@@ -175,21 +175,36 @@ static func get_ids() -> Array:
 
 
 static func has(id: String) -> bool:
-	return ALL.has(id) or BodyCatalog.ALL.has(id)
+	return ALL.has(id) or not _get_compact(id).is_empty()
+
+
+## Entry of a body kept outside this file, or an empty dictionary.
+static func _get_compact(id: String) -> Dictionary:
+	for catalog in [BodyCatalog.ALL, TouringBodies.ALL, RallyBodies.ALL, FormulaBody.ALL]:
+		if catalog.has(id):
+			return catalog[id]
+	return {}
+
+
+## "mini", "fwd_touring", "touring", "gt", "rally" or "formula".
+static func get_kind(id: String) -> String:
+	return "fwd_touring" if id == "touring_fwd" else str(_get_compact(id).get("kind", "mini"))
 
 
 static func get_display_name(id: String) -> String:
-	return ALL[id]["name"] if ALL.has(id) else BodyCatalog.ALL[id]["name"]
+	return ALL[id]["name"] if ALL.has(id) else _get_compact(id)["name"]
 
 
 ## Chassis wheelbase in mm the body is made for.
 static func get_fit_mm(id: String) -> float:
-	return ALL[id]["fits_mm"] if ALL.has(id) else float(BodyCatalog.ALL[id]["fits"])
+	return ALL[id]["fits_mm"] if ALL.has(id) else float(_get_compact(id)["fits"])
 
 
 static func get_spec(id: String) -> Dictionary:
+	if FormulaBody.ALL.has(id):
+		return FormulaBody.ALL[id]
 	if not _expanded.has(id):
-		var spec: Dictionary = ALL[id].duplicate() if ALL.has(id) else _expand(BodyCatalog.ALL[id])
+		var spec: Dictionary = ALL[id].duplicate() if ALL.has(id) else _expand(_get_compact(id))
 		if spec.has("open"): # Cockpit opening
 			spec["decals"] = spec["decals"] + [[TOP, 0, float(spec["open"][0]) + 650.0, 560, 520, 150, BLACK, 0]]
 		_expanded[id] = spec
@@ -197,6 +212,8 @@ static func get_spec(id: String) -> Dictionary:
 
 
 static func _expand(c: Dictionary) -> Dictionary:
+	if c.has("like"):
+		return c.merged(ALL[c["like"]]).merged({"fits_mm": float(c["fits"])}, true)
 	var spec := {
 		"sill": 180.0, "tumble": 0.3, "inset": 22.0, "crown": 28.0, "corner": 58.0, "bow": [90, 60, 80], "round": [60.0, 60.0],
 		"flare": 0.0045, "arch_trim": 0.0, "stripes": [0, 0, 0, 0], "roof_zone": [0, 0], "side_band": [0, 0, 0, 0],
@@ -227,9 +244,12 @@ static func _expand(c: Dictionary) -> Dictionary:
 	if tail - deck > 200.0:
 		belt.append([tail - 130.0, height(top, tail - 130.0) - 65.0])
 	belt.append([tail, height(top, tail) - 65.0])
+	belt = c.get("belt", belt)
 	spec["belt"] = belt
 
-	if c.has("win"):
+	if c.has("glass_a"):
+		spec["window_a"] = c["glass_a"]
+	elif c.has("win"):
 		var g: Array = c["win"]
 		var low := func(z: float) -> Array: return [z, height(belt, z) + 34.0]
 		var high := func(z: float) -> Array: return [z, height(top, z) - float(spec["crown"]) - 48.0]
@@ -242,6 +262,9 @@ static func _expand(c: Dictionary) -> Dictionary:
 	var sill: float = float(spec["sill"]) + 90.0
 	var d: Array = c["door"]
 	spec["lines"] = [[d[0], sill, d[0], height(belt, d[0]) + 15.0], [d[1], sill, d[1], height(belt, d[1]) + 15.0], [d[0], sill, d[1], sill]]
+	if c.has("rear_door"): # Where a four-door's rear door ends
+		var r: float = c["rear_door"]
+		spec["lines"] += [[r, sill + 230.0, r, height(belt, r) + 15.0], [d[1], sill, r - 160.0, sill], [r - 160.0, sill, r, sill + 230.0]]
 
 	var decals: Array = []
 	for key in ["hood", "deck"]:
@@ -269,6 +292,8 @@ static func _expand(c: Dictionary) -> Dictionary:
 			decals.append([REAR, l[0] + l[2] * 0.72, l[1], l[2] * 0.28, l[3], 10, AMBER, 0])
 	decals.append([REAR, 0, c["plate"], 205, 50, 8, WHITE, 0])
 	decals.append([SIDE, d[1] - 95.0, height(belt, d[1]) - 45.0, 48, 11, 8, CHROME if bright else BLACK, 0])
+	if c.has("rear_door"):
+		decals.append([SIDE, c["rear_door"] - 95.0, height(belt, c["rear_door"]) - 45.0, 48, 11, 8, CHROME if bright else BLACK, 0])
 	spec["decals"] = decals + c.get("extra", [])
 	return spec
 

@@ -1,5 +1,6 @@
 {
   "m05": {
+    "default_sauce_front_width": 0.5,
     "id": "m05",
     "name": "Tamiya M-05 v2 Pro",
     "drivetrain": "FWD",
@@ -45,6 +46,7 @@
     "notes": "Classic front-heavy monocoque M-chassis. Higher CG gives lively turn-in and demands front tire/ride-height tuning on high-bite black carpet."
   },
   "m06": {
+    "default_sauce_front_width": 0.5,
     "id": "m06",
     "name": "Tamiya M-06 Pro (RWD)",
     "drivetrain": "RWD",
@@ -91,6 +93,7 @@
     "notes": "Rear motor, rear-wheel drive. Gearing per Tamiya (5.8:1 on 20T). Weight split and CG height are estimates."
   },
   "m07": {
+    "default_sauce_front_width": 0.5,
     "id": "m07",
     "name": "Tamiya M-07 Concept / R",
     "drivetrain": "FWD",
@@ -125,7 +128,7 @@
     "default_toe_rear_deg": 2.5,
     "default_swaybar_front": 0.45,
     "default_swaybar_rear": 0.30,
-    "default_diff_oil_cst": 300000.0,
+    "default_diff_oil_cst": 10000.0,
     "default_diff_preload_nm": 0.003,
     "max_steer_deg": 30.0,
     "ackermann": 0.40,
@@ -133,9 +136,10 @@
     "body_color": [0.90, 0.20, 0.18],
     "body_color_id": "rally_red",
     "body_style": "honda_crx",
-    "notes": "Lower CG, longer arms, stiffer tub, and wider gearing window (16T-24T). More planted rear and much higher traction-roll threshold than M-05."
+    "notes": "Lower CG, longer arms, stiffer tub, and wider gearing window (16T-24T). More planted rear and much higher traction-roll threshold than M-05. The 10,000 cSt front diff oil comes from a handling guide and helps it hold a line on power."
   },
   "fwd_tc": {
+    "default_sauce_front_width": 0.5,
     "id": "fwd_tc",
     "name": "1:10 FWD Touring (Frontie)",
     "drivetrain": "FWD",
@@ -179,5 +183,56 @@
     "body_color_id": "champ_white",
     "body_style": "touring_fwd",
     "notes": "Full-size 190mm FWD touring car (Frontie). Ultra-front weight bias, low CG, wide track, and 63mm tires deliver high cornering speed and stability."
+  },
+  "m08": {
+    "default_sauce_front_width": 0.5,
+    "id": "m08",
+    "base": "m07",
+    "name": "Tamiya M-08 Concept (RWD)",
+    "drivetrain": "RWD",
+    "wheelbase_options_mm": [210.0, 225.0, 239.0],
+    "wheelbase_labels": ["S (210mm)", "M (225mm)", "L (239mm)"],
+    "overall_width_mm": 165.0,
+    "front_weight_bias": 0.42,
+    "internal_gear_numerator": 115.52,
+    "pinion_options": [17, 18, 19, 20, 21, 22, 23, 24],
+    "default_front_spring": "yellow",
+    "default_rear_spring": "white",
+    "default_shock_oil_front": 400.0,
+    "default_shock_oil_rear": 450.0,
+    "default_toe_front_deg": 0.0,
+    "default_toe_rear_deg": 3.0,
+    "default_swaybar_front": 0.0,
+    "default_diff_oil_cst": 5000.0,
+    "default_diff_preload_nm": 0.002,
+    "drag_brake_scale": 0.25,
+    "body_color_id": "fluoro_yellow",
+    "body_style": "mazda_nd",
+    "notes": "Rear-midship motor, rear-wheel drive, M-07 generation suspension and gear diff. Weight split from owners who measured 43/57 and 42/58. Ratios published for the M-08R: 5.776:1 on 20T, 4.813:1 on 24T. Tamiya is reported to list eight ratios, one for each pinion from 17T to 24T. CG height is assumed to match the M-07. No front anti-roll bar, so the front tires grip better; adding one calms it. That is a judgement, not a Tamiya setup."
+  },
+  "mg_evo": {
+    "default_sauce_front_width": 0.5,
+    "id": "mg_evo",
+    "base": "m07",
+    "name": "3Racing Sakura MG EVO",
+    "wheelbase_options_mm": [210.0, 225.0, 239.0],
+    "wheelbase_labels": ["S (210mm)", "M (225mm)", "L (239mm)"],
+    "internal_gear_numerator": 160.0,
+    "pinion_options": [28],
+    "default_pinion": 28,
+    "fixed_gears": true,
+    "body_color_id": "champ_white",
+    "body_style": "mugen_crx",
+    "notes": "FRP double-deck, front-wheel drive. 2:1 internal ratio (published) with the 28/80 gears the club requires gives 5.71:1. A reviewer found the suspension nearly identical to the M-07 and the pace on par, so everything else is assumed to match the M-07."
+  },
+  "m07_yr": {
+    "id": "m07_yr",
+    "base": "m07",
+    "name": "Yeah Racing CK-M07R (M-07 Conversion)",
+    "wheelbase_options_mm": [210.0, 225.0, 239.0],
+    "wheelbase_labels": ["S (210mm)", "M (225mm)", "L (239mm)"],
+    "body_color_id": "fluoro_yellow",
+    "body_style": "swift_sport",
+    "notes": "M-07 with a carbon double-deck chassis and sealed gear diff. The CK-M07S is the nylon version without the diff. Adds the 210 mm wheelbase. No published weight balance or CG, so the rest is the M-07's."
   }
 }

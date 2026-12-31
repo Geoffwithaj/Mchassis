@@ -1,7 +1,9 @@
 {
   "modern_mini": {
+    "title": "Modern Mini",
+    "summary": "21.5T blinky, 60D or 55D tires",
     "name": "CARCAR Modern Mini (21.5T, 24T max, 1200 g)",
-    "chassis": ["m07"],
+    "chassis": ["m07", "m08", "mg_evo", "m07_yr"],
     "motors": ["bl_21_5t"],
     "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med"],
     "banned_bodies": ["touring_fwd"],
@@ -9,8 +11,10 @@
     "min_weight_g": 1200
   },
   "vintage_mini": {
+    "title": "Vintage Mini",
+    "summary": "2200Kv blinky, 60D or 55D tires",
     "name": "CARCAR Vintage Mini (2200Kv, 20T max, 1200 g)",
-    "chassis": ["m05", "m06"],
+    "chassis": ["m05", "m06", "mg_evo", "m07_yr"],
     "motors": ["bl_2200kv"],
     "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med"],
     "banned_bodies": ["touring_fwd"],
@@ -18,22 +22,81 @@
     "min_weight_g": 1200
   },
   "front_wheel_drive": {
+    "title": "Touring FWD",
+    "summary": "21.5T blinky, USGT tires",
     "name": "CARCAR Touring FWD (21.5T, 1200 g, 5 mm ride height)",
     "chassis": ["fwd_tc"],
     "motors": ["bl_21_5t"],
-    "tires": ["tc_63_carpet"],
+    "tires": ["usgt_spec"],
     "banned_bodies": [],
     "max_pinion": 99,
     "min_weight_g": 1200,
-    "min_ride_height_mm": 5.0
+    "min_ride_height_mm": 5.0,
+    "body_kinds": ["fwd_touring"]
   },
-  "open": {
-    "name": "Open (no rules)",
-    "chassis": ["m05", "m06", "m07", "fwd_tc"],
-    "motors": ["silver_can", "bl_2200kv", "bl_21_5t", "bl_17_5t"],
-    "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med", "tc_63_carpet"],
+  "touring_stock": {
+    "title": "Touring Stock",
+    "summary": "21.5T blinky, touring carpet tires",
+    "name": "CARCAR Touring Stock (21.5T, 1300 g, 5 mm ride height)",
+    "chassis": ["a800r", "x4", "mtc3", "mi9", "bd12", "tt02sr"],
+    "motors": ["bl_21_5t"],
+    "tires": ["tc_63_carpet"],
+    "body_kinds": ["touring"],
     "banned_bodies": [],
     "max_pinion": 99,
-    "min_weight_g": 1100
+    "min_weight_g": 1300,
+    "min_ride_height_mm": 5.0
+  },
+  "usgt": {
+    "title": "Scale Spec GT (USGT)",
+    "summary": "21.5T blinky, USGT tires",
+    "name": "CARCAR Scale Spec GT / USGT (21.5T, 1350 g, 5 mm ride height)",
+    "chassis": ["x4", "a800r", "mtc3", "mi9", "bd12", "tt02sr"],
+    "motors": ["bl_21_5t"],
+    "tires": ["usgt_spec"],
+    "body_kinds": ["gt"],
+    "banned_bodies": [],
+    "max_pinion": 99,
+    "min_weight_g": 1350,
+    "min_ride_height_mm": 5.0
+  },
+  "formula1": {
+    "title": "Formula 1",
+    "summary": "25.5T blinky, F1 rubber tires",
+    "name": "CARCAR Formula 1 (25.5T, 1050 g, 4 mm ride height)",
+    "chassis": ["x1", "icon2", "f104"],
+    "motors": ["bl_25_5t"],
+    "tires": ["f1_front_rubber", "f1_front_hard", "f1_rear_rubber", "f1_rear_soft"],
+    "body_kinds": ["formula"],
+    "banned_bodies": [],
+    "max_pinion": 99,
+    "min_weight_g": 1050,
+    "min_ride_height_mm": 4.0
+  },
+  "rally": {
+    "title": "Rally",
+    "summary": "Dirt cars on block tires, up to 17.5T",
+    "name": "Rally (dirt, not a CARCAR class)",
+    "chassis": ["xv02", "tt02_rally"],
+    "motors": ["bl_21_5t", "silver_can", "bl_17_5t"],
+    "tires": ["rally_block"],
+    "body_kinds": ["rally"],
+    "banned_bodies": [],
+    "max_pinion": 99,
+    "min_weight_g": 1400,
+    "min_ride_height_mm": 6.0,
+    "car_setups": {"xv02": {"mass_kg": 1.60}, "tt02_rally": {"mass_kg": 1.52}}
+  },
+  "open": {
+    "title": "Open",
+    "summary": "Any car with any parts, no class limits",
+    "name": "Open (no rules)",
+    "chassis": ["m05", "m06", "m07", "m08", "mg_evo", "m07_yr", "fwd_tc", "a800r", "x4", "mtc3", "mi9", "bd12", "tt02sr", "x1", "icon2", "f104", "xv02", "tt02_rally"],
+    "motors": ["silver_can", "bl_2200kv", "bl_25_5t", "bl_21_5t", "bl_17_5t"],
+    "tires": ["tamiya_60d_sgrip", "tamiya_60d_mgrip", "tamiya_60d_hard", "slick_55d_soft", "slick_55d_med", "tc_63_carpet", "usgt_spec", "f1_front_rubber", "f1_front_hard", "f1_rear_rubber", "f1_rear_soft", "rally_block"],
+    "banned_bodies": [],
+    "max_pinion": 99,
+    "min_weight_g": 800,
+    "min_ride_height_mm": 3.0
   }
 }

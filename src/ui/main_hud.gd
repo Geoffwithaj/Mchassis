@@ -205,6 +205,7 @@ func push_touch_to_radio(radio: RadioInput) -> void:
 	radio.touch_steer = touch.steer
 	radio.touch_throttle = max(0.0, touch.drive)
 	radio.touch_brake = max(0.0, -touch.drive)
+	radio.touch_reverse = touch.active and touch.reverse
 
 
 func show_alert(msg: String, color: Color = Color(1.0, 0.80, 0.20), duration: float = 2.0) -> void:
@@ -215,11 +216,11 @@ func show_alert(msg: String, color: Color = Color(1.0, 0.80, 0.20), duration: fl
 
 
 func update_badge(cfg: ChassisConfig, track: TrackData) -> void:
-	var tire_tag: String = str(cfg.front_tire_data.get("diameter_mm", 60.0)) + "D"
+	var tire_tag: String = "%dD" % roundi(cfg.front_tire_data.get("diameter_mm", 60.0))
 	var motor_tag: String = str(cfg.motor_data.get("short", cfg.motor_id))
-	var surf_tag: String = "Black Carpet" if cfg.surface_id == "crc_black_carpet" else ("Grey Carpet" if cfg.surface_id == "grey_carpet" else "Asphalt")
+	var surf_tag: String = "Black Carpet" if cfg.surface_id == "crc_black_carpet" else ("Grey Carpet" if cfg.surface_id == "grey_carpet" else ("Dirt" if cfg.surface_data.has("loose") else "Asphalt"))
 	_lbl_car_badge.text = "%s (%dmm | %s | %s) — %s" % [
-		cfg.chassis_id.to_upper(), int(cfg.wheelbase_mm), tire_tag, motor_tag, surf_tag
+		cfg.chassis_name.get_slice(" (", 0), int(cfg.wheelbase_mm), tire_tag, motor_tag, surf_tag
 	]
 	if track != null:
 		_lbl_car_badge.tooltip_text = track.track_name
@@ -291,7 +292,7 @@ func _refresh_text(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, rad
 		cfg.get_fdr(), cfg.pinion_teeth,
 		int(Engine.get_frames_per_second())
 	]
-	_lbl_controls_hint.text = "Input: %s" % radio.active_source
+	_lbl_controls_hint.text = "Input: %s%s" % [radio.active_source, "  REVERSE" if radio.get_drive() < 0.0 else "   X: reverse"]
 
 
 func _make_panel() -> PanelContainer:

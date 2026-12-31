@@ -33,3 +33,28 @@ Mini against Scale Spec is better covered: 15% slower over 8 events, which also 
 - **Ignore single fastest laps.** A few are impossible, such as 6.08 s for a Euro Truck, and are probably timing errors. The best 10 laps are steadier.
 - The results mostly say "Mini" without separating Modern from Vintage, and don't say which chassis anyone ran.
 - The gaps include driver skill, since different people race each class.
+
+## The sim beside the real gaps
+
+Each car's own fastest clean lap from `tools/pace_test.gd` (sauce 50%, best gearing tried, 84 x 36 ft layout). Measured before any tuning to these results. Differences under about 1% mean nothing.
+
+| Car | Sim lap | Behind Touring Stock, sim | Behind Touring Stock, real |
+|---|---|---|---|
+| Touring Stock, X4 | 13.27 s | | |
+| Scale Spec, X4 | 13.91 s | 5% | 8% |
+| Formula 1, X1 | 13.35 s | 1% | 11% |
+| Touring FWD | 13.78 s | 4% | 12% |
+| Modern Mini, M-07, 24T | 13.08 s | **1% ahead** | 24% |
+| Vintage Mini, M-05, 20T | 13.24 s | level | 24% |
+
+The real results don't separate the two Mini classes, so both are set beside the same 24%.
+
+The cars cause this, not the test driver. In a steady 5 m/s corner with no driver involved, the M-07 holds 1.55 g and the X4 1.33 g.
+
+- The touring tire's grip number (1.02) is an estimate, and almost the same as the Mini tire's (1.04).
+- The touring car's locked front axle (spool) costs it about 8% in that corner. Glued front sidewalls cost it about 10%, but the Minis have those too.
+- Gearing makes almost no difference to touring lap times here.
+
+What if: with 15% more tire grip the X4 laps in 12.31 s, and with 30% more, 11.46 s. With 25% less, the M-07 laps in 14.97 s.
+
+Every Mini's own fastest lap is in `docs/car-data.md`.

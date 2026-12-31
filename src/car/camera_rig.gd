@@ -26,11 +26,14 @@ var _rostrum_center: Vector3 = Vector3.ZERO
 var _overhead_height: float = 16.5
 var _smooth_target: Vector3 = Vector3.ZERO
 var _initialized: bool = false
+var _hills: TrackData = null # The track, if it has any: the chase camera then lets the car rise and drop
+var _chase_height: float = 0.0
 
 
 func configure_for_track(track: TrackData) -> void:
 	_rostrum_pos = track.rostrum_pos
 	_rostrum_center = track.rostrum_look_center
+	_hills = track if track.has_relief else null
 	_overhead_height = 1.12 * max(track.half_width / 0.867, track.half_depth / 0.488)
 	_initialized = false
 
@@ -54,6 +57,7 @@ func update_camera(state: VehicleState, dt: float) -> void:
 	var car_pos: Vector3 = state.render_position
 	if not _initialized:
 		_smooth_target = car_pos
+		_chase_height = car_pos.y
 		_initialized = true
 
 	match mode:
@@ -62,15 +66,22 @@ func update_camera(state: VehicleState, dt: float) -> void:
 			var lead_target: Vector3 = car_pos + Vector3(state.velocity.x, 0.0, state.velocity.z) * 0.14
 			# Blend slightly toward track center so the view doesn't whip wildly right in front of the stand
 			var desired_look: Vector3 = lead_target.lerp(_rostrum_center, 0.12)
-			_smooth_target = _smooth_target.lerp(desired_look, 1.0 - exp(-10.0 * dt))
+			if _hills != null: # Stay with the car and look a little further up the road
+				desired_look = car_pos + Vector3(state.velocity.x, 0.0, state.velocity.z) * 0.28
+			_smooth_target = _smooth_target.lerp(desired_look, 1.0 - exp((-10.0 if _hills == null else -6.0) * dt))
 
 			global_position = _rostrum_pos
+			if _hills != null:
+				# On dirt the stand slides along with the car. Turning to follow it would tilt every straight on the screen
+				global_position.x = _smooth_target.x
 			look_at(_smooth_target, Vector3.UP)
 
 			if auto_zoom:
-				var dist: float = _rostrum_pos.distance_to(car_pos)
+				var dist: float = global_position.distance_to(car_pos)
 				# VRC-Pro style auto-zoom calibrated to real stand proximity (~3.5m near -> ~14m far corner):
 				var target_fov: float = clamp(lerp(38.0, 18.0, clamp((dist - 3.5) / 11.5, 0.0, 1.0)), 17.0, 44.0)
+				if _hills != null: # The car stays the same size from the near side to the far side
+					target_fov = rad_to_deg(2.0 * atan(3.6 / max(dist, 4.0)))
 				fov = lerp(fov, target_fov, 1.0 - exp(-6.0 * dt))
 			else:
 				fov = lerp(fov, 32.0, 1.0 - exp(-6.0 * dt))
@@ -83,8 +94,15 @@ func update_camera(state: VehicleState, dt: float) -> void:
 			else:
 				back_flat = back_flat.normalized()
 			var desired_pos: Vector3 = car_pos + back_flat * 0.68 + Vector3(0.0, 0.30, 0.0)
+			var look: Vector3 = car_pos + Vector3(0.0, 0.055, 0.0)
+			if _hills != null:
+				# Follow the ground's height lazily, and back off a little, so crests and drops show against the view
+				_chase_height = lerp(_chase_height, car_pos.y, 1.0 - exp(-3.5 * dt))
+				desired_pos += back_flat * 0.22
+				desired_pos.y = max(_chase_height + 0.30, _hills.get_drawn_height(Vector2(desired_pos.x, desired_pos.z)) + 0.17)
+				look.y = lerp(_chase_height, car_pos.y, 0.35) + 0.055
 			global_position = global_position.lerp(desired_pos, 1.0 - exp(-12.0 * dt))
-			_smooth_target = _smooth_target.lerp(car_pos + Vector3(0.0, 0.055, 0.0), 1.0 - exp(-16.0 * dt))
+			_smooth_target = _smooth_target.lerp(look, 1.0 - exp(-16.0 * dt))
 			look_at(_smooth_target, Vector3.UP)
 			fov = lerp(fov, 48.0, 1.0 - exp(-8.0 * dt))
 

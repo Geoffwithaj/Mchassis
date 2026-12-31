@@ -11,7 +11,9 @@
     "default_punch": 0.85,
     "rotor_inertia": 0.0000045,
     "sound_pitch_base": 0.85,
-    "notes": "Classic momentum racing. Smooth power delivery that rarely overpowers front tires on carpet."
+    "notes": "Classic momentum racing. Smooth power delivery that rarely overpowers front tires on carpet.",
+    "touring_fdr": 5.5,
+    "formula_fdr": 3.6
   },
   "bl_2200kv": {
     "id": "bl_2200kv",
@@ -20,12 +22,14 @@
     "no_load_rpm": 17160.0,
     "stall_torque_nm": 0.174,
     "max_torque_nm": 0.153,
-    "brake_torque_nm": 0.180,
+    "brake_torque_nm": 0.18,
     "default_drag_brake": 0.12,
     "default_punch": 0.88,
-    "rotor_inertia": 0.0000050,
+    "rotor_inertia": 0.000005,
     "sound_pitch_base": 1.0,
-    "notes": "Vintage Mini class motor (18R). RPM is 2200 Kv at 7.8 V under race load. Torque is scaled from the 21.5T by rated power (130 W for a comparable 2200Kv 540 motor vs 115 W)."
+    "notes": "Vintage Mini class motor (18R). RPM is 2200 Kv at 7.8 V under race load. Torque is scaled from the 21.5T by rated power (130 W for a comparable 2200Kv 540 motor vs 115 W).",
+    "touring_fdr": 4.0,
+    "formula_fdr": 3.1
   },
   "bl_21_5t": {
     "id": "bl_21_5t",
@@ -34,12 +38,14 @@
     "no_load_rpm": 15990.0,
     "stall_torque_nm": 0.165,
     "max_torque_nm": 0.145,
-    "brake_torque_nm": 0.180,
+    "brake_torque_nm": 0.18,
     "default_drag_brake": 0.12,
     "default_punch": 0.92,
-    "rotor_inertia": 0.0000050,
+    "rotor_inertia": 0.000005,
     "sound_pitch_base": 1.0,
-    "notes": "Standard club M-chassis brushless spec. Strong corner-exit torque and crisp ESC drag brake. RPM is 2050 Kv (Hobbywing Justock G2.1 21.5T fixed timing) at 7.8 V under race load."
+    "notes": "Standard club M-chassis brushless spec. Strong corner-exit torque and crisp ESC drag brake. RPM is 2050 Kv (Hobbywing Justock G2.1 21.5T fixed timing) at 7.8 V under race load.",
+    "touring_fdr": 3.65,
+    "formula_fdr": 2.9
   },
   "bl_17_5t": {
     "id": "bl_17_5t",
@@ -48,11 +54,29 @@
     "no_load_rpm": 21800.0,
     "stall_torque_nm": 0.235,
     "max_torque_nm": 0.205,
-    "brake_torque_nm": 0.220,
+    "brake_torque_nm": 0.22,
     "default_drag_brake": 0.15,
     "default_punch": 0.95,
     "rotor_inertia": 0.0000055,
     "sound_pitch_base": 1.18,
-    "notes": "High-power FWD class. Easily induces exit wheelspin and on-power push without smooth trigger control and heavy diff oil."
+    "notes": "High-power FWD class. Easily induces exit wheelspin and on-power push without smooth trigger control and heavy diff oil.",
+    "touring_fdr": 4.6,
+    "formula_fdr": 3.6
+  },
+  "bl_25_5t": {
+    "id": "bl_25_5t",
+    "short": "25.5T",
+    "name": "25.5T Brushless (Blinky / F1 Spec)",
+    "no_load_rpm": 12480.0,
+    "stall_torque_nm": 0.155,
+    "max_torque_nm": 0.136,
+    "brake_torque_nm": 0.18,
+    "default_drag_brake": 0.12,
+    "default_punch": 0.92,
+    "rotor_inertia": 0.000005,
+    "sound_pitch_base": 0.92,
+    "touring_fdr": 3.0,
+    "formula_fdr": 2.4,
+    "notes": "CARCAR Formula 1 motor. RPM is 1600 Kv (Hobbywing Justock G2.1 25.5T) at 7.8 V. Torque is an estimate from the 21.5T and the winding resistance. 2.4:1 is Reedy's starting ratio for 25.5T F1."
   }
 }
