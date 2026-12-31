@@ -34,12 +34,6 @@ def step(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def carpet():  # Needle-punch fibre; the game multiplies this by the surface colour, 0.5 being neutral
-    fibre = 0.6 * noise(512, 512, 0.6, 20) + 0.5 * noise(512, 512, 1.0, 12, stretch=(1.0, 3.0)) + 0.25 * noise(512, 512, 2.0, 3, 20)
-    lint = step(3.0, 4.2, noise(512, 512, 0.8, 30)) * 0.25
-    save("carpet", 0.5 + 0.105 * fibre + lint)
-
-
 def grime():  # Large-scale wear: dusty patches, scuffs and tire marks
     n = 0.03 * noise(512, 512, 2.6, 1, 60)
     img = Image.new("L", (1536, 1536), 0)
@@ -244,22 +238,6 @@ def tarp():  # Woven plastic sheet, creased from being folded: slopes in red and
     save("tarp", np.dstack([0.5 + gx / 1.6, 0.5 + gy / 1.6, shade]))
 
 
-def floor():  # Hall concrete with the club's worn green paint, 8 m per tile
-    n = 1024
-    y, x = np.mgrid[0:n, 0:n] / n
-    img = np.array([0.56, 0.555, 0.525]) * (1 + 0.05 * noise(n, n, 2.2, 1) + 0.035 * noise(n, n, 0.9, 30))[..., None]
-    img *= (1 - 0.20 * step(1.0, 2.6, noise(n, n, 2.4, 2, 40)))[..., None]  # Old spills
-    crack = np.abs(noise(n, n, 3.0, 2, 90))
-    img *= (1 - 0.35 * (1 - step(0.0, 0.012, crack)) * step(0.4, 1.0, noise(n, n, 2.6, 1, 6)))[..., None]
-    lane = step(0.10, 0.103, y) * (1 - step(0.247, 0.25, y)) + step(0.60, 0.603, x) * (1 - step(0.697, 0.70, x))
-    worn = step(-0.9, 0.5, noise(n, n, 1.7, 3) + 0.25 * noise(n, n, 0.8, 40))
-    img = mix(img, np.array([0.19, 0.37, 0.30]), np.clip(lane, 0, 1) * worn * 0.80)
-    img *= (1 + 0.03 * noise(n, n, 1.2, 60))[..., None]
-    seam = np.minimum(np.minimum(x % 0.5, 0.5 - x % 0.5), np.minimum(y % 0.5, 0.5 - y % 0.5))
-    img *= (0.45 + 0.55 * step(0.0008, 0.0022, seam))[..., None]
-    save("floor", img)
-
-
 def ceiling():
     save("ceiling", np.clip(0.22 + 0.06 * noise(256, 256, 0.7, 10) + 0.03 * noise(256, 256, 2.4, 1), 0.05, 1) * np.ones((256, 256)))
 
@@ -400,7 +378,7 @@ def signs():  # Left: shields and horseshoe painted on the wall. Right: timing s
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     chosen = sys.argv[1:]  # Names to paint; all of them without any
-    for make in (carpet, grime, wall, pipes, tarp, floor, ceiling, windows, mural, flags, signs):
+    for make in (grime, wall, pipes, tarp, ceiling, windows, mural, flags, signs):
         if not chosen or make.__name__ in chosen:
             make()
     for seed, make in ((103, fibre), (104, boards), (105, props), (106, muddy)):  # Each with its own numbers, so one can be repainted alone

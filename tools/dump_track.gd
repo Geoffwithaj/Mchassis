@@ -6,7 +6,7 @@ extends SceneTree
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var track: TrackData = TrackData.create_preset(args[0])
-	var out := {"half": [track.half_width + 0.2, track.half_depth + 0.2], "walls": [], "line": _points(track.driving_line), "tubes": TrackBuilder.TUBE_ROWS, "tube_y": 4.5}
+	var out := {"half": [track.half_width + 0.2, track.half_depth + 0.2], "walls": [], "line": _points(track.driving_line), "tubes": TrackBuilder.tubes_for(track), "tube_y": 4.5}
 	for strip in track.barrier_strips:
 		out["walls"].append(_points(strip))
 	var edge: Array = track.get_outer_perimeter_points()

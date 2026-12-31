@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Makes the pictures of the outdoor tracks from Poly Haven scans and photos (all CC0, see assets/track/SOURCES.md).
+"""Makes the photographic pictures of the tracks from Poly Haven scans and photos (all CC0, see assets/track/SOURCES.md).
 
-    python3 tools/make_outdoor_photos.py <folder> [trees] [sky] [ground]
+    python3 tools/make_outdoor_photos.py <folder> [trees] [sky] [ground] [asphalt] [kerb] [floor]
 
 The folder holds the downloads: tree_0.png to tree_11.png and turf.png from tools/render_trees.gd, alps_field.jpg (the tone-mapped
 panorama) and the 2k colour maps of the four grounds. Needs numpy, scipy and Pillow.
@@ -68,7 +68,7 @@ def trees(src: Path) -> None:
         weight += a * share * 0.05
     colour /= np.maximum(weight, 1e-5)[..., None]
     grey = colour @ np.array([0.3, 0.55, 0.15], np.float32)
-    long = np.clip(0.30 + grey * 0.75, 0, 1)[..., None] * (np.array([0.70, 0.80, 0.42], np.float32) + 0.35 * (colour - grey[..., None]))
+    long = np.clip(0.42 + grey * 0.55, 0, 1)[..., None] * (np.array([0.62, 0.80, 0.34], np.float32) + 0.30 * (colour - grey[..., None]))
     colour[:, 1792:] = long[:, 1792:] * 1.25  # The grass comes out grey, with black tips
     colour = (grey[..., None] + (colour - grey[..., None]) * 0.8) * np.array([0.80, 0.76, 0.78], np.float32)  # Down to the tones of the painted hills
     out = np.dstack([np.clip(colour, 0, 1), np.clip(alpha * np.where(np.arange(SHEET[0]) >= 1792, 2.2, 1.35)[None, :], 0, 1)])
@@ -129,7 +129,58 @@ def ground(src: Path) -> None:
     Image.fromarray((np.dstack(out) * 255 + 0.5).astype(np.uint8)).save(OUT / "ground.png", optimize=True)
 
 
+def _even(path: Path, broad: float) -> np.ndarray:
+    a = np.asarray(Image.open(path).convert("RGB"), np.float32) @ np.array([0.3, 0.55, 0.15], np.float32)
+    a = a - ndimage.gaussian_filter(a, broad, mode="wrap") * 0.9
+    return (a - a.mean()) / a.std()
+
+
+def _save(name: str, a: np.ndarray) -> None:
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / (name + ".png"), optimize=True)
+
+
+def asphalt(src: Path) -> None:
+    """Brightness of tarmac, 0.5 being neutral. 1.5 m per tile."""
+    a = _even(src / "asphalt_pit_lane_2k.jpg", 120)
+    a = a.reshape(1024, 2, 1024, 2).mean(axis=(1, 3))
+    a /= a.std()
+    _save("asphalt", 0.5 + a * 0.105 / (1 + np.abs(a) * 0.10))
+
+
+def kerb(src: Path) -> None:
+    """Paint on concrete, worn and rubbered by tires. Multiplied by the colour of the paint. 1 m per tile."""
+    n = 512
+    rng = np.random.default_rng(5)
+    soft = lambda s: (lambda x: x / x.std())(ndimage.gaussian_filter(rng.standard_normal((n, n)), s, mode="wrap"))
+    a = _even(src / "white_plaster_02_1k.jpg", 90).reshape(n, 2, n, 2).mean(axis=(1, 3))
+    img = 0.90 + 0.045 * a / a.std() + 0.02 * soft(30)
+    img -= 0.30 * np.clip((soft((1.2, 26)) - 1.0) * 0.8, 0, 1) * np.clip(soft(24) + 0.6, 0, 1)
+    img -= 0.30 * np.clip((soft((26, 1.2)) - 1.1) * 0.8, 0, 1) * np.clip(soft(24) + 0.4, 0, 1)
+    chips = np.clip((soft(2.2) + 0.5 * soft(12) - 2.5) * 3, 0, 1)
+    _save("kerb", img * (1 - 0.5 * chips))
+
+
+def floor(src: Path) -> None:
+    """Hall concrete with the club's worn green paint, 8 m per tile."""
+    n = 2048
+    concrete = _even(src / "concrete_floor_worn_02_2k.jpg", 260)
+    concrete = np.tile(concrete.reshape(n // 2, 2, n // 2, 2).mean(axis=(1, 3)), (2, 2))
+    old = np.asarray(Image.open(src / "worn_concrete_floor_2k.jpg").convert("RGB"), np.float32) / 255
+    left = np.clip((old[..., 1] - old[..., 0] + 0.03) / 0.07, 0, 1)  # Where that floor has kept its green
+    shade = old @ np.array([0.3, 0.55, 0.15], np.float32)
+    rng = np.random.default_rng(9)
+    soft = lambda s: (lambda x: x / x.std())(ndimage.gaussian_filter(rng.standard_normal((n, n)), s, mode="wrap"))
+    y, x = np.mgrid[0:n, 0:n] / n
+    img = np.array([0.56, 0.555, 0.525]) * (1 + 0.075 * concrete + 0.045 * soft(60) - 0.10 * np.clip(soft(45) - 1.2, 0, 1))[..., None]
+    lane = ((y > 0.10) & (y < 0.25)) | ((x > 0.60) & (x < 0.70))
+    paint = np.where(lane, np.clip(left + 0.35, 0, 1) * 0.86, left * np.clip(soft(80) - 0.7, 0, 1) * 0.6)[..., None]
+    img = img * (1 - paint) + np.array([0.20, 0.36, 0.29]) * (0.86 + 0.9 * (shade - shade.mean()))[..., None] * paint
+    seam = np.minimum(np.minimum(x % 0.5, 0.5 - x % 0.5), np.minimum(y % 0.5, 0.5 - y % 0.5))
+    img *= (0.42 + 0.58 * np.clip((seam - 0.0005) / 0.0012, 0, 1) - 0.10 * np.exp(-seam / 0.004))[..., None]
+    _save("floor", img)
+
+
 if __name__ == "__main__":
-    wanted = sys.argv[2:] or ["trees", "sky", "ground"]
+    wanted = sys.argv[2:] or ["trees", "sky", "ground", "asphalt", "kerb", "floor"]
     for name in wanted:
-        {"trees": trees, "sky": sky, "ground": ground}[name](Path(sys.argv[1]))
+        {"trees": trees, "sky": sky, "ground": ground, "asphalt": asphalt, "kerb": kerb, "floor": floor}[name](Path(sys.argv[1]))

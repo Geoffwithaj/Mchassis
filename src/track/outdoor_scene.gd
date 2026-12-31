@@ -14,13 +14,15 @@ const TREE_KINDS: Array = [ # Place on the sheet (see tools/make_outdoor_photos.
 ]
 const GROUND_SHADER := preload("res://src/render/ground.gdshader")
 const FOLIAGE_SHADER := preload("res://src/render/foliage.gdshader")
-const REACH := 52.0       # Distance to the painted horizon (m)
+const REACH := 52.0       # Distance to the painted horizon (m), more round a large track
+const EYE := 1.5          # The picture was made to be seen from here
 const SKY_HEIGHT := 25.0  # Of the picture. Above that its top edge is drawn out
 const FOOT_LINE := -0.6
 const NAVY := Color(0.10, 0.20, 0.36)
 const ORANGE := Color(1.0, 0.45, 0.10)
 const WHITE := Color(0.93, 0.93, 0.91)
 
+var _reach: float = REACH
 var _track: TrackData
 var _root: Node3D
 var _parts: VenueMesh     # Plain painted things
@@ -36,6 +38,7 @@ func build(track: TrackData, root: Node3D, parts: VenueMesh, props: VenueMesh, s
 	_props = props
 	_shadows = shadows
 	_rng.seed = 11
+	_reach = maxf(REACH, track.half_width + 45.0)
 	_add_ground(surface)
 	_add_sky()
 	_add_fence()
@@ -69,7 +72,7 @@ func _add_ground(surface: Dictionary) -> void:
 	for z in zs:
 		for x in xs:
 			var p := Vector2(x, z)
-			var haze: float = 0.95 * smoothstep(12.0, REACH, p.length())
+			var haze: float = 0.95 * smoothstep(0.23, 1.0, p.length() / _reach)
 			mesh.point(Vector3(x, level, z), _light(Vector3.UP), _grass_at(p), 0.0, haze, Vector2.ZERO)
 	for j in range(zs.size() - 1):
 		for i in range(xs.size() - 1):
@@ -119,12 +122,13 @@ func _grass_at(p: Vector2) -> float:
 	return minf(grass, lerpf(0.35, 1.0, smoothstep(-1.0, 1.4, stand)))
 
 
-static func _steps_out(from: float, to: float) -> Array:
+func _steps_out(from: float, to: float) -> Array:
 	var out: Array = []
-	for i in range(18):
-		out.append(lerpf(from, to, i / 17.0))
+	var inside: int = 17 if _track.has_relief else ceili((to - from) / 3.0)
+	for i in range(inside + 1):
+		out.append(lerpf(from, to, float(i) / inside))
 	var step: float = 0.7
-	while out[-1] < REACH:
+	while out[-1] < _reach:
 		out.append(out[-1] + step)
 		out.push_front(out[0] - step)
 		step *= 1.22
@@ -186,9 +190,9 @@ func _add_sky() -> void:
 		for ring in range(3): # Wall, then a lid that closes in the colour of its top edge
 			for i in range(sides + 1):
 				var a: float = PI * (float(i) / sides + half)
-				var r: float = REACH * [1.0, 1.0, 0.0][ring]
+				var r: float = _reach * [1.0, 1.0, 0.0][ring]
 				st.set_uv(Vector2(clampf(float(i) / sides, 0.0002, 0.9998), half * 0.5 + [0.499, 0.001, 0.001][ring]))
-				st.add_vertex(Vector3(cos(a) * r, [FOOT_LINE, SKY_HEIGHT, SKY_HEIGHT + 20.0][ring], sin(a) * r))
+				st.add_vertex(Vector3(cos(a) * r, EYE + ([FOOT_LINE, SKY_HEIGHT, SKY_HEIGHT + 20.0][ring] - EYE) * _reach / REACH, sin(a) * r))
 		for ring in range(2):
 			for i in range(sides):
 				var a: int = (half * 3 + ring) * (sides + 1) + i
@@ -218,7 +222,7 @@ func _add_trees() -> void:
 		if cards.size() >= 78:
 			break
 		var a: float = _rng.randf() * TAU
-		var middle := Vector2(cos(a), sin(a)) * _rng.randf_range(21.0, 44.0)
+		var middle := Vector2(cos(a), sin(a)) * _rng.randf_range(21.0, 44.0) * _reach / REACH
 		var firs: bool = _rng.randf() < 0.72
 		for _k in range(_rng.randi_range(3, 9) if firs else _rng.randi_range(1, 3)):
 			var p: Vector2 = middle + Vector2(_rng.randfn(), _rng.randfn()) * 2.4
@@ -231,7 +235,7 @@ func _add_trees() -> void:
 				continue
 			spots.append(Vector3(p.x, p.y, room))
 			cards.append([p, tall, kind, _rng.randf_range(0.82, 1.08), _rng.randf() < 0.5])
-			if p.length() < 34.0: # Further off, shade does not show
+			if p.length() < _reach * 0.65: # Further off, shade does not show
 				var spread: float = room * 2.0
 				_shadows.shadow_rect(Vector3(p.x - spread * 0.6, 0.004, p.y - spread * 0.6), Vector2(spread, spread), spread * 0.8, 0.75)
 	cards.sort_custom(func(a, b): return a[0].length() < b[0].length()) # Nearest first, so trees hidden behind others are not painted
@@ -259,6 +263,14 @@ func _add_long_grass(st: SurfaceTool) -> void:
 				var clear: bool = _track.get_edge_distance(p) < -0.08 or _grows_at(p)
 				if clear:
 					_add_tuft(st, p, _rng.randf_range(0.05, 0.10), _track.get_drawn_height(p))
+	else: # Beside the tarmac
+		var line: Array = Array(_track.centre_line)
+		var sides: PackedVector2Array = VenueMesh.mitres(line, true)
+		for _i in range(260):
+			var k: int = _rng.randi() % line.size()
+			var way: float = -1.0 if _rng.randf() < 0.5 else 1.0
+			var off: float = _track.lane_half_width + TrackData.KERB_WIDTH + 0.10 + absf(_rng.randfn()) * 0.25
+			_add_tuft(st, line[k].lerp(line[(k + 1) % line.size()], _rng.randf()) + sides[k] * way * off, _rng.randf_range(0.05, 0.10), 0.0)
 	var x: float = _track.half_width + 1.9
 	var z: float = _track.half_depth + 1.7
 	for _i in range(90):
@@ -281,11 +293,11 @@ func _grows_at(p: Vector2) -> bool:
 
 
 func _add_tuft(st: SurfaceTool, p: Vector2, tall: float, y: float) -> void:
-	_add_card(st, p, tall, _rng.randi_range(8, 11), _rng.randf_range(0.62, 0.88), _rng.randf() < 0.5, y - 0.008)
+	_add_card(st, p, tall, _rng.randi_range(8, 11), _rng.randf_range(0.85, 1.10), _rng.randf() < 0.5, y - 0.008)
 
 
 func _is_free(p: Vector2, room: float) -> bool:
-	if p.length() > REACH - 4.0:
+	if p.length() > _reach - 4.0:
 		return false
 	if absf(p.x) < _track.half_width + 5.0 + room and absf(p.y) < _track.half_depth + 4.0 + room:
 		return false

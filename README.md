@@ -72,9 +72,9 @@ On a phone or tablet, slide the left thumb to steer and the right thumb up for t
 ## Adding a CARCAR Layout
 Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
 
-The pictures in `assets/track` (carpet, pipes, walls, mural, pit gear) are our own, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow; add names to repaint only those). The carpets of the CARCAR layouts (`floor_carcar_*.png`: rubbered line, seams, dust, and the light with the shade along the walls) come from `python3 tools/bake_carpet.py <godot> carcar_a ...` (also needs scipy); run it again after changing a layout or its driving line.
+Most pictures in `assets/track` (carpet pile, pipes, walls, mural, pit gear) are our own, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow; add names to repaint only those). The carpets of the CARCAR layouts and the plain hall (`floor_carcar_*.png`: rubbered line, seams, dust, and the light with the shade along the walls) come from `python3 tools/bake_carpet.py <godot> carcar_a ...` (also needs scipy); run it again after changing a layout or its driving line.
 
-The outdoor ones (`ground.png`, `sky.png`, `trees.png`) are made from CC0 scans and photos by [Poly Haven](https://polyhaven.com), listed with their authors in `assets/track/SOURCES.md`. `tools/render_trees.gd` and `tools/make_outdoor_photos.py` make them again from the downloads.
+`ground.png`, `sky.png`, `trees.png`, `asphalt.png`, `kerb.png` and `floor.png` are made from CC0 scans and photos by [Poly Haven](https://polyhaven.com), listed with their authors in `assets/track/SOURCES.md`. `tools/render_trees.gd` and `tools/make_outdoor_photos.py` make them again from the downloads.
 
 The sounds in `assets/sound` are made by `tools/make_sounds.py`; the two backgrounds use CC0 recordings, listed in `assets/sound/SOURCES.md`. `src/audio/car_sound.gd` plays them from the car's real motor speed, throttle, tire slip and knocks. Car and surroundings have their own volume at the end of the Pit Setup sheet, where the telemetry details can also be switched on or off (off to begin with on phones).
 

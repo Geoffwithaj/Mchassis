@@ -16,7 +16,7 @@ const SHADOW_SHADER := preload("res://src/render/soft_shadow.gdshader")
 
 const WALL_H := 4.6
 const TUBE_ROWS: Array = [-7.5, -2.5, 2.2, 6.4]
-const HALL_TUBE_ROWS: Array = [-11.0, -5.5, 0.0, 5.5, 11.0]
+const HALL_TUBE_ROWS: Array = [-9.6, -3.2, 3.2, 9.6]
 const PIPE_H := 0.085
 const PIPE_TILE := 1.5  # Metres of pipe in the pipe texture
 const CURB_TILE := 0.8  # Four red and four white blocks
@@ -45,6 +45,11 @@ func update_detail(camera: Camera3D) -> void:
 		_gear.update(camera)
 
 
+## Where the ceiling lights hang. None outdoors.
+static func tubes_for(track: TrackData) -> Array:
+	return TUBE_ROWS if track.has_club_props else ([] if track.has_grass or track.has_relief else HALL_TUBE_ROWS)
+
+
 func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	if _track_root != null:
 		_track_root.queue_free()
@@ -59,7 +64,8 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	_parts.clear()
 	_ceiling_parts.clear()
 	_stand_parts.clear()
-	_tubes = TUBE_ROWS if track.has_club_props else ([] if track.has_grass or track.has_relief else HALL_TUBE_ROWS)
+	_tubes = tubes_for(track)
+	var in_hall: bool = not _tubes.is_empty()
 	_shadows = VenueMesh.new()
 
 	var stripe: Color = _color(surface_data.get("stripe_color", [0.92, 0.92, 0.94]))
@@ -78,16 +84,13 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 
 	if track.has_club_props:
 		_add_carcar_hall(track)
-	elif not track.has_relief and not track.has_grass:
+	elif in_hall:
 		_add_plain_hall(track)
-		var apron := Vector2(track.half_width + 13.0, track.half_depth + 13.0)
-		_part("grime").quad(Vector3(-apron.x, -0.015, -apron.y), Vector3(apron.x * 2.0, 0, 0), Vector3(0, 0, apron.y * 2.0), Vector3.UP,
-			_color(surface_data.get("infield_color", [0.16, 0.18, 0.22])) * 1.9, Rect2(Vector2.ZERO, apron / 4.0))
 	_add_stand(track)
 
 	var cuts: Array = OutdoorScene.cuts_for(track) if track.has_relief or track.has_grass else []
 	for key in _parts:
-		_parts[key].commit(_track_root, _material(key, track.has_club_props), track.has_club_props, cuts)
+		_parts[key].commit(_track_root, _material(key, in_hall), in_hall, cuts)
 	for key in _stand_parts:
 		_stand_parts[key].commit(_stand_node, _material(key))
 	if _ceiling_node != null:
@@ -131,7 +134,7 @@ func _material(texture: String, in_hall: bool = false) -> ShaderMaterial:
 
 func _light_by_tubes(mat: ShaderMaterial, shader: Shader) -> void:
 	mat.shader = shader
-	mat.set_shader_parameter("tube_rows", Vector4(TUBE_ROWS[0], TUBE_ROWS[1], TUBE_ROWS[2], TUBE_ROWS[3]))
+	mat.set_shader_parameter("tube_rows", Vector4(_tubes[0], _tubes[1], _tubes[2], _tubes[3]))
 
 
 static func _color(a: Array) -> Color:
@@ -150,13 +153,12 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 		_add_lane(track, mesh, surface_data)
 		OutdoorScene.new().build(track, _track_root, _part(), _part("props"), _shadows, surface_data)
 	elif track.lane_half_width > 0.0: # Bare floor shows either side of the carpet lane
-		_part("floor").quad(Vector3(-half.x, -0.004, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP, Color(0.62, 0.62, 0.60), Rect2(Vector2.ZERO, half / 4.0))
 		mesh.ribbon(Array(track.centre_line), -track.lane_half_width, track.lane_half_width, 0.0, _color(surface_data.get("surface_color", [0.11, 0.12, 0.14])))
 	else:
 		mesh.quad(Vector3(-half.x, 0, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP,
-			_color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.6 if track.has_club_props else 0.0), Rect2(-half, half * 2.0))
+			_color(surface_data.get("surface_color", [0.11, 0.12, 0.14])).lerp(Color(0.115, 0.115, 0.115), 0.6), Rect2(-half, half * 2.0))
 	var mat := ShaderMaterial.new()
-	if track.has_club_props:
+	if not _tubes.is_empty():
 		_light_by_tubes(mat, CARPET_SHADER)
 		mat.set_shader_parameter("layout", load(TEXTURES % ("floor_" + track.track_id)))
 		mat.set_shader_parameter("fibre", load(TEXTURES % "fibre"))
@@ -167,21 +169,16 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 		mesh.commit(_track_root, mat)
 		return
 	mat.shader = SURFACE_SHADER
-	mat.set_shader_parameter("grain", load(TEXTURES % "carpet"))
-	mat.set_shader_parameter("wear", load(TEXTURES % "grime"))
+	mat.set_shader_parameter("grain", load(TEXTURES % "asphalt"))
 	mat.set_shader_parameter("line", _draw_wear(track, half))
 	mat.set_shader_parameter("half_size", half)
-	if surface_data.get("id", "") == "outdoor_asphalt":
-		mat.set_shader_parameter("grain_size", 1.6)
-		mat.set_shader_parameter("line_amount", 0.22)
-	else:
-		mat.set_shader_parameter("roll_width", 1.83)
 	mesh.commit(_track_root, mat)
 
 
-## Map of how much each spot is driven on: white along the racing line, black away from it.
+## Map of the whole track. Red is how much each spot is driven on, from full along the racing line to none away from it.
+## Green is worn patches, 0.5 being neutral.
 func _draw_wear(track: TrackData, half: Vector2) -> ImageTexture:
-	const SIZE := Vector2i(256, 128)
+	const SIZE := Vector2i(512, 256)
 	var amount := PackedByteArray()
 	amount.resize(SIZE.x * SIZE.y)
 	var cell: Vector2 = half * 2.0 / Vector2(SIZE)
@@ -199,7 +196,21 @@ func _draw_wear(track: TrackData, half: Vector2) -> ImageTexture:
 					var v: int = int(255.0 * (1.0 - smoothstep(0.08, 0.75, away)))
 					if v > amount[y * SIZE.x + x]:
 						amount[y * SIZE.x + x] = v
-	return ImageTexture.create_from_image(Image.create_from_data(SIZE.x, SIZE.y, false, Image.FORMAT_L8, amount))
+	var patches: Image = (load(TEXTURES % "grime") as Texture2D).get_image()
+	if patches.is_compressed():
+		patches.decompress()
+	patches.clear_mipmaps()
+	patches.convert(Image.FORMAT_L8)
+	var tile := Vector2i((Vector2(9.0, 9.0) / cell).round()) # They repeat every 9 m
+	patches.resize(tile.x, tile.y, Image.INTERPOLATE_LANCZOS)
+	var patch: PackedByteArray = patches.get_data()
+	var map := PackedByteArray()
+	map.resize(SIZE.x * SIZE.y * 2)
+	for y in range(SIZE.y):
+		for x in range(SIZE.x):
+			map[(y * SIZE.x + x) * 2] = amount[y * SIZE.x + x]
+			map[(y * SIZE.x + x) * 2 + 1] = patch[(y % tile.y) * tile.x + x % tile.x]
+	return ImageTexture.create_from_image(Image.create_from_data(SIZE.x, SIZE.y, false, Image.FORMAT_RG8, map))
 
 
 ## Asphalt with white edge lines and kerbs, laid over the grass.
@@ -208,22 +219,46 @@ func _add_lane(track: TrackData, mesh: VenueMesh, surface_data: Dictionary) -> v
 	var w: float = track.lane_half_width
 	mesh.ribbon(line, -w, w, 0.0, _color(surface_data.get("surface_color", [0.22, 0.23, 0.24])))
 	for way in [-1.0, 1.0]:
-		_part().ribbon(line, way * (w - 0.09), way * (w - 0.02), 0.003, Color(0.86, 0.86, 0.84))
-		_part().ribbon(line, way * w, way * (w + TrackData.KERB_WIDTH), 0.004, Color(0.80, 0.14, 0.12),
+		_part("kerb").ribbon(line, way * (w - 0.09), way * (w - 0.02), 0.003, Color(0.88, 0.88, 0.86))
+		_part("kerb").ribbon(line, way * w, way * (w + TrackData.KERB_WIDTH), 0.004, Color(0.80, 0.14, 0.12),
 			track.kerbs[0 if way < 0.0 else 1], Color(0.92, 0.92, 0.90))
 
 
-## Plain walls round the carpet, clear of the drivers' stand.
+## A hired sports hall: painted block walls with a stripe, club banners, pit tables and rows of tube lights.
 func _add_plain_hall(track: TrackData) -> void:
 	var x: float = track.half_width + 2.0
-	var z0: float = -track.half_depth - 2.0
-	var z1: float = track.half_depth + 5.0
-	var cream := Color(0.80, 0.80, 0.77)
-	var up := Vector3(0, WALL_H, 0)
-	_part("wall").quad(Vector3(-x, 0, z0), Vector3(x * 2.0, 0, 0), up, Vector3.BACK, cream, Rect2(0, 0, x / 3.5, 0.65))
-	_part("wall").quad(Vector3(-x, 0, z1), Vector3(x * 2.0, 0, 0), up, Vector3.FORWARD, cream, Rect2(0, 0, x / 3.5, 0.65))
-	for way in [-1.0, 1.0]:
-		_part("wall").quad(Vector3(x * way, 0, z0), Vector3(0, 0, z1 - z0), up, Vector3(-way, 0, 0), cream, Rect2(0, 0, (z1 - z0) / 7.0, 0.65))
+	var far_z: float = -track.half_depth - 4.8
+	var near_z: float = track.half_depth + 2.9
+	var d: float = near_z - far_z
+	var across := Vector3(x * 2.0, 0, 0)
+	var deep := Vector3(0, 0, d)
+	var up := Vector3(0, WALL_H - 1.2, 0)
+	var cream := Color(0.88, 0.86, 0.80) * 1.07
+	var low := Color(0.30, 0.38, 0.50) # Hard-wearing paint up to shoulder height
+	_part("floor").quad(Vector3(-x, -0.015, far_z), across, deep, Vector3.UP, Color.WHITE, Rect2(0, 0, x / 4.0, d / 8.0))
+	for wall in [[Vector3(-x, 0, far_z), across, Vector3.BACK], [Vector3(-x, 0, near_z), across, Vector3.FORWARD], [Vector3(-x, 0, far_z), deep, Vector3.RIGHT], [Vector3(x, 0, far_z), deep, Vector3.LEFT]]:
+		var long: float = wall[1].length()
+		_part("wall").quad(wall[0], wall[1], Vector3(0, 1.2, 0), wall[2], low, Rect2(0, 0, long / 7.0, 0.17))
+		_part("wall").quad(wall[0] + Vector3(0, 1.2, 0), wall[1], up, wall[2], cream, Rect2(0, 0.17, long / 7.0, 0.48))
+		var size: Vector3 = Vector3(absf(wall[1].x), 0, absf(wall[1].z)) + wall[2].abs() * 0.05
+		var mid: Vector3 = wall[0] + wall[1] * 0.5
+		_part().box(size + Vector3(0, 0.07, 0), mid + Vector3(0, 1.22, 0), Color(0.88, 0.45, 0.14))
+		_part().box(size + Vector3(0, 0.12, 0), mid + Vector3(0, 0.05, 0), Color(0.16, 0.16, 0.17))
+	for k in range(4): # Doors to the corridor, with a sign over them
+		_part("windows").quad(Vector3(-x + 5.0 + k * (x * 2.0 - 11.1) / 3.0, 0.0, far_z + 0.05), Vector3(1.1, 0, 0), Vector3(0, 2.72, 0), Vector3.BACK, Color.WHITE, Rect2(2.0 / 3.0, 1, 1.0 / 3.0, -1))
+	_add_door(x, near_z - 2.0)
+
+	var cloth: Array[Color] = [Color(0.12, 0.20, 0.42), Color(0.88, 0.40, 0.10), Color(0.86, 0.86, 0.84), Color(0.60, 0.10, 0.10)]
+	_part("props").strip = PitProps.FABRIC
+	for i in range(9): # Banners along the far wall and down both sides
+		var at_x: float = lerpf(-x + 2.6, x - 4.0, i / 8.0)
+		_part("props").quad(Vector3(at_x, 2.95, far_z + 0.04), Vector3(1.4, 0, 0), Vector3(0, 1.15, 0), Vector3.BACK, cloth[i % 4], Rect2(i * 0.3, 0, 1.4, 1))
+	for i in range(5):
+		for way in [-1.0, 1.0]:
+			_part("props").quad(Vector3(way * (x - 0.04), 2.75, lerpf(far_z + 2.5, near_z - 5.5, i / 4.0)), Vector3(0, 0, 1.4), Vector3(0, 1.15, 0), Vector3(-way, 0, 0), cloth[(i + 1) % 4], Rect2(i * 0.3, 0, 1.4, 1))
+	_part("props").strip = -1
+	_add_pits(track)
+	_add_ceiling(-x, x * 2.0, far_z, d)
 
 
 func _add_pipes(track: TrackData, stripe: Color) -> void:
@@ -237,14 +272,14 @@ func _add_pipes(track: TrackData, stripe: Color) -> void:
 	var step: float = 2.0 if ground == null else 0.8
 	for strip in track.barrier_strips:
 		var is_curb: bool = strip in track.curb_strips
-		var pts: Array = _spaced(strip if ground == null else _bent(strip, false), false, step)
+		var pts: Array = _spaced(strip if track.has_club_props else _bent(strip, false), false, step)
 		if is_curb and ground != null: # Tucked into the plain wall it joins, so no gap shows at the bend
 			pts.push_front(pts[0] + (pts[0] - pts[1]).normalized() * 0.02)
 			pts.append(pts[-1] + (pts[-1] - pts[-2]).normalized() * 0.02)
 		_part(("curb" if is_curb else "pipe") + mud).sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground, true)
 		if not track.has_club_props: # That carpet has its shade painted in
 			_shadows.shadow_line(pts, false, w, 0.10, 0.002)
-	var edge: Array = _spaced(track.get_outer_perimeter_points() if ground == null else _bent(track.get_outer_perimeter_points(), true), true, step)
+	var edge: Array = _spaced(track.get_outer_perimeter_points() if track.has_club_props else _bent(track.get_outer_perimeter_points(), true), true, step)
 	_part("pipe" + mud).sweep(edge, true, profile, stripe, PIPE_TILE, ground, true)
 	if not track.has_club_props:
 		_shadows.shadow_line(edge, true, w, 0.10, 0.002)
@@ -322,21 +357,18 @@ func _add_start_finish(track: TrackData, with_gantry: bool) -> void:
 	var length: float = a.distance_to(b)
 	var angle: float = atan2(b.x - a.x, b.y - a.y)
 	var basis := Basis(Vector3.UP, angle)
-	var red := Color(0.86, 0.16, 0.13)
 
 	# Checkered tape over the timing loop
 	var rows: int = roundi(length / 0.14)
 	for i in range(rows):
 		for k in range(2):
 			var white: bool = (i + k) % 2 == 0
-			var at: Vector3 = Vector3(mid.x, 0.002, mid.y) + basis * Vector3((k - 0.5) * 0.14, 0.0, (i + 0.5) / rows * length - length * 0.5)
+			var at: Vector3 = Vector3(mid.x, 0.0045, mid.y) + basis * Vector3((k - 0.5) * 0.14, 0.0, (i + 0.5) / rows * length - length * 0.5)
 			at.y += track.get_drawn_height(Vector2(at.x, at.z))
 			_part().box(Vector3(0.14, 0.002, length / rows), at, Color(0.90, 0.90, 0.88) if white else Color(0.07, 0.07, 0.08), angle)
 
 	if with_gantry:
-		for pt in [a, b]:
-			_part().box(Vector3(0.10, 0.72, 0.10), Vector3(pt.x, 0.36, pt.y), red)
-		_part().box(Vector3(0.12, 0.12, length + 0.12), Vector3(mid.x, 0.77, mid.y), Color(0.14, 0.16, 0.20), angle)
+		_add_gantry(Vector3(a.x, 0.0, a.y), Vector3(b.x, 0.0, b.y), basis)
 	else:
 		for pt in [a, b]: # Low cones on rubber feet keep the view from the stand clear
 			var foot := Vector3(pt.x, track.get_drawn_height(pt) + PIPE_H - 0.004, pt.y)
@@ -344,6 +376,38 @@ func _add_start_finish(track: TrackData, with_gantry: bool) -> void:
 			_part().turned(foot + Vector3(0, 0.018, 0), [[0.060, 0.0, 0.85], [0.045, 0.062, 1.0], [0.045, 0.063, 1.0]], Color(0.93, 0.33, 0.08), 16)
 			_part().turned(foot + Vector3(0, 0.080, 0), [[0.0455, 0.0, 1.0], [0.034, 0.045, 1.0], [0.034, 0.046, 1.0]], Color(0.90, 0.90, 0.88), 16)
 			_part().turned(foot + Vector3(0, 0.125, 0), [[0.0345, 0.0, 1.0], [0.015, 0.075, 1.0], [0.010, 0.082, 0.7]], Color(0.93, 0.33, 0.08), 16)
+
+
+## Aluminium truss over the start line with a cloth banner on both sides.
+func _add_gantry(a: Vector3, b: Vector3, across: Basis) -> void:
+	const TALL := 0.78
+	const WIDE := 0.055 # Half the width of the truss
+	var metal := Color(0.72, 0.73, 0.75)
+	var side: Vector3 = across * Vector3(WIDE, 0, 0)
+	var along: Vector3 = across * Vector3(0, 0, WIDE)
+	for foot in [a, b]:
+		_part().box(Vector3(0.30, 0.02, 0.30), foot + Vector3(0, 0.01, 0), Color(0.16, 0.16, 0.17), across.get_euler().y)
+		_shadows.shadow_rect(foot + Vector3(-0.05, 0.004, -0.05), Vector2(0.30, 0.30), 0.12)
+		for corner in [side + along, side - along, -side - along, -side + along]:
+			_part().beam(foot + corner, foot + corner + Vector3(0, TALL, 0.0001), 0.016, 0.016, metal)
+		for k in range(6):
+			var way: float = 1.0 if k % 2 == 0 else -1.0
+			for face in [side, -side]:
+				_part().beam(foot + face + along * way + Vector3(0, k * 0.13, 0), foot + face - along * way + Vector3(0, (k + 1) * 0.13, 0), 0.008, 0.008, metal * 0.9)
+	for face in [side, -side]:
+		for y in [TALL - 0.11, TALL]:
+			_part().beam(a + face + Vector3(0, y, 0), b + face + Vector3(0, y, 0), 0.016, 0.016, metal)
+	_part("props").strip = PitProps.FABRIC
+	for face in [side, -side]:
+		var from: Vector3 = a.lerp(b, 0.10) + face * 1.25 + Vector3(0, TALL - 0.19, 0)
+		var to: Vector3 = b.lerp(a, 0.10) + face * 1.25 + Vector3(0, TALL - 0.19, 0)
+		_part("props").quad(from, to - from, Vector3(0, 0.23, 0), face.normalized(), Color(0.13, 0.17, 0.27), Rect2(0, 0, 5, 1))
+		for row in range(2): # Checks at both ends
+			for k in range(8):
+				var at: float = k * 0.022 if k < 4 else 1.0 - (k - 3) * 0.022
+				_part("props").quad(from.lerp(to, at) + face * 0.02 + Vector3(0, row * 0.115, 0), (to - from) * 0.022, Vector3(0, 0.115, 0), face.normalized(),
+					Color(0.92, 0.92, 0.90) if (k + row) % 2 == 0 else Color(0.06, 0.06, 0.07))
+	_part("props").strip = -1
 
 
 # --- CARCAR hall ---
@@ -414,11 +478,15 @@ func _add_carcar_hall(track: TrackData) -> void:
 			_part("props").turned(at + Vector3(0, 0.014, 0), [[0.108, 0.0, 0.62], [0.100, 0.02, 0.85], [0.082, 0.12, 1.0], [0.036, 0.40, 1.0], [0.028, 0.445, 1.0], [0.020, 0.452, 0.7]], Color(1.0, 0.37, 0.08), 18)
 			_shadows.shadow_rect(at + Vector3(0, -0.012, 0), Vector2(0.24, 0.24), 0.14)
 
-	# Ceiling, hidden for the overhead camera
+	_add_ceiling(left_x, w, far_z, d)
+
+
+## Hidden for the overhead camera.
+func _add_ceiling(left_x: float, w: float, far_z: float, d: float) -> void:
 	_ceiling_node = Node3D.new()
 	_ceiling_node.name = "HallCeiling"
 	_track_root.add_child(_ceiling_node)
-	_part("ceiling", _ceiling_parts).quad(Vector3(left_x, WALL_H, far_z), across, deep, Vector3.DOWN, Color.WHITE, Rect2(0, 0, w / 3.0, d / 3.0))
+	_part("ceiling", _ceiling_parts).quad(Vector3(left_x, WALL_H, far_z), Vector3(w, 0, 0), Vector3(0, 0, d), Vector3.DOWN, Color.WHITE, Rect2(0, 0, w / 3.0, d / 3.0))
 	for z in _tubes:
 		_part("", _ceiling_parts).box(Vector3(w - 2.4, 0.05, 0.42), Vector3(left_x + w * 0.5, WALL_H - 0.03, z), Color(0.80, 0.80, 0.78), 0.0, 0.8)
 		for off in [-0.10, 0.10]:
@@ -488,11 +556,12 @@ func _place_pits(props: PitProps, pick: Callable, track: TrackData) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var places: Array = []
-	for i in range(-6, 6): # Two rows ahead of the stand and a few down the left side
+	var last: int = 6 if track.has_club_props else 7
+	for i in range(-last, last): # Two rows ahead of the stand and a few down the left side
 		places.append([Vector3(i * 2.25 + 1.1, 0, -track.half_depth - 1.2), 0.0])
 		if i % 3 != 0:
 			places.append([Vector3(i * 2.25 + 0.6, 0, -track.half_depth - 3.3), 0.0])
-	for z in [-3.4, -1.0, 1.4]:
+	for z in [-3.4, -1.0, 1.4] if track.has_club_props else []:
 		places.append([Vector3(-track.half_width - 2.4, 0, z), PI * 0.5])
 	for place in places:
 		var o: Vector3 = place[0]

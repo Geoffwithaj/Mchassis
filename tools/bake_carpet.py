@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Paints the carpet of a CARCAR layout: rubbered line, seams, dust, scuffs, and the light with the shade along the walls.
 Needs numpy, scipy and Pillow. Rerun when a layout or a driving line changes:
-  python3 tools/bake_carpet.py <godot> carcar_a carcar_b carcar_c carcar_d
+  python3 tools/bake_carpet.py <godot> carcar_a carcar_b carcar_c carcar_d flowing_carpet
 Red is how pale the carpet is (128 = as is), green how shiny, blue the light."""
 import json
 import os
@@ -28,14 +28,15 @@ def bake(godot, track):
         subprocess.run([godot, "--headless", "--path", os.path.join(HERE, ".."), "-s", "tools/dump_track.gd", "--", track, d + "/t.json"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with open(d + "/t.json") as f:
             data = json.load(f)
-    w, h = SIZE
     half = np.array(data["half"])
+    size = SIZE if half[0] < 15 else (3072, 1792)
+    w, h = size
     scale = np.array([w, h]) / (half * 2)
     px = lambda p: (np.asarray(p) + half) * scale
     z = (np.arange(h) + 0.5) / scale[1] - half[1]
     soft = lambda sigma, seed_shape=(h, w): (lambda n: n / n.std())(gaussian_filter(rng.standard_normal(seed_shape), sigma, mode="nearest"))
 
-    img = Image.new("L", SIZE, 0)
+    img = Image.new("L", size, 0)
     draw = ImageDraw.Draw(img)
     for wall in data["walls"]:
         draw.line([tuple(px(p)) for p in wall], fill=255, width=max(1, round(0.07 * scale[0])), joint="curve")
@@ -60,7 +61,7 @@ def bake(godot, track):
         off = drift / drift.std() * 0.17 + rng.normal(0, 0.10)
         for tire in (-0.082, 0.082):
             p = px(mid + side * (off + tire)[:, None])
-            layer = Image.new("L", SIZE, 0)
+            layer = Image.new("L", size, 0)
             pen = ImageDraw.Draw(layer)
             for k in range(0, len(s), 6):
                 pen.line([tuple(q) for q in p.take(range(k, k + 8), axis=0, mode="wrap")], fill=int(255 * work[k] * rng.uniform(0.5, 1.0)), width=2)
@@ -82,7 +83,7 @@ def bake(godot, track):
     tone += 0.09 * dust
     tone *= 1 - 0.42 * rubber * (1 + 0.07 * soft(2))
 
-    marks = Image.new("L", SIZE, 0)
+    marks = Image.new("L", size, 0)
     pen = ImageDraw.Draw(marks)
     for _ in range(300):  # Scuffs from slides and marshals' shoes
         k = rng.integers(len(s))

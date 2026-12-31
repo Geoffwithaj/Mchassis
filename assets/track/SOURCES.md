@@ -1,7 +1,7 @@
-# Sources of the outdoor pictures
+# Sources of the photographic pictures
 
 Everything else in this folder is painted by our own tools (`tools/make_track_textures.py`, `tools/bake_carpet.py`).
-These three are made from Poly Haven assets, all CC0 (public domain, https://polyhaven.com/license), with
+These are made from Poly Haven assets, all CC0 (public domain, https://polyhaven.com/license), with
 `tools/render_trees.gd` and `tools/make_outdoor_photos.py`.
 
 | Picture | Made from | Authors |
@@ -14,3 +14,6 @@ These three are made from Poly Haven assets, all CC0 (public domain, https://pol
 | `ground.png` | [dirt_floor](https://polyhaven.com/a/dirt_floor) | eye-candy.xyz |
 | `ground.png`, `trees.png` | [grass_medium_02](https://polyhaven.com/a/grass_medium_02) (lawn and long grass) | Rico Cilliers |
 | `trees.png` | [dandelion_01](https://polyhaven.com/a/dandelion_01) | Rob Tuytel, Rico Cilliers |
+| `asphalt.png` | [asphalt_pit_lane](https://polyhaven.com/a/asphalt_pit_lane) | Dimitrios Savva |
+| `kerb.png` | [white_plaster_02](https://polyhaven.com/a/white_plaster_02) | Rob Tuytel |
+| `floor.png` | [worn_concrete_floor](https://polyhaven.com/a/worn_concrete_floor), [concrete_floor_worn_02](https://polyhaven.com/a/concrete_floor_worn_02) | Dimitrios Savva |
