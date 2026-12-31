@@ -39,35 +39,6 @@ func light_at(p: Vector3, n: Vector3) -> float:
 	return 1.42 * l / (1.0 + 0.42 * l) # Rolls off near the tubes, as an eye or camera would
 
 
-## The ground of a dirt lot, one point per cell of its height map. Slopes are lit as if steeper, so they can be seen.
-func terrain(track: TrackData, dirt: Color, grass: Color) -> void:
-	var size: Vector2i = track.relief_size
-	var row: int = size.x
-	var first: int = _verts.size()
-	for iz in range(size.y):
-		for ix in range(row):
-			var at: int = iz * row + ix
-			var p: Vector2 = track.relief_origin + Vector2(ix, iz) * TrackData.RELIEF_CELL
-			var h: float = track.relief[at]
-			var dx: float = track.relief[mini(ix + 1, row - 1) + iz * row] - track.relief[maxi(ix - 1, 0) + iz * row]
-			var dz: float = track.relief[ix + mini(iz + 1, size.y - 1) * row] - track.relief[ix + maxi(iz - 1, 0) * row]
-			var n := Vector3(-dx * 4.5, TrackData.RELIEF_CELL * 2.0, -dz * 4.5).normalized()
-			var rough: float = track.rough[at]
-			var patch: float = 1.0 + 0.10 * sin(p.x * 0.9 + 2.0 * sin(p.y * 0.7)) * sin(p.y * 1.3 + p.x * 0.4)
-			var paint: Color = dirt.lerp(grass, rough) * (patch if rough > 0.5 else 1.0)
-			paint *= 1.0 - 0.16 * track.worn[at] # The line the cars wear in
-			paint = paint.lerp(Color(0.72, 0.58, 0.41), clamp((track.shape[at] - 0.10) * 3.2, 0.0, 0.75)) # Dry, pale crests
-			paint *= 1.0 + clamp(track.shape[at] * 2.2, -0.35, 0.0) # Damp, dark dips
-			_verts.append(Vector3(p.x, h, p.y))
-			_uvs.append(p)
-			paint *= pow(light_at(Vector3(p.x, h, p.y), n), 1.0 / 2.2) / 1.25
-			_colors.append(Color(paint.r, paint.g, paint.b))
-	for iz in range(size.y - 1):
-		for ix in range(row - 1):
-			var a: int = first + iz * row + ix
-			_indices.append_array([a, a + 1, a + row + 1, a, a + row + 1, a + row])
-
-
 ## Rectangle from corner o along du and dv, facing n. uv runs from its position to its end across the face.
 func quad(o: Vector3, du: Vector3, dv: Vector3, n: Vector3, color: Color, uv := Rect2(0, 0, 1, 1), glow: float = 0.0) -> void:
 	var nu: int = clampi(ceili(du.length() / LIGHT_STEP), 1, 40)
@@ -98,6 +69,80 @@ func box(size: Vector3, pos: Vector3, color: Color, yaw: float = 0.0, glow: floa
 				continue
 			var o: Vector3 = n * side * h.dot(n) - u * h.dot(u) - v * h.dot(v)
 			quad(pos + b * o, b * (u * size.dot(u)), b * (v * size.dot(v)), b * (n * side), color, Rect2(0, 0, 1, 1), glow)
+
+
+## Upright block whose top is a different size from its base, standing on `base`. The underside is left out.
+func taper(base: Vector3, bottom: Vector2, top: Vector2, height: float, color: Color, yaw: float = 0.0) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var ring: Array[Vector3] = []
+	for level in [[bottom * 0.5, 0.0], [top * 0.5, height]]:
+		for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			ring.append(base + b * Vector3(c.x * level[0].x, level[1], c.y * level[0].y))
+	for i in range(4):
+		var j: int = (i + 1) % 4
+		_face([ring[i], ring[j], ring[4 + j], ring[4 + i]], (ring[i] + ring[j]) * 0.5 - base, color)
+	_face([ring[4], ring[5], ring[6], ring[7]], Vector3.UP, color)
+
+
+## Straight board from a to b, `wide` across and `deep` upright.
+func beam(a: Vector3, b: Vector3, wide: float, deep: float, color: Color) -> void:
+	var along: Vector3 = (b - a).normalized()
+	var u: Vector3 = along.cross(Vector3.UP).normalized() * wide * 0.5
+	var v: Vector3 = u.normalized().cross(along) * deep * 0.5
+	var ring: Array = [u + v, v - u, -u - v, u - v]
+	for i in range(4):
+		var p: Vector3 = ring[i]
+		var q: Vector3 = ring[(i + 1) % 4]
+		_face([a + p, a + q, b + q, b + p], p + q, color)
+	for way in [-1.0, 1.0]:
+		var at: Vector3 = a if way < 0.0 else b
+		_face([at + ring[0], at + ring[1], at + ring[2], at + ring[3]], along * way, color)
+
+
+## A side view, as points of (along, height), given a width. Along runs to +Z before turning by yaw.
+func extrude(o: Vector3, yaw: float, outline: Array, width: float, color: Color) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	for way in [-1.0, 1.0]:
+		flat(o + b * Vector3(way * width * 0.5, 0, 0), b, outline, color, way)
+	var mid := Vector2.ZERO
+	for p in outline:
+		mid += p / outline.size()
+	for i in range(outline.size()):
+		var p: Vector2 = outline[i]
+		var q: Vector2 = outline[(i + 1) % outline.size()]
+		var out: Vector2 = (q - p).orthogonal()
+		if out.dot((p + q) * 0.5 - mid) < 0.0:
+			out = -out
+		_face([o + b * Vector3(-width * 0.5, p.y, p.x), o + b * Vector3(width * 0.5, p.y, p.x), o + b * Vector3(width * 0.5, q.y, q.x), o + b * Vector3(-width * 0.5, q.y, q.x)], b * Vector3(0, out.y, out.x), color)
+
+
+## Upright flat shape of (along, height) points, facing its own +X or -X. Must be convex.
+func flat(o: Vector3, b: Basis, outline: Array, color: Color, way: float) -> void:
+	var pts: Array[Vector3] = []
+	for p in outline:
+		pts.append(o + b * Vector3(0, p.y, p.x))
+	_face(pts, b * Vector3(way, 0, 0), color)
+
+
+## Round plate facing n.
+func disc(centre: Vector3, n: Vector3, radius: float, color: Color, sides: int = 14) -> void:
+	var u: Vector3 = n.cross(Vector3.UP).normalized()
+	var pts: Array[Vector3] = []
+	for i in range(sides):
+		pts.append(centre + (u * cos(TAU * i / sides) + Vector3.UP * sin(TAU * i / sides)) * radius)
+	_face(pts, n, color)
+
+
+## Convex flat shape whose front is the side that `facing` points to.
+func _face(pts: Array, facing: Vector3, color: Color) -> void:
+	var n: Vector3 = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+	var flip: bool = n.dot(facing) > 0.0 # Front faces are clockwise
+	n = n if flip else -n
+	var first: int = _verts.size()
+	for p in pts:
+		_point(p, n, color, Vector2.ZERO, 0.0)
+	for i in range(1, pts.size() - 1):
+		_tri(first, first + i, first + i + 1, flip)
 
 
 ## Cone or cylinder standing on its base, without the base.
@@ -281,6 +326,9 @@ func _point(p: Vector3, n: Vector3, color: Color, uv: Vector2, glow: float) -> v
 	_uvs.append(uv)
 	var l: float = glow if glow > 0.0 else light_at(p, n)
 	var c: Color = color * (pow(l, 1.0 / 2.2) / 1.25) # Display space, with a little headroom; see venue.gdshader
+	if tube_z.is_empty() and glow == 0.0: # Outdoors: blue sky in the shade, warm sun
+		var sun: float = smoothstep(0.62, 1.08, l)
+		c = Color(c.r * lerpf(0.90, 1.05, sun), c.g * lerpf(0.97, 1.0, sun), c.b * lerpf(1.10, 0.93, sun))
 	_colors.append(Color(c.r, c.g, c.b))
 
 

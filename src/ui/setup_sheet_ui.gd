@@ -29,7 +29,7 @@ const DIFF_OIL_OPTIONS: Array = [
 ## Quarters of the front tire sauced, from the inside edge
 const SAUCE_WIDTHS: Array[String] = ["None", "Inner 1/4", "Inner 1/2", "Inner 3/4", "Full"]
 
-const CHOICE_COLORS := {"normal": Color(0.15, 0.18, 0.24), "hover": Color(0.20, 0.25, 0.34), "pressed": Color(0.16, 0.36, 0.64)}
+const CHOICE_COLORS := {"normal": UiTheme.RAISED, "hover": UiTheme.LIFTED, "pressed": UiTheme.LINE}
 
 var _tracks: Array[Dictionary] = TrackData.list_tracks()
 var _cfg: ChassisConfig
@@ -94,7 +94,7 @@ func get_selected_track_id() -> String:
 func _build_shell() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.02, 0.03, 0.05, 0.68)
+	bg.color = Color(0.01, 0.03, 0.07, 0.62)
 	add_child(bg)
 
 	_panel = PanelContainer.new()
@@ -104,16 +104,7 @@ func _build_shell() -> void:
 	_panel.anchor_bottom = 0.95
 	_panel.offset_left = -430
 	_panel.offset_right = 430
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.10, 0.14, 0.97)
-	sb.border_color = Color(0.28, 0.52, 0.85, 0.9)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 14
-	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.add_theme_stylebox_override("panel", UiTheme.menu_box())
 	_panel.theme = UiTheme.make()
 	add_child(_panel)
 
@@ -125,9 +116,9 @@ func _build_shell() -> void:
 	var hdr := HBoxContainer.new()
 	outer_vb.add_child(hdr)
 	var title := Label.new()
-	title.text = "PIT SETUP SHEET"
+	title.text = "MRC  Pit Setup"
 	title.clip_text = true
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_size_override("font_size", 24)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title)
 
@@ -144,6 +135,7 @@ func _build_shell() -> void:
 	var btn_close := Button.new()
 	btn_close.text = "Drive!"
 	btn_close.pressed.connect(close_sheet)
+	UiTheme.make_primary(btn_close)
 	hdr.add_child(btn_close)
 
 	# The buttons at the top of the game screen, for gamepads
@@ -156,13 +148,13 @@ func _build_shell() -> void:
 
 	_lbl_summary = Label.new()
 	_lbl_summary.add_theme_font_size_override("font_size", 13)
-	_lbl_summary.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0))
+	_lbl_summary.add_theme_color_override("font_color", UiTheme.SOFT)
 	_lbl_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	outer_vb.add_child(_lbl_summary)
 
 	_lbl_notice = Label.new()
 	_lbl_notice.add_theme_font_size_override("font_size", 14)
-	_lbl_notice.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
+	_lbl_notice.add_theme_color_override("font_color", UiTheme.ORANGE)
 	_lbl_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_notice.visible = false
 	outer_vb.add_child(_lbl_notice)
@@ -260,7 +252,7 @@ func _rebuild_controls() -> void:
 	credit.text = "Flowing Carpet and Flowing Asphalt lines: © OpenStreetMap contributors (openstreetmap.org/copyright)"
 	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credit.add_theme_font_size_override("font_size", 12)
-	credit.add_theme_color_override("font_color", Color(0.65, 0.72, 0.80))
+	credit.add_theme_color_override("font_color", UiTheme.SOFT)
 	_content_vb.add_child(credit)
 
 	# Dirt belongs to the dirt lots, and the other surfaces to the flat ones
@@ -595,10 +587,10 @@ func _add_choices(prefix: String, labels: Dictionary, selected: String, columns:
 		b.mouse_filter = Control.MOUSE_FILTER_PASS # Lets a drag that starts on a button scroll the sheet
 		b.add_theme_font_size_override("font_size", 14)
 		for state in CHOICE_COLORS:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = CHOICE_COLORS[state]
-			sb.set_corner_radius_all(4)
-			sb.set_content_margin_all(6)
+			var sb: StyleBoxFlat = UiTheme.box(CHOICE_COLORS[state], 6, Vector2(10, 6))
+			if state == "pressed": # The one in use
+				sb.border_color = UiTheme.ORANGE
+				sb.border_width_left = 5
 			b.add_theme_stylebox_override(state, sb)
 		b.set_meta("row", prefix + id)
 		b.pressed.connect(func():
@@ -614,8 +606,8 @@ func _add_section(title_text: String) -> void:
 	_content_vb.add_child(sep)
 	var l := Label.new()
 	l.text = title_text
-	l.add_theme_font_size_override("font_size", 15)
-	l.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
+	l.add_theme_font_size_override("font_size", 17)
+	l.add_theme_color_override("font_color", UiTheme.ORANGE)
 	_content_vb.add_child(l)
 	_new_section = true
 

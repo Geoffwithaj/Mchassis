@@ -11,18 +11,18 @@ signal reset_car_requested()
 signal sound_toggle_requested()
 
 var _lbl_lap: Label
+var _lbl_time: Label
 var _lbl_last_best: Label
 var _lbl_car_badge: Label
 var _lbl_speed: Label
+var _lbl_rpm: Label
 var _lbl_telemetry: Label
 var _lbl_alert: Label
 var _lbl_controls_hint: Label
 var _btn_cam: Button
 var _btn_sound: Button
 
-var _bar_steer: ProgressBar
-var _bar_throttle: ProgressBar
-var _bar_brake: ProgressBar
+var _bars: InputBars
 
 var touch: TouchControls
 
@@ -49,6 +49,7 @@ func _build_ui() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = UiTheme.make()
 	add_child(root)
 
 	# --- Top-Left: Lap Timer & Active Spec Badge ---
@@ -57,31 +58,28 @@ func _build_ui() -> void:
 	tl_panel.custom_minimum_size = Vector2(310, 108)
 	root.add_child(tl_panel)
 
+	var tl_hb := HBoxContainer.new()
+	tl_hb.add_theme_constant_override("separation", 16)
+	tl_panel.add_child(tl_hb)
+	var lap_vb := VBoxContainer.new()
+	lap_vb.add_theme_constant_override("separation", -8)
+	lap_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	tl_hb.add_child(lap_vb)
+	var lap_name: Label = _add_label(lap_vb, 14, UiTheme.ORANGE)
+	lap_name.text = "LAP"
+	lap_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_lap = _add_label(lap_vb, 38, UiTheme.WHITE)
+	_lbl_lap.custom_minimum_size.x = 48
+	_lbl_lap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
 	var tl_vb := VBoxContainer.new()
-	tl_vb.add_theme_constant_override("separation", 4)
-	tl_panel.add_child(tl_vb)
-
-	_lbl_car_badge = Label.new()
-	_lbl_car_badge.add_theme_font_size_override("font_size", 13)
-	_lbl_car_badge.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
-	tl_vb.add_child(_lbl_car_badge)
-
-	_lbl_lap = Label.new()
-	_lbl_lap.text = "LAP 0   --:--.---"
-	_lbl_lap.add_theme_font_size_override("font_size", 24)
-	_lbl_lap.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82))
-	tl_vb.add_child(_lbl_lap)
-
-	_lbl_last_best = Label.new()
-	_lbl_last_best.text = "LAST --:--.---   |   BEST --:--.---"
-	_lbl_last_best.add_theme_font_size_override("font_size", 13)
-	_lbl_last_best.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88))
-	tl_vb.add_child(_lbl_last_best)
-
-	_lbl_live = Label.new()
-	_lbl_live.add_theme_font_size_override("font_size", 13)
+	tl_vb.add_theme_constant_override("separation", 0)
+	tl_hb.add_child(tl_vb)
+	_lbl_time = _add_label(tl_vb, 28, UiTheme.WHITE)
+	_lbl_last_best = _add_label(tl_vb, 14, UiTheme.WHITE)
+	_lbl_car_badge = _add_label(tl_vb, 12, UiTheme.SOFT)
+	_lbl_live = _add_label(tl_vb, 13, UiTheme.SOFT)
 	_lbl_live.visible = false
-	tl_vb.add_child(_lbl_live)
 
 	# --- Top-Right: Quick Action Bar ---
 	var tr_hb := HFlowContainer.new()
@@ -114,7 +112,9 @@ func _build_ui() -> void:
 	_lbl_alert.offset_top = 66
 	_lbl_alert.offset_bottom = 104
 	_lbl_alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_alert.add_theme_font_size_override("font_size", 22)
+	_lbl_alert.add_theme_font_size_override("font_size", 24)
+	_lbl_alert.add_theme_color_override("font_outline_color", Color(UiTheme.NAVY, 0.9))
+	_lbl_alert.add_theme_constant_override("outline_size", 10)
 	_lbl_alert.add_theme_color_override("font_color", Color(1.0, 0.78, 0.15))
 	_lbl_alert.visible = false
 	root.add_child(_lbl_alert)
@@ -124,26 +124,28 @@ func _build_ui() -> void:
 	bl_panel.anchor_top = 1.0
 	bl_panel.anchor_bottom = 1.0
 	bl_panel.offset_left = 14
-	bl_panel.offset_top = -152
+	bl_panel.offset_top = -160
 	bl_panel.offset_right = 344
 	bl_panel.offset_bottom = -14
 	root.add_child(bl_panel)
 	_panel_telemetry = bl_panel
 
 	var bl_vb := VBoxContainer.new()
-	bl_vb.add_theme_constant_override("separation", 3)
+	bl_vb.add_theme_constant_override("separation", -2)
 	bl_panel.add_child(bl_vb)
 
-	_lbl_speed = Label.new()
-	_lbl_speed.text = "0.0 km/h   |   0 RPM"
-	_lbl_speed.add_theme_font_size_override("font_size", 20)
-	_lbl_speed.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
-	bl_vb.add_child(_lbl_speed)
-
-	_lbl_telemetry = Label.new()
-	_lbl_telemetry.add_theme_font_size_override("font_size", 12)
-	_lbl_telemetry.add_theme_color_override("font_color", Color(0.80, 0.85, 0.90))
-	bl_vb.add_child(_lbl_telemetry)
+	var speed_hb := HBoxContainer.new()
+	speed_hb.add_theme_constant_override("separation", 8)
+	bl_vb.add_child(speed_hb)
+	_lbl_speed = _add_label(speed_hb, 38, UiTheme.WHITE)
+	_lbl_speed.custom_minimum_size.x = 82
+	_lbl_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var unit: Label = _add_label(speed_hb, 15, UiTheme.ORANGE)
+	unit.text = "km/h"
+	unit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_lbl_rpm = _add_label(speed_hb, 15, UiTheme.SOFT)
+	_lbl_rpm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_lbl_telemetry = _add_label(bl_vb, 12, UiTheme.SOFT)
 
 	# --- Bottom-Right: Live Radio Input Bars ---
 	var br_panel := _make_panel()
@@ -162,15 +164,10 @@ func _build_ui() -> void:
 	br_vb.add_theme_constant_override("separation", 4)
 	br_panel.add_child(br_vb)
 
-	_lbl_controls_hint = Label.new()
-	_lbl_controls_hint.text = "Input: Keyboard (WASD/Arrows)"
-	_lbl_controls_hint.add_theme_font_size_override("font_size", 12)
-	_lbl_controls_hint.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
-	br_vb.add_child(_lbl_controls_hint)
-
-	_bar_steer = _add_labeled_bar(br_vb, "STR", -100.0, 100.0, 0.0)
-	_bar_throttle = _add_labeled_bar(br_vb, "THR", 0.0, 100.0, 0.0)
-	_bar_brake = _add_labeled_bar(br_vb, "BRK", 0.0, 100.0, 0.0)
+	_lbl_controls_hint = _add_label(br_vb, 12, UiTheme.SOFT)
+	_lbl_controls_hint.text = "Keyboard (WASD/Arrows)"
+	_bars = InputBars.new()
+	br_vb.add_child(_bars)
 
 	touch = TouchControls.new()
 	root.add_child(touch)
@@ -253,19 +250,19 @@ func update_live(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, radio
 	elif state.traction_roll_warning > 0.72 and _alert_timer <= 0.0:
 		show_alert("INSIDE WHEEL LIFT (Traction Roll Limit)", Color(1.0, 0.65, 0.15), 0.15)
 
-	_bar_steer.value = radio.steer * 100.0
-	_bar_throttle.value = radio.throttle * 100.0
-	_bar_brake.value = radio.brake * 100.0
+	_bars.show_input(radio.steer, radio.throttle, radio.brake)
 
 
 func _refresh_text(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, radio: RadioInput) -> void:
-	_lbl_lap.text = "LAP %d   %s" % [timer.lap_count, LapTimer.format_time(timer.current_lap_time)]
-	_lbl_last_best.text = "LAST %s   |   BEST %s" % [
+	_lbl_lap.text = str(timer.lap_count)
+	_lbl_time.text = LapTimer.format_time(timer.current_lap_time)
+	_lbl_last_best.text = "Last %s   Best %s" % [
 		LapTimer.format_time(timer.last_lap_time),
 		LapTimer.format_time(timer.best_lap_time)
 	]
 
-	_lbl_speed.text = "%4.1f km/h   |   %5d RPM" % [state.speed_kmh, int(state.motor_rpm)]
+	_lbl_speed.text = "%.1f" % state.speed_kmh
+	_lbl_rpm.text = "%d rpm" % int(state.motor_rpm)
 
 	if _lbl_live.visible:
 		_lbl_live.text = "%.1f km/h   |   %d FPS" % [state.speed_kmh, int(Engine.get_frames_per_second())]
@@ -292,22 +289,21 @@ func _refresh_text(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, rad
 		cfg.get_fdr(), cfg.pinion_teeth,
 		int(Engine.get_frames_per_second())
 	]
-	_lbl_controls_hint.text = "Input: %s%s" % [radio.active_source, "  REVERSE" if radio.get_drive() < 0.0 else "   %s: reverse" % (RadioInput.get_button_name(radio.reverse_button) if radio.pad_in_use else "X")]
+	_lbl_controls_hint.text = "%s%s" % [radio.active_source, "  REVERSE" if radio.get_drive() < 0.0 else "   %s: reverse" % (RadioInput.get_button_name(radio.reverse_button) if radio.pad_in_use else "X")]
 
 
 func _make_panel() -> PanelContainer:
 	var pc := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.08, 0.12, 0.80)
-	sb.border_color = Color(0.24, 0.32, 0.44, 0.85)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	pc.add_theme_stylebox_override("panel", sb)
+	pc.add_theme_stylebox_override("panel", UiTheme.hud_box())
 	return pc
+
+
+func _add_label(parent: Control, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	parent.add_child(l)
+	return l
 
 
 func _make_btn(text: String, cb: Callable) -> Button:
@@ -315,25 +311,8 @@ func _make_btn(text: String, cb: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(92, 36)
 	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 14)
+	for state in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, UiTheme.box(Color(UiTheme.NAVY, UiTheme.GLASS) if state == "normal" else UiTheme.LIFTED, 6, Vector2(12, 4)))
 	b.pressed.connect(cb)
 	return b
-
-
-func _add_labeled_bar(parent: Control, lbl_text: String, mn: float, mx: float, val: float) -> ProgressBar:
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 6)
-	parent.add_child(hb)
-	var l := Label.new()
-	l.text = lbl_text
-	l.custom_minimum_size = Vector2(34, 18)
-	l.add_theme_font_size_override("font_size", 11)
-	hb.add_child(l)
-	var pb := ProgressBar.new()
-	pb.min_value = mn
-	pb.max_value = mx
-	pb.value = val
-	pb.show_percentage = false
-	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pb.custom_minimum_size = Vector2(160, 14)
-	hb.add_child(pb)
-	return pb

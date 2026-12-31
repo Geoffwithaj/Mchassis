@@ -128,7 +128,7 @@ func _process(_dt: float) -> void:
 func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.02, 0.03, 0.05, 0.72)
+	bg.color = Color(0.01, 0.03, 0.07, 0.62)
 	add_child(bg)
 
 	_panel = PanelContainer.new()
@@ -138,16 +138,7 @@ func _build_ui() -> void:
 	_panel.anchor_bottom = 0.94
 	_panel.offset_left = -380
 	_panel.offset_right = 380
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.10, 0.14, 0.98)
-	sb.border_color = Color(0.95, 0.65, 0.18, 0.9)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 14
-	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.add_theme_stylebox_override("panel", UiTheme.menu_box())
 	_panel.theme = UiTheme.make()
 	add_child(_panel)
 
@@ -164,7 +155,7 @@ func _build_ui() -> void:
 	var hdr := HBoxContainer.new()
 	vb.add_child(hdr)
 	var title := Label.new()
-	title.text = "CONTROLLER & USB RC RADIO CALIBRATION"
+	title.text = "Controller & USB RC Radio Calibration"
 	title.clip_text = true
 	title.add_theme_font_size_override("font_size", 19)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -172,10 +163,11 @@ func _build_ui() -> void:
 	var btn_done := Button.new()
 	btn_done.text = "Save & Close"
 	btn_done.pressed.connect(close_wizard)
+	UiTheme.make_primary(btn_done)
 	hdr.add_child(btn_done)
 
 	_lbl_device = Label.new()
-	_lbl_device.add_theme_color_override("font_color", Color(0.70, 0.90, 1.0))
+	_lbl_device.add_theme_color_override("font_color", UiTheme.SOFT)
 	vb.add_child(_lbl_device)
 	pad_hint = UiTheme.make_pad_hint()
 	vb.add_child(pad_hint)
@@ -203,12 +195,12 @@ func _build_ui() -> void:
 	_lbl_status = Label.new()
 	_lbl_status.text = "Xbox / PlayStation controllers work plug-and-play (Left Stick + RT/LT, X=Reverse, Y=Cam, B=Reset, Start=Setup). For RC USB adapters, calibrate endpoints below."
 	_lbl_status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_lbl_status.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	_lbl_status.add_theme_color_override("font_color", UiTheme.WHITE)
 	vb.add_child(_lbl_status)
 
 	_lbl_pad = Label.new()
 	_lbl_pad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lbl_pad.add_theme_color_override("font_color", Color(0.70, 0.90, 1.0))
+	_lbl_pad.add_theme_color_override("font_color", UiTheme.SOFT)
 	vb.add_child(_lbl_pad)
 	var pad_row := HFlowContainer.new()
 	vb.add_child(pad_row)

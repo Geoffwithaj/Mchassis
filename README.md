@@ -72,7 +72,7 @@ On a phone or tablet, slide the left thumb to steer and the right thumb up for t
 ## Adding a CARCAR Layout
 Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
 
-The carpet, pipes, walls and mural are textures in `assets/track`, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow). Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
+Every picture in `assets/track` (carpet, dirt, grass, sky, trees, pipes, walls, mural) is our own, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow; add names to repaint only those). Outdoor surroundings are built in `src/track/outdoor_scene.gd` and pit tables in `src/track/pit_props.gd`; all of it is still scenery and cannot be hit. The menus and on-screen display take their colours from `src/ui/ui_theme.gd`. Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
 - `pipes`: straight white barriers. `curbs`: curved red/white barriers, smoothed through their points.
 - `tarps`: covered infield (visual only), outlined by points and/or curb names.
 - Leave no pipe end bare: finish it with a closed curb, and block off corners that lead nowhere, so cars don't get caught.
