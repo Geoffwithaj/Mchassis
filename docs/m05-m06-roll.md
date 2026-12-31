@@ -1,5 +1,7 @@
 # Making the M-05 and M-06 able to traction roll
 
+**Trial:** `docs/tire-edge-roll.md` replaces most of the raised centre of gravity below with a tire that folds over its outer edge.
+
 December 31, 2026, version 2.2. The owner had yet to roll a car in the game. Of the real M-05: "Once the setup was a little more refined on my m-05 it didn't roll unless I got reckless, but it was almost always possible."
 
 **The change: the centre of gravity of the M-05 goes from 30 to 36 mm, and of the M-06 from 29 to 35 mm.** Nothing else. No tire, glue, sauce or solver number changed, so every other car is exactly as before.
@@ -11,7 +13,7 @@ December 31, 2026, version 2.2. The owner had yet to roll a car in the game. Of 
 - The heights were estimates from where the parts sit. No measurement was found. 36 mm is **a judgement**, chosen for how the car behaves. It is at the high end of what the parts suggest, and probably also stands in for things the sim leaves out, such as the tall sidewalls bending and letting the car lean over them.
 - 35 mm for the M-05 was tried. Single mistakes on CARCAR then rolled it only 2 times in 480. At 37 mm they rolled it about as often as at 36.
 
-**A tilt test on a real car would settle it.** Stand the race-ready car on a board, sideways, with something thin to stop the tires sliding, and tip the board until the upper wheels lift. The sim's M-05 goes at about 61 degrees, the M-06 at 62 and the M-07 at 68.
+**A tilt test on a real car would settle it.** Stand the race-ready car on a board, sideways, with something thin to stop the tires sliding, and tip the board until the upper wheels lift. In the sim (`tools/tilt_test.gd`) the upper wheels of this version's M-05 lift at 52 degrees and it goes over at 55, the M-06 at 52 and 54, and the M-07 at 56 and 59. Without any give in the car or tires it would be 61, 62 and 68.
 
 ## What rolls them
 

@@ -17,6 +17,7 @@ const REF_CORNER_LOAD := 3.2   # Nominal static corner load ~3.2 N (1.3 kg * 9.8
 # Where the load sits across the tire, for sauce on part of its width. Estimates, not measured. See docs/sauce-width.md
 const EDGE_LOAD_PER_G := 0.40       # Shift toward the edge on the outside of the turn, per unit of side force over load
 const EDGE_LOAD_PER_DEG := 0.15     # Shift toward the outer edge per degree of positive camber
+const EDGE_FOLD_MOST_DEG := 3.0      # Leaning further folds it no more
 const EDGE_BAND := 0.25             # Outermost share of the width that digs in when the sidewall tucks under
 
 ## The tuck-under effect follows the grip of the edge that digs in, so a dry edge digs in less. False = only the grip changes
@@ -40,6 +41,7 @@ var _kappa_ref: float
 var _tan_alpha_ref: float
 var _lat_scale: float
 var _jacking_gain: float
+var _edge_fold: float = 0.0
 var _part_sauced: bool = false
 var _sauce_width: float
 var _sauce_gain: float
@@ -82,6 +84,7 @@ func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: flo
 		sidewall_bite *= 0.42
 		_b *= 0.88
 		_lat_scale = 0.94
+	_edge_fold = float(tire_data.get("edge_fold", 0.0))
 	_jacking_gain = 0.072 * sidewall_bite * float(surface_data.get("traction_roll_bite", 1.0)) * (1.25 if is_front else 0.70)
 
 
@@ -172,6 +175,8 @@ func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, 
 		lat_g_local *= (1.0 + _sauce_gain * edge) / sauce_mu
 	var tuck_onset: float = max(0.0, lat_g_local - 1.04)
 	sidewall_jacking = sign(fy) * tuck_onset * fz * _jacking_gain
+	if _edge_fold > 0.0 and (fy > 0.0) == is_left: # The outside tire folds further the more it leans on its outer edge
+		sidewall_jacking *= 1.0 + _edge_fold * clamp(camber_deg, 0.0, EDGE_FOLD_MOST_DEG)
 
 	_damp_standstill(fz, v_long, v_lat, v_wheel)
 
