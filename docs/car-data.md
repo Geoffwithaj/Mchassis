@@ -12,7 +12,7 @@ What the car numbers are based on, how the cars should behave, and how to check 
 | Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds`, and optional `car_setups` for starting a car differently in one class, such as `"car_setups": {"x4": {"default_front_spring": "white"}}`). Open allows 800 g and 3 mm. `max_pinion` is for Tamiya gears; a chassis with `fixed_gears` (the MG EVO's 28/80) is exempt |
 | Loading, saving and enforcing setups | `src/physics/chassis_config.gd` |
 | Setup sheet | `src/ui/setup_sheet_ui.gd` |
-| Bodies | `src/car/body_catalog.gd` (compact form, 32 cars) and `body_specs.gd` (full form, 6 cars). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, rally bodies in `rally_bodies.gd`, open-wheel cars in `formula_body.gd` |
+| Bodies | `src/car/body_catalog.gd` (compact form) and `body_specs.gd` (full form). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, rally bodies in `rally_bodies.gd`, open-wheel cars in `formula_body.gd`. After changing a shape, bake it again with `tools/car_bake` |
 
 Saved setups must keep loading: keep existing ids, and give new fields a default. When removing a car, add its nearest relative to `REPLACED_CHASSIS` in `chassis_config.gd`; without one, its setups load as the class's first car with default settings.
 

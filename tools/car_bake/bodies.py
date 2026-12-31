@@ -1,7 +1,7 @@
 """What makes each body itself: finer curves than src/car/body_specs.gd has, and its lamps, grilles, gaps and livery.
 All stripes and numbers are made up. No makers' badges, teams or sponsors.
 
-An entry is (shape, details). Shape keys on top of the ones in body_specs.gd:
+The first five are here, the others in minis.py and race.py. An entry is (shape, details). Shape keys on top of the ones in body_specs.gd:
   flank       [y, how far in] of the side below the windows     nose_face / tail_face  [y, how far back] seen from the side
   shoulder    how softly the side turns into the hood           roll  higher = flatter hood with a tighter edge
   flare_shape [flat lip, fade] round the wheels                 swells  raised panels on hood, roof or deck
@@ -92,7 +92,7 @@ def stratos(b, V):
 	number(side, "28", 985, 632, 270)
 
 
-def rs200(b, V):
+def rs200(b, V, rally=True):
 	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
 	z, y = side.u, side.v
 	window(side, poly(z, y, [(470, 915), (830, 1190), (1300, 1232), (1405, 925)], 24), 10)
@@ -137,6 +137,8 @@ def rs200(b, V):
 		rear.fill(box(rx, ry, cx, 1036, w, 32, 10), BLACK, 0.3, lift=-9, edge=12)
 	rear.groove(path(rx, ry, [(-900, 600), (900, 600)]), 6)
 	rear.fill(poly(rx, ry, [(-560, 200), (-520, 290), (520, 290), (560, 200)], 20), BLACK, 0.4, lift=-10, edge=14)
+	if not rally: # The Mini has its own
+		return
 	# Livery: three leaning bars over the rear wheel, two on the hood and a line along the sill
 	lean = z + 0.62 * (y - 300)
 	for c, w in ((2300, 120), (2560, 70), (2745, 34)):
@@ -146,6 +148,57 @@ def rs200(b, V):
 	for c, w in ((-20, 60), (120, 26)):
 		top.color_with_accent(np.maximum(np.abs(slant - c) - w, tz - 175))
 	number(side, "52", 915, 610, 270)
+
+
+def basics(b, V, door, hood=None, boot=None, seams=(0, 0), handle=0, filler=None, margin=60, frame=14, rear=True):
+	"""The gaps every car has. door = z of its edges [front low, front high, rear high, rear low], hood / boot = [z from, z to, half width],
+	seams = height of the gap above the front and rear bumper, handle = its height, filler = [z, y, radius]."""
+	side, top = V["side"], V["top"]
+	z, y = side.u, side.v
+	if door:
+		low = b.sill + 85
+		f, r = float(b.belt(door[1])) + 20, float(b.belt(door[2])) + 20
+		side.groove(path(z, y, bend([(door[1], f), (0.5 * (door[0] + door[1]) - 12, 0.5 * (f + low)), (door[0], low + 40), (door[0] + 40, low)]) + [(door[3] - 40, low)] + bend([(door[3] - 40, low), (door[3], low + 40), (0.5 * (door[2] + door[3]) + 6, 0.5 * (r + low)), (door[2], r)])))
+		if handle:
+			side.fill(box(z, y, door[2] - 100, handle, 60, 20, 10), BLACK, 0.5, lift=-7, edge=8)
+			painted(side, box(z, y, door[2] - 100, handle + 5, 66, 11, 9), 9, 8)
+	if filler:
+		side.groove(circle(z, y, *filler), 4)
+	if seams[0]:
+		side.groove(path(z, y, bend([(b.nose - 20, seams[0]), (b.nose + 200, seams[0] - 5), (-b.arch_r * 0.93, seams[0] - 60)])))
+		V["front"].groove(np.abs(V["front"].v - seams[0]) + 0.0, 6)
+	if seams[1]:
+		side.groove(path(z, y, bend([(b.tail + 20, seams[1]), (b.tail - 200, seams[1] - 5), (b.wb + b.arch_r * 0.93, seams[1] - 60)])))
+		V["rear"].groove(np.abs(V["rear"].v - seams[1]) + 0.0, 6)
+	x, tz = top.v, top.u
+	if b.closed:
+		screens(b, V, margin, frame, rear)
+	if hood:
+		a, c, w = hood
+		top.groove(path(tz, x, bend([(a, 0), (a + 10, w * 0.5), (a + 70, w * 0.92), (a + 160, w)]) + bend([(a + 160, w), (0.5 * (a + c), w * 1.04), (c, w * 1.05)]) + [(c, 0)]))
+	if boot:
+		a, c, w = boot
+		top.groove(path(tz, x, [(a, 0), (a, w), (c, w * 0.96)] + ([(c, 0)] if c < b.tail - 20 else [])), 6)
+
+
+def hatch(b, V, y0, y1, x0, x1, frame=14):
+	"""Rear window of a hatchback, steep enough to be seen from behind."""
+	v = V["rear"]
+	window(v, poly(v.u, v.v, [(-x0, y0), (x0, y0), (x1, y1), (-x1, y1)], 40), frame)
+
+
+def two_tone(b, V, y_side=None):
+	"""Everything above y_side in the accent colour, or the roof alone."""
+	side, top = V["side"], V["top"]
+	if y_side is None:
+		line = lambda z: b.top(z) - 62
+		side.color_with_accent(np.maximum(line(side.u) - side.v, np.maximum(b.fg[1] - 30 - side.u, side.u - b.rg[1] - 40)))
+		edge = b.width(top.u) - b.s["inset"] - b.s["tumble"] * (b.top(top.u) - b.belt(top.u)) * 0.6
+		top.color_with_accent(np.maximum(np.maximum(b.fg[1] - 30 - top.u, top.u - b.rg[1] - 40), top.v - edge))
+		return
+	side.color_with_accent(y_side - side.v)
+	top.color_with_accent(np.maximum(b.fg[0] + 20 - top.u, top.u - b.rg[0]))
+	V["rear"].color_with_accent(y_side - V["rear"].v)
 
 
 def crx(b, V):
@@ -380,3 +433,7 @@ ALL = {
 		"swells": [[26, 0, 210, -640, 180, 90]],
 		"plate": [1120, 290, 565, 170]}, tc_sedan),
 }
+
+import minis, race  # They use the tools above
+ALL.update(minis.ALL)
+ALL.update(race.ALL)

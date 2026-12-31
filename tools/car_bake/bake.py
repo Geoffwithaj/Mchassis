@@ -6,7 +6,7 @@
   godot --headless --path . --import && godot --headless --path . -s tools/car_bake/save_meshes.gd
 
 A body is a solid described by curves in real-car millimetres (x from the centreline, y up, z behind the front axle):
-the same ones src/car/body_specs.gd uses, sharpened by bodies.py. Only the right half is made; the left mirrors it.
+the same ones src/car/body_specs.gd uses, sharpened by an entry in bodies.py, minis.py or race.py, which also draws the details. Only the right half is made; the left mirrors it.
 
 Textures (2048 square for colour, 1024 for the rest), holding a side, a top, a front and a rear view:
   <id>_color   rgb = fixed colours, black where painted   a = how much of the paint colour shows
@@ -246,13 +246,17 @@ class View:
 	def color_with_accent(self, d):
 		self.accent = np.minimum(self.accent, d)
 
+	def cut_accent(self, d):
+		"""Back to the paint colour."""
+		self.accent = np.maximum(self.accent, -d)
+
 
 BLACK, TRIM, CHROME, AMBER, RED, WHITE = (0.012,) * 3, (0.035, 0.035, 0.038), (0.80, 0.82, 0.85), (0.90, 0.30, 0.02), (0.50, 0.010, 0.014), (0.86, 0.86, 0.84)
 PANE = (0.006, 0.007, 0.009)
 
 
-def window(v, d, frame=13.0):
-	v.fill(d - frame, TRIM, 0.35, lift=-3, edge=8)
+def window(v, d, frame=13.0, rgb=TRIM):
+	v.fill(d - frame, rgb, 0.35 if rgb is TRIM else 1.0, lift=-3, edge=8)
 	v.fill(d, PANE, 0.97, lift=-3, edge=5, glass=1.0)
 
 
@@ -307,8 +311,8 @@ def plate(v, cu, cv, hu=205.0, hv=48.0):
 	v.fill(d, (0.66, 0.67, 0.66), 0.45)
 
 
-def number(v, text, cu, cv, height, slant=0.0):
-	"""A race number in the accent colour. It reads right on the right-hand side of the car. The left shows the area given by "plate" turned round."""
+def number(v, text, cu, cv, height, slant=0.0, cut=False):
+	"""A race number in the accent colour, or cut out of it. It reads right on the right-hand side of the car. The left shows the area given by "plate" turned round."""
 	from PIL import ImageDraw, ImageFont
 	big = 200
 	font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", big)
@@ -321,33 +325,7 @@ def number(v, text, cu, cv, height, slant=0.0):
 	soft = blur(a, max(v.px / k * 0.4, 0.1))
 	m = map_coordinates(soft, [fv.ravel(), fu.ravel()], order=1, cval=0).reshape(v.u.shape)
 	ink = m > 0.5
-	v.color_with_accent((distance_transform_edt(~ink) - distance_transform_edt(ink) + np.where(ink, 0.5, -0.5)) * v.px)
-
-
-def from_decals(b, V):
-	"""Details for a body without its own entry in bodies.py, from the shapes in body_specs.gd."""
-	s = b.s
-	for f, u, w, hu, hw, r, kind, line in s["decals"]:
-		v = V[["front", "rear", "top", "side"][int(f)]]
-		d = box(v.u, v.v, *((w, u) if f == 2 else (u, w)), *((hw, hu) if f == 2 else (hu, hw)), r)
-		if kind == 9:
-			v.groove(np.abs(d) if line else d)
-			continue
-		if line:
-			d = np.abs(d) - line
-		if kind == 1: lamp(v, d, [(u, w, min(hu, hw) * 0.85)], rim=0)
-		elif kind == 4: tail_lamp(v, d)
-		elif kind == 3: tail_lamp(v, d, AMBER)
-		elif kind == 10: grille(v, d)
-		elif kind == 7: window(v, d)
-		elif kind != 11:
-			v.fill(d, {0: BLACK, 2: CHROME, 5: WHITE, 6: WHITE, 8: RED}[int(kind)], {2: 1.0}.get(int(kind), 0.4), lift=2)
-	side = V["side"]
-	for l in s["lines"]:
-		side.groove(path(side.u, side.v, [l[:2], l[2:]]))
-	for w in (s["window_a"], s["window_b"]):
-		if len(w) > 2:
-			window(side, poly(side.u, side.v, w, 25))
+	(v.cut_accent if cut else v.color_with_accent)((distance_transform_edt(~ink) - distance_transform_edt(ink) + np.where(ink, 0.5, -0.5)) * v.px)
 
 
 def screens(b, V, margin=60.0, frame=16.0, rear=True):
@@ -394,7 +372,7 @@ def bake(id, spec, detail):
 		lv, lt = fast_simplification.simplify(lv, lt.astype(np.int32), target_count=max(goal, len(lt) // 2), agg=5)
 	lv = settle(b, lv, sill)
 	lt = lt[np.linalg.norm(np.cross(lv[lt[:, 1]] - lv[lt[:, 0]], lv[lt[:, 2]] - lv[lt[:, 0]]), axis=1) > 1.0]
-	n = b.gradient(np.maximum(lv, [0.01, 0, 0]), SOFT)
+	n = b.gradient(np.maximum(lv, [0.01, -1e9, -1e9]), SOFT)
 	n[lv[:, 0] < 0.5, 0] = 0
 	n /= np.linalg.norm(n, axis=1, keepdims=True)
 	face = np.cross(lv[lt[:, 1]] - lv[lt[:, 0]], lv[lt[:, 2]] - lv[lt[:, 0]])
@@ -598,6 +576,6 @@ if __name__ == "__main__":
 	specs = json.load(open(sys.argv[1]))
 	for id in sys.argv[2:]:
 		spec = specs[id]
-		extra, detail = bodies.ALL.get(id, ({}, None))
+		extra, detail = bodies.ALL[id]
 		spec.update(extra)
-		bake(id, spec, detail or (lambda b, V: (from_decals(b, V), screens(b, V))))
+		bake(id, spec, detail)
