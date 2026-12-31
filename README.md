@@ -46,14 +46,14 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - Switchable surfaces for the other tracks: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.
 - **Controls & Cameras**:
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
-  - Five views, stepped through with `Y`, `C` or the View button: **Stand**, **Stand close** and **Stand wide** from the driver's stand, zoomed so the car keeps its size anywhere on the track, then **Chase** and **Overhead**. The last one is remembered.
+  - Five views, stepped through with `Y`, `C` or the View button: **Stand** and **Stand close** from the driver's stand, zoomed so the car keeps its size anywhere on the track, **Stand wide** from the same place with no zoom, only your head turning, then **Chase** and **Overhead**. The last one is remembered.
 
 ## Shortcuts & Controls
 - **Xbox / PlayStation / Bluetooth Gamepad (Windows & Android, plug-and-play):**
   - `Left Stick`: Steering (supports Dual Rate, Expo & Trim in **Radio Cal**)
   - `RT` (Right Trigger): Proportional Throttle
   - `LT` (Left Trigger): Proportional Brake (Race Mode: Forward / Brake only by default; optional Reverse toggle in Pit Setup)
-  - `X` (hold): Reverse, to back out when you get stuck. **Radio Cal** can move it to another button, or swap the triggers
+  - `X` (hold): Reverse, to back out when you get stuck. It brakes first if the car is rolling and works with the brake held; between it and the throttle, the last one pressed wins. **Radio Cal** can move it to another button, or swap the triggers
   - `Y`: Next view · `B`: Reset car to grid · `Start / Menu`: Pit Setup Sheet
   - In the menus: D-pad or left stick moves, `A` selects, `B` goes back, `LB` / `RB` jump between sections, left / right change a slider or option
 - **USB RC Transmitter:** Plug in your USB adapter, open **Radio Cal**, and map wheel & trigger endpoints.

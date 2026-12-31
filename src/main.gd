@@ -324,7 +324,7 @@ func _follow_track_class() -> bool:
 
 ## Points out the reverse button once the car has been pushing against something for a moment.
 func _watch_for_stuck_car(delta: float) -> void:
-	var stuck: bool = _state.wall_contact and _state.speed_mps < 0.15 and _radio.throttle > 0.1
+	var stuck: bool = _state.wall_contact and _state.speed_mps < 0.15 and _radio.get_drive() > 0.1
 	_stuck_time = _stuck_time + delta if stuck else 0.0
 	if _stuck_time > STUCK_HINT_SECONDS:
 		_stuck_time = 0.0

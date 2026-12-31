@@ -18,13 +18,14 @@ const PAD_NAMES: Array[String] = ["xbox", "x-box", "controller", "gamepad", "gam
 const PAD_ONLY_BUTTONS: Array[int] = [JOY_BUTTON_START, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] # RC adapters don't have these
 const BUTTON_NAMES: Array[String] = ["A", "B", "X", "Y", "View", "Guide", "Menu", "Left Stick", "Right Stick", "LB", "RB", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
 const BUTTONS_WATCHED := 32
-const REVERSE_GIVES_WAY := 0.15 # Reverse yields to a trigger pressed further than this. Below it, the trigger may just not rest at zero
+const THROTTLE_PRESSED := 0.25 # Throttle counts as pressed above this, and as let go below the next. It may not quite rest at zero
+const THROTTLE_LET_GO := 0.12
 
 # Active calibrated outputs
 var steer: float = 0.0       # [-1 = Full Left, +1 = Full Right]
 var throttle: float = 0.0    # [0..1]
 var brake: float = 0.0       # [0..1]
-var reverse: bool = false    # Reverse button held. Throttle and brake come first
+var reverse: bool = false    # Reverse button held
 var active_source: String = "Keyboard"
 var pad_in_use: bool = false # A pad or radio was the last thing touched, not the screen
 var last_button: int = -1    # Last pad button pressed, for the calibration screen
@@ -33,7 +34,10 @@ var last_button: int = -1    # Last pad button pressed, for the calibration scre
 var use_radio: bool = true
 var controller_mode: String = "auto" # "auto" | "gamepad" (Xbox LT/RT) | "rc_radio" (combined trigger)
 var device_id: int = 0
-var reverse_button: int = JOY_BUTTON_X
+var reverse_button: int = JOY_BUTTON_X:
+	set(value):
+		reverse_button = value
+		_reverse_ready = false
 var triggers_swapped: bool = false
 var steer_axis: int = 0
 var steer_min: float = -1.0
@@ -67,7 +71,9 @@ var _pads_seen: Dictionary = {}  # Device -> name
 var _acts_as_pad: Dictionary = {} # Unknown devices that turned out to be gamepads
 var _axes_at_rest: Dictionary = {}
 var _old_triggers: Dictionary = {} # Readings from before a pad got its right mapping, wrong until the trigger moves
-var _reverse_ready: bool = false # False until the button is let go, so a press in a menu doesn't drive the car
+var _reverse_ready: bool = false # False until the button is let go, so the press that picks it doesn't drive the car
+var _throttle_down: bool = false
+var _throttle_last: bool = false # Throttle was pressed after the reverse button, so it wins
 var _kb_throttle: float = 0.0
 var _kb_brake: float = 0.0
 
@@ -236,7 +242,7 @@ func get_pressed_buttons() -> Dictionary:
 			if Input.is_joy_button_pressed(dev, b):
 				out[b] = true
 				last_button = b
-				if not pad_in_use or dev != device_id:
+				if not pad_in_use: # A pad that is listed twice may have its sticks on the other one
 					_use_pad(dev)
 	return out
 
@@ -282,11 +288,12 @@ func get_device_label() -> String:
 	return "%s [%s]" % [Input.get_joy_name(dev), mode_tag]
 
 
+## True while the reverse button is held, unless the throttle was pressed after it.
 func is_backing_up() -> bool:
-	return reverse and throttle < REVERSE_GIVES_WAY and brake < REVERSE_GIVES_WAY
+	return reverse and not _throttle_last
 
 
-## Brake for the solver. A trigger that doesn't quite rest at zero must not hold the car while it backs up.
+## Brake for the solver. It must not hold the car while it backs up.
 func get_brake() -> float:
 	return 0.0 if is_backing_up() else brake
 
@@ -297,11 +304,22 @@ func get_drive() -> float:
 
 
 func poll(dt: float, ui_blocking_keyboard: bool) -> void:
+	var was_reverse: bool = reverse
+	_read_controls(dt, ui_blocking_keyboard)
+	var was_down: bool = _throttle_down
+	_throttle_down = throttle > (THROTTLE_LET_GO if was_down else THROTTLE_PRESSED)
+	if not _throttle_down or not was_reverse:
+		_throttle_last = false
+	elif not was_down:
+		_throttle_last = true
+
+
+func _read_controls(dt: float, ui_blocking_keyboard: bool) -> void:
 	reverse = touch_reverse or (Input.is_key_pressed(KEY_X) and not ui_blocking_keyboard)
 	var pads: Array[int] = Input.get_connected_joypads()
 	var dev: int = device_id if (device_id in pads) else (pads[0] if not pads.is_empty() else -1)
-	var pad_reverse: bool = use_radio and dev >= 0 and Input.is_joy_button_pressed(dev, reverse_button)
-	_reverse_ready = not ui_blocking_keyboard and (_reverse_ready or not pad_reverse)
+	var pad_reverse: bool = use_radio and pads.any(func(d): return Input.is_joy_button_pressed(d, reverse_button))
+	_reverse_ready = _reverse_ready or not pad_reverse
 	reverse = reverse or (pad_reverse and _reverse_ready)
 	# 1. Keyboard input (always available as fallback when not typing in UI)
 	var kb_s_target: float = 0.0

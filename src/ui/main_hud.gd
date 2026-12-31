@@ -18,6 +18,7 @@ var _lbl_speed: Label
 var _lbl_rpm: Label
 var _lbl_telemetry: Label
 var _lbl_alert: Label
+var _lbl_reverse: Label      # Shown for as long as the button is held, so a missed press can be told from a stuck car
 var _lbl_controls_hint: Label
 var _btn_cam: Button
 var _btn_sound: Button
@@ -36,6 +37,8 @@ var _show_keys: bool = true
 var telemetry_on: bool = true # The small print. Phones start without it
 
 var _alert_timer: float = 0.0
+var _reverse_box: StyleBox = UiTheme.box(UiTheme.ORANGE, 6, Vector2(18, 4))
+var _waiting_box: StyleBox = UiTheme.box(Color(UiTheme.NAVY, UiTheme.GLASS), 6, Vector2(18, 4))
 
 const SAVE_PATH := "user://screen.json"
 var _chosen: bool = false     # The player has set telemetry_on
@@ -124,6 +127,13 @@ func _build_ui() -> void:
 	_lbl_alert.visible = false
 	root.add_child(_lbl_alert)
 
+	_lbl_reverse = Label.new()
+	_lbl_reverse.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_lbl_reverse.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_lbl_reverse.add_theme_font_size_override("font_size", 24)
+	_lbl_reverse.visible = false
+	root.add_child(_lbl_reverse)
+
 	# --- Bottom-Left: Live Engineering Telemetry ---
 	var bl_panel := _make_panel()
 	bl_panel.anchor_top = 1.0
@@ -196,6 +206,7 @@ func apply_layout(portrait: bool, touch_mode: bool) -> void:
 	_button_bar.alignment = FlowContainer.ALIGNMENT_BEGIN if portrait else FlowContainer.ALIGNMENT_END
 	_lbl_alert.offset_top = 252.0 if portrait else (146.0 if touch_mode else 66.0)
 	_lbl_alert.offset_bottom = _lbl_alert.offset_top + 38.0
+	_lbl_reverse.offset_top = _lbl_alert.offset_top + 44.0
 
 
 func set_telemetry(on: bool) -> void:
@@ -270,6 +281,12 @@ func update_live(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, radio
 		show_alert("TRACTION ROLLED! Corner marshal flipping...", Color(1.0, 0.30, 0.25), 0.25)
 	elif state.traction_roll_warning > 0.72 and _alert_timer <= 0.0:
 		show_alert("INSIDE WHEEL LIFT (Traction Roll Limit)", Color(1.0, 0.65, 0.15), 0.15)
+
+	if radio.reverse:
+		var backing: bool = radio.is_backing_up()
+		_lbl_reverse.text = "REVERSE" if backing else "REVERSE: let go of the throttle"
+		_lbl_reverse.add_theme_stylebox_override("normal", _reverse_box if backing else _waiting_box)
+	_lbl_reverse.visible = radio.reverse
 
 	_bars.show_input(radio.steer, radio.throttle, radio.brake)
 
