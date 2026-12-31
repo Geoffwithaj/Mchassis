@@ -34,4 +34,4 @@ Height of the weight above the ground = 81.5 mm / tan(angle):
 | 72° | 26 mm |
 | 75° | 22 mm |
 
-The sim's M-07 has 27 mm above the ground, which would balance at 71.5 degrees by the same sum. So it fits, and there is no reason to change it. It isn't known whether the photo shows the exact balance point; a hand is under the chassis. If the car would still have dropped back onto its wheels, the real figure is lower than the photo suggests. The tilt test tool gives a lower angle (59 to 62) because its tires also fold, which they don't do on a car standing still.
+The sim's M-07 has 27 mm above the ground, which would balance at 71.5 degrees by the same sum. So it fits, and there is no reason to change it. The owner says the photo was taken a degree or two before it tipped, so it goes over at about 68 to 73 degrees, which puts the weight 25 to 33 mm up, most likely about 28. The tilt test tool gives a lower angle (59 to 62) because its tires also fold, which they don't do on a car standing still.
