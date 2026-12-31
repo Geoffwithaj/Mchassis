@@ -84,7 +84,13 @@ const RIPPLE := Vector2(0.0008, 0.0035) # Height of the ripples on the lane and 
 const ROUGH_GRIP := 0.80
 const ROUGH_DRAG := 0.09        # Share of the load that holds a wheel back in the grass
 const EDGE_BANK := Vector2(1.8, 0.14) # Width and height of the grass bank inside the boundary (m)
+const JOIN := 0.6               # Length over which dirt turns to asphalt, on circuits that have both (m)
+const LEDGE_SLOPE := 0.35       # Grass steeper than this gets smoothed
 var has_relief: bool = false
+var has_tarmac: bool = false
+var tarmac_surface_id: String = ""
+var paved := PackedFloat32Array() # 1 on asphalt, 0 on dirt. Only filled if has_tarmac
+var ground_paved: float = 0.0   # From the last get_ground_height()
 var ground_normal := Vector3.UP # From the last get_ground_height()
 var ground_drag: float = 0.0
 var ground_rough: float = 0.0   # 0 on the lane, 1 in the grass
@@ -273,7 +279,9 @@ func _build_rally(id: String, d: Dictionary) -> void:
 	lane_half_width = d["lane_half_width"]
 	has_relief = true
 	crests = d["jumps"] + d["bumps"].filter(func(b): return b[3] > 0.2)
-	_shape_ground(d["hills"], d["jumps"], d["bumps"])
+	has_tarmac = d.has("tarmac")
+	tarmac_surface_id = d.get("tarmac_surface", "")
+	_shape_ground(d["hills"], d["jumps"], d["bumps"], d.get("tarmac", []))
 	var ahead: Vector2 = centre_line[1] - centre_line[0]
 	spawn_pos = Vector3(centre_line[0].x, 0.0, centre_line[0].y)
 	spawn_yaw_rad = atan2(-ahead.x, -ahead.y)
@@ -282,7 +290,7 @@ func _build_rally(id: String, d: Dictionary) -> void:
 
 
 ## Fills the height map: hills, banked bends, a soft lip along the lane and a grass bank inside the boundary.
-func _shape_ground(hills: Array, jumps: Array, bumps: Array) -> void:
+func _shape_ground(hills: Array, jumps: Array, bumps: Array, tarmac: Array = []) -> void:
 	relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
 	relief_size = Vector2i((-relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
 	var count: int = relief_size.x * relief_size.y
@@ -316,6 +324,7 @@ func _shape_ground(hills: Array, jumps: Array, bumps: Array) -> void:
 		along.append(along[i] + centre_line[i].distance_to(centre_line[(i + 1) % n]))
 	shape.resize(count)
 	worn.resize(count)
+	paved.resize(count if has_tarmac else 0)
 	var reach: float = lane_half_width + 1.6
 	var near := PackedFloat32Array()
 	near.resize(count)
@@ -341,6 +350,11 @@ func _shape_ground(hills: Array, jumps: Array, bumps: Array) -> void:
 					side[at] = 1.0 if off.dot(ab.orthogonal()) > 0.0 else -1.0
 					slope[at] = lerp(bank[i], bank[(i + 1) % n], t)
 					shape[at] = _bump_height(jumps, bumps, lerp(along[i], along[i + 1], t))
+					if has_tarmac:
+						paved[at] = 0.0
+						for part in tarmac:
+							var inside: float = min(lerp(along[i], along[i + 1], t) - part[0], part[1] - lerp(along[i], along[i + 1], t))
+							paved[at] = max(paved[at], smoothstep(-0.5 * JOIN, 0.5 * JOIN, inside))
 	for iz in range(relief_size.y):
 		for ix in range(relief_size.x):
 			var at: int = iz * relief_size.x + ix
@@ -353,12 +367,39 @@ func _shape_ground(hills: Array, jumps: Array, bumps: Array) -> void:
 						lift += BERM_HEIGHT * pow(sin(out / BERM_WIDTH * PI), 2.0)
 				relief[at] += lift
 				rough[at] = smoothstep(0.0, 0.5, out)
+				if has_tarmac:
+					paved[at] *= 1.0 - rough[at]
 				shape[at] *= 1.0 - rough[at]
 				worn[at] = 1.0 - smoothstep(0.35, 1.15, near[at])
 			else:
 				shape[at] = 0.0
+				if has_tarmac:
+					paved[at] = 0.0
+	_soften_ledges()
+	for iz in range(relief_size.y):
+		for ix in range(relief_size.x):
+			var at: int = iz * relief_size.x + ix
 			var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL
 			relief[at] += EDGE_BANK.y * smoothstep(EDGE_BANK.x, 0.0, get_edge_distance(p))
+
+
+## Where two lanes at different heights run close together, the grass between them would have a ledge that can tip a car.
+## Smooths the grass around any such place. The lanes keep their shape.
+func _soften_ledges() -> void:
+	var row: int = relief_size.x
+	var todo := {}
+	for iz in range(3, relief_size.y - 3):
+		for ix in range(3, row - 3):
+			var at: int = iz * row + ix
+			if rough[at] == 0.0 or max(absf(relief[at + 1] - relief[at]), absf(relief[at + row] - relief[at])) < LEDGE_SLOPE * RELIEF_CELL:
+				continue
+			for dz in range(-3, 4):
+				for dx in range(-3, 4):
+					if rough[at + dz * row + dx] > 0.0:
+						todo[at + dz * row + dx] = true
+	for _pass in range(30):
+		for at in todo:
+			relief[at] = 0.2 * (relief[at] + relief[at - 1] + relief[at + 1] + relief[at - row] + relief[at + row])
 
 
 ## Height of the jumps and bumps at a distance along the lane.
@@ -426,6 +467,9 @@ func _query_relief(x: float, z: float) -> float:
 	ground_drag = ROUGH_DRAG * ground_rough
 	_wheel_grip = 1.0 - (1.0 - ROUGH_GRIP) * ground_rough
 	var ripple: float = RIPPLE.x + (RIPPLE.y - RIPPLE.x) * ground_rough
+	if has_tarmac:
+		ground_paved = lerp(lerp(paved[at], paved[at + 1], gx), lerp(paved[below], paved[below + 1], gx), gz)
+		ripple *= 1.0 - ground_paved
 	var phase: float = x * 5.1 + z * 3.7
 	var cross: float = x * 2.9 - z * 4.6
 	var rise: float = ripple * cos(phase)

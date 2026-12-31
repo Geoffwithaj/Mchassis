@@ -56,6 +56,12 @@ var _pod_mass_roll: float    # Overturning torque per m/s^2 of sideways accelera
 var _pod_tuck: float         # Overturning torque from the rear sidewalls digging in, previous substep
 var _caster_tan: float
 var _tires: Array[TireModel] = [TireModel.new(), TireModel.new()]
+# Dirt circuits with some asphalt: the same tires on asphalt, and how much of it is under each wheel (0 to 1)
+var _paved_tires: Array[TireModel] = [TireModel.new(), TireModel.new()]
+var _paved: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _mixed: bool = false
+var _paved_bump_amp: float
+var _paved_roll_res: float
 
 # Substep scratch buffers, reused to avoid allocating at 500 Hz
 var _dists: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -87,8 +93,9 @@ func step(
 	_accumulator += min(frame_dt, MAX_FRAME_DT)
 	var substeps: int = int(_accumulator / SUBSTEP_DT)
 	if substeps > 0:
-		_prepare(cfg)
 		_relief = track != null and track.has_relief
+		_mixed = track != null and track.has_tarmac
+		_prepare(cfg, cfg.surface_catalog[track.tarmac_surface_id] if _mixed else {})
 		if track != null:
 			var reach: float = 0.4 + (state.velocity.length() + 3.0) * substeps * SUBSTEP_DT
 			track.set_active_region(state.position.x, state.position.z, reach)
@@ -100,7 +107,7 @@ func step(
 	return substeps * SUBSTEP_DT
 
 
-func _prepare(cfg: ChassisConfig) -> void:
+func _prepare(cfg: ChassisConfig, tarmac: Dictionary) -> void:
 	_mass = cfg.mass_kg
 	_inertia = cfg.get_inertia_tensor()
 	_inv_inertia = Vector3(1.0 / _inertia.x, 1.0 / _inertia.y, 1.0 / _inertia.z)
@@ -140,12 +147,21 @@ func _prepare(cfg: ChassisConfig) -> void:
 			cfg.surface_data, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip(),
 			cfg.sauce_front_width if is_front else 1.0
 		)
+		if _mixed:
+			_paved_tires[ax].configure(
+				cfg.front_tire_data if is_front else cfg.rear_tire_data,
+				tarmac, _radius[ax], is_front, cfg.front_sidewall_glue, cfg.get_sauce_grip(),
+				cfg.sauce_front_width if is_front else 1.0
+			)
 		# The slower the car, the stiffer a tire is against sliding. Below this speed (about walking pace) its force would
 		# throw the car back past standing still within one substep, which left coasting cars buzzing and creeping.
 		# There the force builds up over the first few millimetres rolled, as on a real tire, only sooner.
 		var arm: float = a_front if is_front else b_rear
 		var give: float = 1.0 / _mass + arm * arm * _inv_inertia.y + _cg_h * _cg_h * _inv_inertia.z
-		settle += 2.0 * SUBSTEP_DT * _tires[ax].grip_stiffness(_static_fz[ax]) * Vector2(1.0 / _mass, give)
+		var stiffness: Vector2 = _tires[ax].grip_stiffness(_static_fz[ax])
+		if _mixed:
+			stiffness = stiffness.max(_paved_tires[ax].grip_stiffness(_static_fz[ax]))
+		settle += 2.0 * SUBSTEP_DT * stiffness * Vector2(1.0 / _mass, give)
 	_settle_speed = max(settle.x, settle.y)
 	var aero: Array = cfg.get_aero()
 	_drag_area = aero[0]
@@ -165,6 +181,9 @@ func _prepare(cfg: ChassisConfig) -> void:
 		_pod_mass_roll = p["mass"] * (p["cg_height"] - p["roll_axis"])
 	_bump_amp = float(cfg.surface_data.get("bump_amplitude_mm", 0.2)) * 0.001
 	_roll_res_coeff = float(cfg.surface_data.get("rolling_resistance", 0.018))
+	if _mixed:
+		_paved_bump_amp = float(tarmac.get("bump_amplitude_mm", 0.2)) * 0.001
+		_paved_roll_res = float(tarmac.get("rolling_resistance", 0.018))
 
 
 func _substep(
@@ -254,10 +273,11 @@ func _substep(
 			if _relief: # Measure along the car's own upright to the slope, not to level ground
 				_normal[i] = track.ground_normal
 				_soft[i] = track.ground_drag
+				_paved[i] = track.ground_paved
 				gh = world_attach.y - (world_attach.y - gh) * _normal[i].y / max(up_w.dot(_normal[i]), 0.35) * up_cos
 		# Micro surface texture variation (carpet seam / asphalt aggregate)
 		if _bump_amp > 0.0:
-			gh += _bump_amp * sin(world_attach.x * 13.7 + world_attach.z * 9.3) * 0.5
+			gh += (lerp(_bump_amp, _paved_bump_amp, _paved[i]) if _mixed else _bump_amp) * sin(world_attach.x * 13.7 + world_attach.z * 9.3) * 0.5
 
 		var dist_to_ground: float = (world_attach.y - gh) / up_cos
 		var max_ext: float = _cg_h + _droop[ax]
@@ -381,6 +401,14 @@ func _substep(
 		var fx: float = tire.fx
 		var fy: float = tire.fy
 		var slope: float = tire.fx_per_omega
+		var tuck: float = tire.sidewall_jacking
+		if _mixed and _paved[i] > 0.0: # Across a join the tire goes over from one surface to the other gradually
+			var paved_tire: TireModel = _paved_tires[ax]
+			paved_tire.compute_forces(fz, v_long, v_lat, state.wheel_omega[i], eff_camber_deg, _grip[i], is_left)
+			fx = lerp(fx, paved_tire.fx, _paved[i])
+			fy = lerp(fy, paved_tire.fy, _paved[i])
+			slope = lerp(slope, paved_tire.fx_per_omega, _paved[i])
+			tuck = lerp(tuck, paved_tire.sidewall_jacking, _paved[i])
 		# Slip is against the ground speed at the end of the substep, going by the car's last acceleration
 		fx -= slope * _last_force_w.dot(w_fwd_w) * inv_mass * dt / _radius[ax]
 		var rolling: float = max(abs(v_long), TireModel.V_MIN_SLIP)
@@ -408,9 +436,9 @@ func _substep(
 		total_torque_w += (basis * r_lat_local).cross(w_right_w * fy)
 
 		# Sidewall carpet tuck-under overturning torque around chassis +Z (roll axis)
-		sidewall_roll_torque_local_z += tire.sidewall_jacking
+		sidewall_roll_torque_local_z += tuck
 		if ax == 1:
-			rear_tuck += tire.sidewall_jacking
+			rear_tuck += tuck
 
 	_pod_tuck = rear_tuck
 	if abs(sidewall_roll_torque_local_z) > 0.0:
@@ -435,7 +463,10 @@ func _substep(
 
 	# 7. Step drivetrain (Motor + ESC + Front Diff)
 	# The car is pushed by the same tire forces that the wheels felt, at ground height (full pitch transfer)
-	Drivetrain.step_drivetrain(state, cfg, throttle_cmd, brake_cmd, _tire_fx, _tire_slope, _roll_res_coeff, dt)
+	var roll_res: float = _roll_res_coeff
+	if _mixed:
+		roll_res = lerp(roll_res, _paved_roll_res, 0.25 * (_paved[0] + _paved[1] + _paved[2] + _paved[3]))
+	Drivetrain.step_drivetrain(state, cfg, throttle_cmd, brake_cmd, _tire_fx, _tire_slope, roll_res, dt)
 	for i in range(4):
 		var fx: float = _tire_fx[i]
 		state.wheel_fx[i] = fx

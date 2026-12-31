@@ -42,7 +42,7 @@ func clear() -> void:
 
 
 ## Moves on by dt and throws what the wheels dig up. Call it only while the car is being simulated.
-func throw_dirt(state: VehicleState, cfg: ChassisConfig, dt: float) -> void:
+func throw_dirt(state: VehicleState, cfg: ChassisConfig, track: TrackData, dt: float) -> void:
 	if not visible:
 		return
 	_clock += dt
@@ -51,6 +51,9 @@ func throw_dirt(state: VehicleState, cfg: ChassisConfig, dt: float) -> void:
 	var total: float = 0.0
 	for i in range(4):
 		_effort[i] = _get_effort(state, cfg, basis, i)
+		if track.has_tarmac and _effort[i] > 0.0:
+			track.get_ground_height(state.wheel_contact_world[i].x, state.wheel_contact_world[i].z)
+			_effort[i] *= 1.0 - track.ground_paved
 		total += _effort[i]
 	if total < FEW_BELOW:
 		_due = 0.0

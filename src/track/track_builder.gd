@@ -44,7 +44,7 @@ func set_ceiling_visible(vis: bool) -> void:
 		_ceiling_node.visible = vis
 
 
-func build_track(track: TrackData, surface_data: Dictionary) -> void:
+func build_track(track: TrackData, surface_data: Dictionary, tarmac := Color.BLACK) -> void:
 	if _track_root != null:
 		_track_root.queue_free()
 	_ceiling_node = null
@@ -57,7 +57,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	_shadows = VenueMesh.new()
 
 	var stripe: Color = _color(surface_data.get("stripe_color", [0.92, 0.92, 0.94]))
-	_add_surface(track, surface_data)
+	_add_surface(track, surface_data, tarmac)
 	if track.has_relief:
 		_add_fence(track)
 		_add_crest_markers(track)
@@ -127,11 +127,11 @@ static func _color(a: Array) -> Color:
 
 # --- Circuit ---
 
-func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
+func _add_surface(track: TrackData, surface_data: Dictionary, tarmac: Color) -> void:
 	var half := Vector2(track.half_width + 0.2, track.half_depth + 0.2)
 	var mesh := VenueMesh.new(_tubes)
 	if track.has_relief:
-		mesh.terrain(track, _color(surface_data["surface_color"]), _color(surface_data["infield_color"]))
+		mesh.terrain(track, _color(surface_data["surface_color"]), _color(surface_data["infield_color"]), tarmac)
 	elif track.has_grass:
 		_add_lane(track, mesh, surface_data)
 	elif track.lane_half_width > 0.0: # Bare floor shows either side of the carpet lane

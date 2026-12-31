@@ -148,7 +148,8 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	_track = TrackData.create_preset(track_id)
 	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on dirt circuits
 		_cfg.apply_surface_preset(_track.default_surface_id)
-	_track_builder.build_track(_track, _cfg.surface_data)
+	var tarmac: Array = _cfg.surface_catalog[_track.tarmac_surface_id]["surface_color"] if _track.has_tarmac else [0, 0, 0]
+	_track_builder.build_track(_track, _cfg.surface_data, Color(tarmac[0], tarmac[1], tarmac[2]))
 	_dirt_spray.set_surface(_cfg.surface_data)
 	_camera.configure_for_track(_track)
 
@@ -287,7 +288,7 @@ func _process(delta: float) -> void:
 	if not ui_open and not _page_paused:
 		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.get_drive(), _radio.brake, delta)
 		_watch_for_stuck_car(delta)
-		_dirt_spray.throw_dirt(_state, _cfg, simulated)
+		_dirt_spray.throw_dirt(_state, _cfg, _track, simulated)
 
 		# Automatic track marshal flip if traction-rolled onto roof
 		if _state.is_flipped and _state.flipped_timer >= MARSHAL_AUTO_FLIP_SECONDS:

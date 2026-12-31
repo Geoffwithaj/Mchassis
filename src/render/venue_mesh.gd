@@ -40,7 +40,7 @@ func light_at(p: Vector3, n: Vector3) -> float:
 
 
 ## The ground of a hilly track, one point per cell of its height map. Slopes are lit as if steeper, so they can be seen.
-func terrain(track: TrackData, dirt: Color, grass: Color) -> void:
+func terrain(track: TrackData, dirt: Color, grass: Color, tarmac := Color.BLACK) -> void:
 	var size: Vector2i = track.relief_size
 	var row: int = size.x
 	var first: int = _verts.size()
@@ -56,6 +56,8 @@ func terrain(track: TrackData, dirt: Color, grass: Color) -> void:
 			var patch: float = 1.0 + 0.10 * sin(p.x * 0.9 + 2.0 * sin(p.y * 0.7)) * sin(p.y * 1.3 + p.x * 0.4)
 			var paint: Color = dirt.lerp(grass, rough) * (patch if rough > 0.5 else 1.0)
 			paint *= 1.0 - 0.16 * track.worn[at] # The line the cars wear in
+			if track.has_tarmac:
+				paint = paint.lerp(tarmac * (1.0 + 0.12 * track.worn[at]), track.paved[at]) # Dusty where the cars run
 			paint = paint.lerp(Color(0.72, 0.58, 0.41), clamp((track.shape[at] - 0.10) * 3.2, 0.0, 0.75)) # Dry, pale crests
 			paint *= 1.0 + clamp(track.shape[at] * 2.2, -0.35, 0.0) # Damp, dark dips
 			_verts.append(Vector3(p.x, h, p.y))
