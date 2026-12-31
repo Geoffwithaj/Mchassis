@@ -40,5 +40,23 @@
     "infield_color": [0.20, 0.34, 0.18],
     "roughness": 0.88,
     "notes": "Lower-grip outdoor tarmac with slight surface undulations. Rewards heavy front diff oil, throttle finesse, and softer springs."
+  },
+  "loose_dirt": {
+    "id": "loose_dirt",
+    "name": "Loose Dirt (Rally)",
+    "mu_base": 0.78,
+    "loose": {
+      "slip_ratio": 0.17,
+      "slip_angle_deg": 11.0,
+      "shape": 1.5,
+      "plow": 0.22
+    },
+    "rolling_resistance": 0.045,
+    "bump_amplitude_mm": 1.2,
+    "surface_color": [0.50, 0.37, 0.25],
+    "stripe_color": [0.90, 0.88, 0.82],
+    "infield_color": [0.24, 0.33, 0.15],
+    "roughness": 1.0,
+    "notes": "Hard-packed dirt with a loose top. Every number is an estimate. Grip rises with slip and levels off instead of peaking, so the cars slide a long way before letting go. Tires use their loose_grip here, not grip_multiplier, and sauce does nothing."
   }
 }

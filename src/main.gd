@@ -26,6 +26,7 @@ var _sun: DirectionalLight3D
 var _world_env: WorldEnvironment
 var _touch_mode: bool = false
 var _stuck_time: float = 0.0
+var _setup_before_dirt: Dictionary = {}
 var _page_paused: bool = false      # The web page is asking the player to turn their phone
 var _page_pause_callback: JavaScriptObject # Must be kept, or the browser loses it
 
@@ -140,13 +141,13 @@ func _setup_lighting() -> void:
 
 func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	_track = TrackData.create_preset(track_id)
-	if apply_default_surface:
+	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on dirt circuits
 		_cfg.apply_surface_preset(_track.default_surface_id)
 	_track_builder.build_track(_track, _cfg.surface_data)
 	_camera.configure_for_track(_track)
 
 	# Adjust ambient mood slightly for outdoor asphalt vs indoor carpet gym
-	var is_outdoor: bool = _cfg.surface_id == "outdoor_asphalt"
+	var is_outdoor: bool = _cfg.surface_id == "outdoor_asphalt" or _track.has_relief
 	if _world_env != null and _world_env.environment != null:
 		_world_env.environment.background_color = Color(0.45, 0.66, 0.90) if is_outdoor else Color(0.11, 0.13, 0.17)
 		_world_env.environment.ambient_light_energy = 0.55 if not _track.has_club_props else 0.92
@@ -155,7 +156,7 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 
 
 func _reset_car_to_grid() -> void:
-	_state.reset(_track.spawn_pos, _track.spawn_yaw_rad, _cfg.get_cg_height_m())
+	_track.place_car(_state, _track.spawn_pos.x, _track.spawn_pos.z, _track.spawn_yaw_rad, _cfg.get_cg_height_m())
 	_lap_timer.reset(_state.position)
 	_car_node.sync_from_state(_state, _cfg)
 
@@ -166,8 +167,7 @@ func _marshal_flip_in_place() -> void:
 	var yaw: float = _track.spawn_yaw_rad
 	if fwd_flat.length_squared() > 0.01:
 		yaw = atan2(-fwd_flat.x, -fwd_flat.z)
-	var safe_pos := Vector3(_state.position.x, 0.0, _state.position.z)
-	_state.reset(safe_pos, yaw, _cfg.get_cg_height_m())
+	_track.place_car(_state, _state.position.x, _state.position.z, yaw, _cfg.get_cg_height_m())
 	_hud.show_alert("Corner Marshal: Car back on wheels!", Color(0.45, 0.95, 0.55), 1.4)
 
 
@@ -230,6 +230,8 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 	var switched_track: bool = new_track_id != _track.track_id
 	if switched_track or rebuild_track:
 		_load_track(new_track_id, switched_track)
+		if switched_track and _follow_track_class():
+			rebuild_car = true
 		if switched_track:
 			_reset_car_to_grid()
 	if rebuild_car:
@@ -238,6 +240,22 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 		_state.position.y = max(_state.position.y, _cfg.get_cg_height_m())
 		_state.update_render_pose(0.0)
 	_hud.update_badge(_cfg, _track)
+
+
+## Puts a rally car on a dirt circuit, and gives the old car back on the way to another track. True if the car changed.
+func _follow_track_class() -> bool:
+	var wanted: String = _track.default_class_id
+	if wanted != "" and _cfg.class_id != wanted and _cfg.class_catalog.has(wanted):
+		_setup_before_dirt = _cfg.to_setup_dict()
+		_cfg.apply_class(wanted)
+		return true
+	if wanted == "" and not _setup_before_dirt.is_empty():
+		var before: Dictionary = _setup_before_dirt
+		_setup_before_dirt = {}
+		before["surface_id"] = _cfg.surface_id
+		_cfg.from_setup_dict(before)
+		return true
+	return false
 
 
 ## Points out the reverse button once the car has been pushing against something for a moment.

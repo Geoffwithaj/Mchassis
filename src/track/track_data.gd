@@ -8,12 +8,14 @@ const BARRIER_HALF_WIDTH := 0.045  # 90mm wide PVC / click-track divider boards
 
 const CARCAR_LAYOUTS_PATH := "res://data/carcar_layouts.json"
 const CIRCUITS_PATH := "res://data/circuits.json"
+const RALLY_PATH := "res://data/rally_tracks.json"
 const REPLACED_TRACKS := {"indoor_technical": "flowing_carpet", "club_flowing": "flowing_asphalt"} # Old ids
 const CURB_POINT_SPACING := 0.2    # Curved curbs are smoothed into straight pieces about this long (m)
 
 var track_id: String = ""
 var track_name: String = ""
 var default_surface_id: String = "crc_black_carpet"
+var default_class_id: String = "" # Class to switch to when this track is picked, if it exists
 
 # Arena footprint (centered at origin)
 var half_width: float = 12.0   # X half-extent (24m wide)
@@ -69,6 +71,25 @@ var _near_edge: bool = false   # The car is close enough to the lane's edge for 
 var _lane_at: int = 0          # Centre line point nearest the car
 var _wheel_grip: float = 1.0   # From the last get_ground_height()
 
+# Dirt circuits: a height map with grass around the lane. Everything is worked out once, so wheels only look it up
+const RELIEF_CELL := 0.25       # m
+const BANK_PER_BEND := 0.16     # Slope of a bend per 1/m of curve, up to BANK_MAX
+const BANK_MAX := 0.07
+const BERM_HEIGHT := 0.022      # Soft lip along the lane
+const BERM_WIDTH := 0.8
+const RIPPLE := Vector2(0.0018, 0.0045) # Height of the ripples on the lane and in the grass (m)
+const ROUGH_GRIP := 0.80
+const ROUGH_DRAG := 0.09        # Share of the load that holds a wheel back in the grass
+const EDGE_BANK := Vector2(1.8, 0.14) # Width and height of the grass bank inside the boundary (m)
+var has_relief: bool = false
+var ground_normal := Vector3.UP # From the last get_ground_height()
+var ground_drag: float = 0.0
+var ground_rough: float = 0.0   # 0 on the lane, 1 in the grass
+var relief := PackedFloat32Array()
+var rough := PackedFloat32Array()
+var relief_size := Vector2i.ZERO
+var relief_origin := Vector2.ZERO
+
 # Optional club venue props (pit tables along far edge, safety cones along stand wall)
 var has_club_props: bool = false
 
@@ -83,6 +104,10 @@ static func list_tracks() -> Array[Dictionary]:
 	for id in circuits:
 		if not id.begins_with("_"):
 			out.append({"id": id, "label": circuits[id]["name"]})
+	var rally: Dictionary = _load_json(RALLY_PATH)
+	for id in rally:
+		if not id.begins_with("_"):
+			out.append({"id": id, "label": rally[id]["name"]})
 	return out
 
 
@@ -97,7 +122,11 @@ static func create_preset(id: String) -> TrackData:
 		if circuits.has(id):
 			td._build_circuit(id, circuits[id])
 		else:
-			td._build_carcar("carcar_a", layouts["carcar_a"])
+			var rally: Dictionary = _load_json(RALLY_PATH)
+			if rally.has(id):
+				td._build_rally(id, rally[id])
+			else:
+				td._build_carcar("carcar_a", layouts["carcar_a"])
 	td._compile_segments()
 	return td
 
@@ -209,16 +238,178 @@ func _build_circuit(id: String, d: Dictionary) -> void:
 				edge.append(centre_line[k] + sides[k] * way * lane_half_width)
 			barrier_strips.append(edge)
 
+	_add_gates(sides, KERB_WIDTH if has_grass else 0.0)
+
+
+func _add_gates(sides: PackedVector2Array, spare: float) -> void:
 	var count: int = centre_line.size()
 	var gates: int = 6
 	for g in range(gates):
 		# Start/finish a little ahead of the grid
 		var i: int = (4 + g * count / gates) % count
-		var reach: Vector2 = sides[i] * (lane_half_width + (KERB_WIDTH if has_grass else 0.0))
+		var reach: Vector2 = sides[i] * (lane_half_width + spare)
 		var way: Vector2 = (centre_line[(i + 1) % count] - centre_line[i]).normalized()
 		timing_gates.append({"a": centre_line[i] - reach, "b": centre_line[i] + reach, "forward": way})
 		var arrow: int = (i + count / gates / 2) % count
 		direction_arrows.append({"pos": centre_line[arrow], "dir": (centre_line[(arrow + 1) % count] - centre_line[arrow]).normalized()})
+
+
+func _build_rally(id: String, d: Dictionary) -> void:
+	track_id = id
+	track_name = d["name"]
+	default_surface_id = d["surface"]
+	default_class_id = d["class"]
+	half_width = d["half_width"]
+	half_depth = d["half_depth"]
+	corner_chamfer = d["corner_chamfer"]
+	centre_line = PackedVector2Array(_points(d["centre"]))
+	driving_line = _points(d["centre"])
+	lane_half_width = d["lane_half_width"]
+	has_relief = true
+	_shape_ground(d["hills"])
+	var ahead: Vector2 = centre_line[1] - centre_line[0]
+	spawn_pos = Vector3(centre_line[0].x, 0.0, centre_line[0].y)
+	spawn_yaw_rad = atan2(-ahead.x, -ahead.y)
+	rostrum_pos = Vector3(0.0, 4.0, half_depth + 1.6)
+	_add_gates(VenueMesh.mitres(driving_line, true), 1.0)
+
+
+## Fills the height map: hills, banked bends, a soft lip along the lane and a grass bank inside the boundary.
+func _shape_ground(hills: Array) -> void:
+	relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
+	relief_size = Vector2i((-relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
+	var count: int = relief_size.x * relief_size.y
+	relief.resize(count)
+	rough.resize(count)
+	rough.fill(1.0)
+	for h in hills:
+		var from := Vector2i(((Vector2(h[0] - h[2], h[1] - h[3]) - relief_origin) / RELIEF_CELL).ceil())
+		var to := Vector2i(((Vector2(h[0] + h[2], h[1] + h[3]) - relief_origin) / RELIEF_CELL).floor())
+		for iz in range(max(from.y, 0), min(to.y, relief_size.y - 1) + 1):
+			for ix in range(max(from.x, 0), min(to.x, relief_size.x - 1) + 1):
+				var off: Vector2 = (relief_origin + Vector2(ix, iz) * RELIEF_CELL - Vector2(h[0], h[1])) / Vector2(h[2], h[3])
+				var r: float = off.length()
+				if r < 1.0:
+					relief[iz * relief_size.x + ix] += float(h[4]) * pow(cos(r * PI * 0.5), 2.0)
+
+	# How far each cell is from the lane's centre line, sideways (+ = the side orthogonal() points to), and the slope there
+	var n: int = centre_line.size()
+	var bank := PackedFloat32Array()
+	for i in range(n):
+		var before: Vector2 = centre_line[i] - centre_line[i - 5]
+		var after: Vector2 = centre_line[(i + 5) % n] - centre_line[i]
+		bank.append(clamp(before.angle_to(after) / after.length() * BANK_PER_BEND, -BANK_MAX, BANK_MAX))
+	for _pass in range(6):
+		var soft := PackedFloat32Array()
+		for i in range(n):
+			soft.append((bank[i - 1] + bank[i] + bank[(i + 1) % n]) / 3.0)
+		bank = soft
+	var reach: float = lane_half_width + 1.6
+	var near := PackedFloat32Array()
+	near.resize(count)
+	near.fill(INF)
+	var side := PackedFloat32Array()
+	side.resize(count)
+	var slope := PackedFloat32Array()
+	slope.resize(count)
+	for i in range(n):
+		var a: Vector2 = centre_line[i]
+		var ab: Vector2 = centre_line[(i + 1) % n] - a
+		var from := Vector2i(((a - Vector2.ONE * reach - relief_origin) / RELIEF_CELL).floor())
+		var to := Vector2i(((a + Vector2.ONE * reach - relief_origin) / RELIEF_CELL).ceil())
+		for iz in range(max(from.y, 0), min(to.y, relief_size.y - 1) + 1):
+			for ix in range(max(from.x, 0), min(to.x, relief_size.x - 1) + 1):
+				var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL - a
+				var t: float = clamp(p.dot(ab) / ab.length_squared(), 0.0, 1.0)
+				var off: Vector2 = p - ab * t
+				var d: float = off.length()
+				var at: int = iz * relief_size.x + ix
+				if d < near[at]:
+					near[at] = d
+					side[at] = 1.0 if off.dot(ab.orthogonal()) > 0.0 else -1.0
+					slope[at] = lerp(bank[i], bank[(i + 1) % n], t)
+	for iz in range(relief_size.y):
+		for ix in range(relief_size.x):
+			var at: int = iz * relief_size.x + ix
+			if near[at] < reach:
+				var out: float = near[at] - lane_half_width
+				var lift: float = slope[at] * side[at] * min(near[at], lane_half_width)
+				if out > 0.0:
+					lift *= 1.0 - smoothstep(0.0, 1.6, out)
+					if out < BERM_WIDTH:
+						lift += BERM_HEIGHT * pow(sin(out / BERM_WIDTH * PI), 2.0)
+				relief[at] += lift
+				rough[at] = smoothstep(0.0, 0.5, out)
+			var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL
+			relief[at] += EDGE_BANK.y * smoothstep(EDGE_BANK.x, 0.0, get_edge_distance(p))
+
+
+## How far inside the boundary a point is.
+func get_edge_distance(p: Vector2) -> float:
+	var in_x: float = half_width - absf(p.x)
+	var in_z: float = half_depth - absf(p.y)
+	return min(min(in_x, in_z), (in_x + in_z - corner_chamfer) * 0.7071)
+
+
+## Height of the ground, also setting ground_normal, ground_drag and ground_rough.
+func _query_relief(x: float, z: float) -> float:
+	var gx: float = clamp((x - relief_origin.x) / RELIEF_CELL, 0.0, relief_size.x - 1.001)
+	var gz: float = clamp((z - relief_origin.y) / RELIEF_CELL, 0.0, relief_size.y - 1.001)
+	var ix: int = int(gx)
+	var iz: int = int(gz)
+	gx -= ix
+	gz -= iz
+	var at: int = iz * relief_size.x + ix
+	var below: int = at + relief_size.x
+	var a: float = relief[at]
+	var b: float = relief[at + 1]
+	var c: float = relief[below]
+	var d: float = relief[below + 1]
+	var near_edge: float = a + (b - a) * gx
+	var far_edge: float = c + (d - c) * gx
+	a = b - a + (d - c - b + a) * gz # Rise across the cell along x
+	var ra: float = rough[at]
+	var rc: float = rough[below]
+	ra += (rough[at + 1] - ra) * gx
+	rc += (rough[below + 1] - rc) * gx
+	ground_rough = ra + (rc - ra) * gz
+	ground_drag = ROUGH_DRAG * ground_rough
+	_wheel_grip = 1.0 - (1.0 - ROUGH_GRIP) * ground_rough
+	var ripple: float = RIPPLE.x + (RIPPLE.y - RIPPLE.x) * ground_rough
+	var phase: float = x * 5.1 + z * 3.7
+	var cross: float = x * 2.9 - z * 4.6
+	var rise: float = ripple * cos(phase)
+	var rise_2: float = ripple * cos(cross)
+	ground_normal = Vector3(-a / RELIEF_CELL - rise * 5.1 - rise_2 * 2.9, 1.0, -(far_edge - near_edge) / RELIEF_CELL - rise * 3.7 + rise_2 * 4.6).normalized()
+	return near_edge + (far_edge - near_edge) * gz + ripple * (sin(phase) + sin(cross))
+
+
+## Ground height for drawing, 0 on a flat track.
+func get_drawn_height(p: Vector2) -> float:
+	return _query_relief(p.x, p.y) if has_relief else 0.0
+
+
+## Stands the car on the ground at (x, z), square to the slope.
+func place_car(state: VehicleState, x: float, z: float, yaw: float, cg_height_m: float) -> void:
+	state.reset(Vector3(x, 0.0, z), yaw, cg_height_m)
+	if not has_relief:
+		return
+	var basis := Basis(state.orientation)
+	var feet: Array[Vector3] = []
+	for corner in [Vector3(-0.08, 0.0, -0.12), Vector3(0.08, 0.0, -0.12), Vector3(-0.08, 0.0, 0.12), Vector3(0.08, 0.0, 0.12)]:
+		var foot: Vector3 = basis * corner + Vector3(x, 0.0, z)
+		foot.y = _query_relief(foot.x, foot.z)
+		feet.append(foot)
+	var up: Vector3 = (feet[1] + feet[3] - feet[0] - feet[2]).cross(feet[0] + feet[1] - feet[2] - feet[3]).normalized()
+	var middle: Vector3 = (feet[0] + feet[1] + feet[2] + feet[3]) * 0.25
+	var twist: float = 0.0 # Clear of the highest corner, so that no wheel starts pressed into the ground
+	for foot in feet:
+		twist = max(twist, (foot - middle).dot(up))
+	state.position = middle + up * (cg_height_m + twist)
+	state.orientation = (Quaternion(Vector3.UP, up) * state.orientation).normalized()
+	for i in range(4):
+		state.wheel_prev_dist[i] = 0.0 # The dampers start at rest
+	state.update_render_pose(0.0)
 
 
 ## Kerbs on the inside of every bend, and on the outside where cars run wide leaving it. Each point of the centre line
@@ -351,7 +542,7 @@ func _query_lane(p: Vector2) -> float:
 
 ## True when the ground near the car is not simply flat and even.
 func has_active_discs() -> bool:
-	return _near_edge or not _active_discs.is_empty()
+	return has_relief or _near_edge or not _active_discs.is_empty()
 
 
 func get_active_wall_points() -> PackedVector2Array:
@@ -363,6 +554,8 @@ func has_active_walls() -> bool:
 
 
 func get_ground_height(x: float, z: float) -> float:
+	if has_relief:
+		return _query_relief(x, z)
 	# Smooth dome elevation on circular apex discs (curbs)
 	var h: float = _query_lane(Vector2(x, z)) if _near_edge else 0.0
 	for disc in _active_discs:
@@ -380,7 +573,7 @@ func get_ground_height(x: float, z: float) -> float:
 
 
 func get_grip_scale(x: float, z: float) -> float:
-	if _near_edge:
+	if has_relief or _near_edge:
 		return _wheel_grip # Set by get_ground_height(), which is always asked first
 	# Slightly slicker plastic curb tops when riding right over an apex disc
 	for disc in _active_discs:

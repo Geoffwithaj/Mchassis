@@ -39,12 +39,15 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	add_child(_track_root)
 	_parts.clear()
 	_ceiling_parts.clear()
-	_tubes = TUBE_ROWS if track.has_club_props else ([] if track.has_grass else HALL_TUBE_ROWS)
+	_tubes = TUBE_ROWS if track.has_club_props else ([] if track.has_grass or track.has_relief else HALL_TUBE_ROWS)
 	_shadows = VenueMesh.new()
 
 	var stripe: Color = _color(surface_data.get("stripe_color", [0.92, 0.92, 0.94]))
 	_add_surface(track, surface_data)
-	_add_pipes(track, stripe)
+	if track.has_relief:
+		_add_fence(track)
+	else:
+		_add_pipes(track, stripe)
 	for outline in track.tarps:
 		_part("tarp").polygon(outline, 0.006, Color.WHITE, 2.6)
 	for disc in track.apex_discs:
@@ -54,16 +57,21 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	for arrow in track.direction_arrows:
 		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe)
 	if track.timing_gates.size() > 0:
-		_add_start_finish(track.timing_gates[0], not track.has_club_props)
+		_add_start_finish(track, not track.has_club_props and not track.has_relief)
 
 	if track.has_club_props:
 		_add_carcar_hall(track)
 	else:
-		if not track.has_grass:
+		if track.has_relief:
+			_add_countryside(track, _color(surface_data.get("infield_color", [0.24, 0.33, 0.15])))
+		elif not track.has_grass:
 			_add_plain_hall(track)
 		var apron := Vector2(track.half_width + 13.0, track.half_depth + 13.0)
-		_part("grime").quad(Vector3(-apron.x, -0.015, -apron.y), Vector3(apron.x * 2.0, 0, 0), Vector3(0, 0, apron.y * 2.0), Vector3.UP,
-			_color(surface_data.get("infield_color", [0.16, 0.18, 0.22])) * 1.9, Rect2(Vector2.ZERO, apron / 4.0))
+		var grass: Color = _color(surface_data.get("infield_color", [0.16, 0.18, 0.22])) * 1.9
+		var hole: Vector2 = -track.relief_origin # Hilly ground may dip below the apron, so it goes round it
+		for r in ([Rect2(-apron, apron * 2.0)] if not track.has_relief else [Rect2(-apron.x, -apron.y, apron.x * 2.0, apron.y - hole.y), Rect2(-apron.x, hole.y, apron.x * 2.0, apron.y - hole.y),
+				Rect2(-apron.x, -hole.y, apron.x - hole.x, hole.y * 2.0), Rect2(hole.x, -hole.y, apron.x - hole.x, hole.y * 2.0)]):
+			_part("grime").quad(Vector3(r.position.x, -0.015, r.position.y), Vector3(r.size.x, 0, 0), Vector3(0, 0, r.size.y), Vector3.UP, grass, Rect2((r.position + apron) / 8.0, r.size / 8.0))
 		var deck := Vector3(track.rostrum_pos.x, track.rostrum_pos.y - 1.4, track.rostrum_pos.z + 0.5)
 		_part().box(Vector3(7.5, 0.2, 1.6), deck, Color(0.22, 0.25, 0.30))
 
@@ -102,7 +110,9 @@ static func _color(a: Array) -> Color:
 func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	var half := Vector2(track.half_width + 0.2, track.half_depth + 0.2)
 	var mesh := VenueMesh.new(_tubes)
-	if track.has_grass:
+	if track.has_relief:
+		mesh.terrain(track, _color(surface_data["surface_color"]), _color(surface_data["infield_color"]))
+	elif track.has_grass:
 		_add_lane(track, mesh, surface_data)
 	elif track.lane_half_width > 0.0: # Bare floor shows either side of the carpet lane
 		_part("floor").quad(Vector3(-half.x, -0.004, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP, Color(0.62, 0.62, 0.60), Rect2(Vector2.ZERO, half / 4.0))
@@ -114,9 +124,45 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	mat.shader = SURFACE_SHADER
 	mat.set_shader_parameter("grain", load(TEXTURES % "carpet"))
 	mat.set_shader_parameter("wear", load(TEXTURES % "grime"))
-	if surface_data.get("id", "") == "outdoor_asphalt":
+	if track.has_relief:
+		mat.set_shader_parameter("grain_size", 1.3)
+		mat.set_shader_parameter("wear_size", 5.0)
+	elif surface_data.get("id", "") == "outdoor_asphalt":
 		mat.set_shader_parameter("grain_size", 1.6)
 	mesh.commit(_track_root, mat)
+
+
+## Low boards round a dirt circuit, standing in the grass bank.
+func _add_fence(track: TrackData) -> void:
+	var edge: Array = _spaced(track.get_outer_perimeter_points(), true)
+	for i in range(edge.size()):
+		var a: Vector2 = edge[i]
+		var b: Vector2 = edge[(i + 1) % edge.size()]
+		var mid: Vector2 = (a + b) * 0.5
+		var top: float = track.get_drawn_height(mid) + 0.11
+		var paint := Color(0.62, 0.49, 0.33) if i % 2 == 0 else Color(0.55, 0.43, 0.29)
+		_part().box(Vector3(0.05, top + 0.05, a.distance_to(b)), Vector3(mid.x, (top - 0.05) * 0.5, mid.y), paint, atan2(b.x - a.x, b.y - a.y))
+
+
+## Bushes and trees in the grass outside the boards. Seeded, so they stay put.
+func _add_countryside(track: TrackData, grass: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for _i in range(70):
+		var p := Vector2(rng.randf_range(-1.0, 1.0) * (track.half_width + 11.0), rng.randf_range(-1.0, 0.7) * (track.half_depth + 11.0))
+		if track.get_edge_distance(p) > -1.6 or (p.y > 0.0 and absf(p.x) < track.half_width + 1.6):
+			continue
+		var at := Vector3(p.x, -0.02, p.y)
+		var leaf: Color = grass.lerp(Color(0.13, 0.27, 0.12), rng.randf()) * rng.randf_range(0.85, 1.15)
+		if rng.randf() < 0.5:
+			var tall: float = rng.randf_range(1.8, 3.6)
+			_part().cone(at, 0.10, 0.07, tall * 0.3, Color(0.32, 0.23, 0.15), 6)
+			_part().cone(at + Vector3(0, tall * 0.22, 0), tall * 0.26, tall * 0.13, tall * 0.42, leaf, 8)
+			_part().cone(at + Vector3(0, tall * 0.52, 0), tall * 0.20, 0.01, tall * 0.48, leaf * 1.06, 8)
+		else:
+			var wide: float = rng.randf_range(0.25, 0.6)
+			_part().cone(at, wide, wide * 0.45, wide * 0.8, leaf, 8)
+			_part().cone(at + Vector3(0, wide * 0.8, 0), wide * 0.45, 0.02, wide * 0.2, leaf, 8)
 
 
 ## Asphalt with white edge lines and kerbs, laid over the grass.
@@ -179,7 +225,8 @@ func _add_direction_arrow(pos: Vector2, dir: Vector2, color: Color) -> void:
 		_part("grime").box(Vector3(0.05, 0.002, 0.42), at, color.darkened(0.25), angle + side * -0.65)
 
 
-func _add_start_finish(gate: Dictionary, with_gantry: bool) -> void:
+func _add_start_finish(track: TrackData, with_gantry: bool) -> void:
+	var gate: Dictionary = track.timing_gates[0]
 	var a: Vector2 = gate["a"]
 	var b: Vector2 = gate["b"]
 	var mid: Vector2 = (a + b) * 0.5
@@ -194,6 +241,7 @@ func _add_start_finish(gate: Dictionary, with_gantry: bool) -> void:
 		for k in range(2):
 			var white: bool = (i + k) % 2 == 0
 			var at: Vector3 = Vector3(mid.x, 0.002, mid.y) + basis * Vector3((k - 0.5) * 0.14, 0.0, (i + 0.5) / rows * length - length * 0.5)
+			at.y += track.get_drawn_height(Vector2(at.x, at.z))
 			_part().box(Vector3(0.14, 0.002, length / rows), at, Color(0.90, 0.90, 0.88) if white else Color(0.07, 0.07, 0.08), angle)
 
 	if with_gantry:
@@ -202,7 +250,7 @@ func _add_start_finish(gate: Dictionary, with_gantry: bool) -> void:
 		_part().box(Vector3(0.12, 0.12, length + 0.12), Vector3(mid.x, 0.77, mid.y), Color(0.14, 0.16, 0.20), angle)
 	else:
 		for pt in [a, b]: # Low markers keep the view from the stand clear
-			_part().box(Vector3(0.13, 0.13, 0.13), Vector3(pt.x, 0.065, pt.y), red, angle)
+			_part().box(Vector3(0.13, 0.13, 0.13), Vector3(pt.x, 0.065 + track.get_drawn_height(pt), pt.y), red, angle)
 
 
 # --- CARCAR hall ---

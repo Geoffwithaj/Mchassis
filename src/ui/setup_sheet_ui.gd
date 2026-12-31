@@ -213,6 +213,7 @@ func _rebuild_controls() -> void:
 	_add_dropdown("Circuit Layout", trk_labels, trk_idx, func(idx: int):
 		_current_track_id = _tracks[idx]["id"]
 		setup_changed.emit(false, true)
+		_rebuild_controls() # The track brings its own surface, and a dirt circuit its own class
 	)
 	var credit := Label.new() # The map data's license asks for this
 	credit.text = "Flowing Carpet and Flowing Asphalt lines: © OpenStreetMap contributors (openstreetmap.org/copyright)"
@@ -221,7 +222,8 @@ func _rebuild_controls() -> void:
 	credit.add_theme_color_override("font_color", Color(0.65, 0.72, 0.80))
 	_content_vb.add_child(credit)
 
-	var surf_ids: Array[String] = ["crc_black_carpet", "grey_carpet", "outdoor_asphalt"]
+	# Dirt belongs to the dirt circuits, and the other surfaces to the flat ones
+	var surf_ids: Array = _cfg.surface_catalog.keys().filter(func(s): return _cfg.surface_catalog[s].has("loose") == _cfg.surface_data.has("loose"))
 	var surf_labels: Array[String] = []
 	var surf_idx: int = 0
 	for i in range(surf_ids.size()):
