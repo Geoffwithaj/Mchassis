@@ -266,7 +266,11 @@ func get_legal_bodies() -> Array:
 
 
 ## Fits a body, setting the wheelbase it is made for (or the nearest the chassis has).
+## Paint changes with it, unless the driver has picked their own.
 func apply_body(id: String) -> void:
+	var usual: Dictionary = BodyBuilder.USUAL_PAINT
+	if body_color_id in [usual.get(body_style, ""), str(chassis_catalog.get(chassis_id, {}).get("body_color_id", ""))]:
+		body_color_id = usual.get(BodyBuilder.resolve_body(id), body_color_id)
 	body_style = BodyBuilder.resolve_body(id)
 	if is_formula: # Formula bodies are trimmed to suit any wheelbase
 		return
@@ -732,6 +736,15 @@ func from_setup_dict(d: Dictionary) -> void:
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
 	tire_sauce = clamp(float(d.get("tire_sauce", tire_sauce)), 0.0, 1.0)
 	sauce_front_width = clamp(float(d.get("sauce_front_width", sauce_front_width)), 0.0, 1.0) # Older setups: the car's default
-	body_style = BodyBuilder.resolve_body(str(d.get("body_style", body_style)))
 	body_color_id = str(d.get("body_color_id", body_color_id))
+	var saved_body: String = str(d.get("body_style", body_style))
+	saved_body = BodyBuilder.BODY_ALIASES.get(saved_body, saved_body)
+	if BodySpecs.has(saved_body):
+		body_style = saved_body
+	elif not is_formula and absf(BodySpecs.get_fit_mm(body_style) - wheelbase_mm) > 1.0:
+		# The body has since been removed. The chassis's usual one doesn't suit this wheelbase, so fit one that does
+		for id in get_legal_bodies():
+			if absf(BodySpecs.get_fit_mm(id) - wheelbase_mm) < 1.0:
+				body_style = id
+				break
 	_enforce_class()

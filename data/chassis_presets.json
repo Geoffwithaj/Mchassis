@@ -207,7 +207,7 @@
     "default_diff_preload_nm": 0.002,
     "drag_brake_scale": 0.25,
     "body_color_id": "fluoro_yellow",
-    "body_style": "mazda_nd",
+    "body_style": "mazda_miata",
     "notes": "Rear-midship motor, rear-wheel drive, M-07 generation suspension and gear diff. Weight split from owners who measured 43/57 and 42/58. Ratios published for the M-08R: 5.776:1 on 20T, 4.813:1 on 24T. Tamiya is reported to list eight ratios, one for each pinion from 17T to 24T. CG height is assumed to match the M-07. No front anti-roll bar, so the front tires grip better; adding one calms it. That is a judgement, not a Tamiya setup."
   },
   "mg_evo": {
@@ -222,7 +222,7 @@
     "default_pinion": 28,
     "fixed_gears": true,
     "body_color_id": "champ_white",
-    "body_style": "mugen_crx",
+    "body_style": "honda_crx",
     "notes": "FRP double-deck, front-wheel drive. 2:1 internal ratio (published) with the 28/80 gears the club requires gives 5.71:1. A reviewer found the suspension nearly identical to the M-07 and the pace on par, so everything else is assumed to match the M-07."
   },
   "m07_yr": {

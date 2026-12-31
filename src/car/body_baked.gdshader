@@ -1,6 +1,5 @@
 shader_type spatial;
-// Painted lexan shell with baked textures, made by tools/car_bake/bake.py. Three texture reads replace all the
-// drawing body_shell.gdshader does per pixel, so it is both finer and cheaper. The textures hold the right half of the car.
+// Painted lexan shell with baked textures, made by tools/car_bake/bake.py. The textures hold the right half of the car.
 render_mode unshaded, cull_disabled;
 
 #include "res://src/car/car_light.gdshaderinc"

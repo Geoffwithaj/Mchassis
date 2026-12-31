@@ -2,8 +2,8 @@ class_name BodyBuilder
 extends RefCounted
 
 ## Builds the RC body shell and wheels.
-## Shell shapes come from BodySpecs (real-car dimensions). One smooth mesh is lofted per body with flared
-## wheel arches at the active wheelbase; body_shell.gdshader paints glass, lamps and panel gaps onto it.
+## Each shell is a mesh and three textures made by tools/car_bake from its shape in BodySpecs (real-car dimensions).
+## They are stretched here to the chassis; body_baked.gdshader paints them and cuts the wheel openings.
 
 # Bodies replaced by the ones above, for setups saved earlier
 const BODY_ALIASES := {"swift_hatch": "vw_golf", "roadster_coupe": "mazda_miata", "civic_fastback": "honda_crx"}
@@ -17,7 +17,9 @@ const PAINT_ORDER: Array[String] = [
 	"gulf_blue",
 	"tangerine",
 	"gunmetal",
-	"deep_blue"
+	"deep_blue",
+	"turquoise",
+	"purple"
 ]
 
 const PAINT_COLORS := {
@@ -27,21 +29,26 @@ const PAINT_COLORS := {
 	"fluoro_yellow": {"name": "Fluorescent Yellow (PS-27)", "main": Color(0.95, 0.84, 0.08), "accent": Color(0.10, 0.12, 0.16), "rim": Color(0.94, 0.94, 0.95)},
 	"racing_green": {"name": "British Racing Green (PS-9)", "main": Color(0.06, 0.34, 0.18), "accent": Color(0.96, 0.95, 0.88), "rim": Color(0.85, 0.72, 0.32)},
 	"gulf_blue": {"name": "Heritage Powder Blue", "main": Color(0.32, 0.70, 0.92), "accent": Color(0.96, 0.44, 0.08), "rim": Color(0.96, 0.44, 0.08)},
-	"tangerine": {"name": "Jägermeister Orange (PS-7)", "main": Color(0.95, 0.36, 0.06), "accent": Color(0.12, 0.12, 0.14), "rim": Color(0.94, 0.94, 0.95)},
+	"tangerine": {"name": "Orange (PS-7)", "main": Color(0.95, 0.36, 0.06), "accent": Color(0.12, 0.12, 0.14), "rim": Color(0.94, 0.94, 0.95)},
 	"gunmetal": {"name": "Gunmetal Metallic (PS-23)", "main": Color(0.24, 0.27, 0.32), "accent": Color(0.20, 0.88, 0.45), "rim": Color(0.72, 0.74, 0.78)},
-	"deep_blue": {"name": "Deep Rally Blue, gold wheels", "main": Color(0.03, 0.16, 0.58), "accent": Color(0.93, 0.94, 0.96), "rim": Color(0.83, 0.62, 0.20)}
+	"deep_blue": {"name": "Deep Rally Blue, gold wheels", "main": Color(0.03, 0.16, 0.58), "accent": Color(0.93, 0.94, 0.96), "rim": Color(0.83, 0.62, 0.20)},
+	"turquoise": {"name": "Turquoise, cream roof", "main": Color(0.24, 0.66, 0.68), "accent": Color(0.95, 0.92, 0.82), "rim": Color(0.90, 0.88, 0.80)},
+	"purple": {"name": "Purple Metallic (PS-18)", "main": Color(0.26, 0.10, 0.50), "accent": Color(0.93, 0.93, 0.96), "rim": Color(0.88, 0.89, 0.92)}
+}
+
+# Paint each body starts in, so that no two in a class look alike
+const USUAL_PAINT := {
+	"mini_cooper": "rally_red", "alpine_a110": "tamiya_blue", "renault_5_turbo": "tangerine", "nissan_s15": "purple",
+	"honda_crx": "rally_red", "mazda_miata": "fluoro_yellow", "alfa_giulia_gta": "champ_white", "mini_cooper_s": "deep_blue", "ford_rs200": "champ_white", "swift_sport": "gulf_blue",
+	"vw_golf": "rally_red", "ford_escort_mk2": "racing_green", "porsche_911": "gulf_blue", "toyota_gr_yaris": "fluoro_yellow", "honda_s2000": "gunmetal", "fiat_131_abarth": "deep_blue", "vw_karmann_ghia": "turquoise",
+	"touring_fwd": "champ_white", "tc_sedan": "tamiya_blue", "tc_coupe": "gunmetal",
+	"gt_911_gt3": "tangerine", "gt_mustang": "deep_blue", "gt_corvette": "fluoro_yellow", "gt_r35": "gunmetal",
+	"rally_wrx": "deep_blue", "rally_stratos": "rally_red", "rally_rs200": "champ_white", "rally_delta": "fluoro_yellow", "rally_impreza": "gunmetal", "rally_quattro": "tangerine", "rally_i20": "gulf_blue",
+	"f1_modern": "rally_red", "f1_2000s": "champ_white", "f1_1990s": "fluoro_yellow"
 }
 
 const BAKED := "res://src/car/baked/%s_%s"
 const BAKED_SHADER: Shader = preload("res://src/car/body_baked.gdshader")
-const SHELL_SHADER: Shader = preload("res://src/car/body_shell.gdshader")
-
-# Points per half cross-section: lower side, cabin side, roof corner, roof / hood
-const N_LOWER := 10
-const N_CABIN := 6
-const N_CORNER := 4
-const N_TOP := 6
-const N_CAP := 9
 
 static var _mesh_cache: Dictionary = {} # Last shell built, so setup changes that keep its shape are free
 
@@ -78,33 +85,11 @@ static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 	var map := ShellMap.new(spec, cfg)
 	var paint: Dictionary = get_paint(cfg.body_color_id)
 
-	if ResourceLoader.exists(BAKED % [style, "shell.res"]):
-		return _build_baked(parent, cfg, style, spec, map, paint)
-
-	var key: Array = [style, map.to_key()]
-	if _mesh_cache.get("key") != key:
-		_mesh_cache = {"key": key, "mesh": _build_shell_mesh(spec, map)}
-
-	# Shell space does not depend on the CG, so moving weight around only moves this node
-	var body := Node3D.new()
-	body.position = Vector3(0.0, -cfg.get_cg_height_m(), -cfg.get_front_axle_dist_m())
-	parent.add_child(body)
-
-	var shell := MeshInstance3D.new()
-	shell.mesh = _mesh_cache["mesh"]
-	var mat: ShaderMaterial = _make_shell_material(spec, map, paint)
-	shell.material_override = mat
-	body.add_child(shell)
-
-	_add_parts(body, spec, map, paint)
-	return {"shell": shell, "material": mat}
-
-
-## A body made by tools/car_bake: a finer shell with its colours, relief and soft shading in textures.
-static func _build_baked(parent: Node3D, cfg: ChassisConfig, style: String, spec: Dictionary, map: ShellMap, paint: Dictionary) -> Dictionary:
 	var key: Array = [style, map.to_key()]
 	if _mesh_cache.get("key") != key:
 		_mesh_cache = {"key": key, "mesh": _fit_baked(load(BAKED % [style, "shell.res"]), map)}
+
+	# Shell space does not depend on the CG, so moving weight around only moves this node
 	var body := Node3D.new()
 	body.position = Vector3(0.0, -cfg.get_cg_height_m(), -cfg.get_front_axle_dist_m())
 	parent.add_child(body)
@@ -212,239 +197,9 @@ class ShellMap:
 		return sum * 0.2
 
 
-## Half cross-section at z as [x, y, section position], from sill to centreline.
-static func _section(map: ShellMap, zr: float) -> PackedVector3Array:
-	var spec: Dictionary = map.spec
-	var w: float = map.curve("width", zr, 90.0)
-	var top: float = map.curve("top", zr, 28.0)
-	var belt: float = map.curve("belt", zr, 60.0)
-	var sill: float = spec["sill"]
-
-	# Rounded nose and tail edges
-	var edge_f: float = spec["round"][0]
-	var edge_r: float = spec["round"][1]
-	var cut: float = 0.0
-	if zr - map.nose < edge_f:
-		cut = edge_f * (1.0 - sqrt(max(0.0, 1.0 - pow(1.0 - (zr - map.nose) / edge_f, 2.0))))
-	elif map.tail - zr < edge_r:
-		cut = edge_r * (1.0 - sqrt(max(0.0, 1.0 - pow(1.0 - (map.tail - zr) / edge_r, 2.0))))
-	w -= cut
-	top -= cut
-	belt -= cut
-	sill += cut * 0.5
-
-	var pts := PackedVector3Array()
-	for i in range(N_LOWER):
-		var u: float = float(i) / float(N_LOWER - 1)
-		# Widest a little above the middle, tucking in towards the sill and shoulder
-		var x: float = w * (1.0 - 0.055 * pow(1.0 - u, 2.5) - 0.035 * pow(u, 4.0))
-		pts.append(Vector3(x, lerp(sill, belt, u), u * 0.999))
-	var x_belt: float = pts[-1].x
-	var crown: float = spec["crown"]
-	var y_edge: float = max(top - crown, belt + 8.0)
-	var h: float = y_edge - belt
-	var x_edge: float = x_belt - float(spec["inset"]) * clamp(h / 160.0, 0.0, 1.0) - float(spec["tumble"]) * h
-	var r: float = min(float(spec["corner"]), h * 0.8)
-	var base := Vector2(x_belt - float(spec["inset"]) * clamp(h / 160.0, 0.0, 1.0), belt)
-	var peak := Vector2(x_edge, y_edge)
-	var up: Vector2 = (peak - base).normalized()
-	var arc_start: Vector2 = peak - up * r
-	var arc_end := Vector2(x_edge - r, y_edge + crown * (1.0 - pow((x_edge - r) / x_edge, 2.0)))
-	for i in range(1, N_CABIN + 1):
-		var u: float = float(i) / float(N_CABIN)
-		var p: Vector2 = Vector2(x_belt, belt).lerp(arc_start, u) if u >= 1.0 else base.lerp(arc_start, u)
-		pts.append(Vector3(p.x, p.y, 1.0 + u * 0.9))
-	for i in range(1, N_CORNER + 1):
-		var u: float = float(i) / float(N_CORNER)
-		var p: Vector2 = arc_start.lerp(peak, u).lerp(peak.lerp(arc_end, u), u)
-		pts.append(Vector3(p.x, p.y, 1.9 + u * 0.2))
-	for i in range(1, N_TOP + 1):
-		var x: float = lerp(arc_end.x, 0.0, float(i) / float(N_TOP))
-		pts.append(Vector3(x, y_edge + crown * (1.0 - pow(x / x_edge, 2.0)), 2.1 + 0.9 * float(i) / float(N_TOP)))
-	return pts
-
-
-static func _ring_positions(map: ShellMap) -> Array[float]:
-	var zs: Array[float] = []
-	for f in [0.0, 0.04, 0.14, 0.3, 0.52, 0.78]:
-		zs.append(map.nose + float(map.spec["round"][0]) * f)
-	var z0: float = map.nose + float(map.spec["round"][0])
-	var z1: float = map.tail - float(map.spec["round"][1])
-	var n: int = int(ceil((z1 - z0) / 50.0))
-	for i in range(n + 1):
-		zs.append(lerp(z0, z1, float(i) / float(n)))
-	for f in [0.78, 0.52, 0.3, 0.14, 0.04, 0.0]:
-		zs.append(map.tail - float(map.spec["round"][1]) * f)
-	return zs
-
-
-static func _build_shell_mesh(spec: Dictionary, map: ShellMap) -> ArrayMesh:
-	# Rings of [x, y, section] plus z. The nose and tail faces are extra rings shrinking to the sill centre.
-	var rings: Array[PackedVector3Array] = []
-	var ring_z: Array[float] = _ring_positions(map)
-	for zr in ring_z:
-		rings.append(_section(map, zr))
-	var front: PackedVector3Array = rings[0]
-	var back: PackedVector3Array = rings[-1]
-	for i in range(1, N_CAP + 1):
-		var f: float = 1.0 - float(i) / float(N_CAP)
-		rings.push_front(_shrink(front, f))
-		ring_z.push_front(map.nose)
-		rings.append(_shrink(back, f))
-		ring_z.append(map.tail)
-
-	var half: int = front.size()
-	var cols: int = half * 2 - 1
-	var verts := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var uv2 := PackedVector2Array()
-	var glass_f: Array = spec["front_glass"]
-	for ri in range(rings.size()):
-		var zr: float = ring_z[ri]
-		var ring: PackedVector3Array = rings[ri]
-		var width: float = map.curve("width", zr, 90.0)
-		var nose_w: float = pow(clamp(1.0 - (zr - map.nose) / 700.0, 0.0, 1.0), 2.0) * float(spec["bow"][0])
-		var tail_w: float = pow(clamp(1.0 - (map.tail - zr) / 700.0, 0.0, 1.0), 2.0) * float(spec["bow"][1])
-		# The very corners turn in more sharply. The slope is limited, so that no ring overtakes the next
-		var round_f: float = _corner_sweep(spec, 0) * pow(clamp(1.0 - (zr - map.nose) / 500.0, 0.0, 1.0), 2.0)
-		var round_r: float = _corner_sweep(spec, 1) * pow(clamp(1.0 - (map.tail - zr) / 500.0, 0.0, 1.0), 2.0)
-		var screen_w: float = 0.0
-		if glass_f[1] > glass_f[0]:
-			var t: float = (zr - float(glass_f[0])) / float(glass_f[1] - glass_f[0])
-			screen_w = clamp(1.0 - abs(t - 0.35) / 1.1, 0.0, 1.0) * float(spec["bow"][2])
-		for c in range(cols):
-			var p: Vector3 = ring[c if c < half else cols - 1 - c]
-			var side: float = 1.0 if c < half else -1.0
-			var bend: float = pow(p.x / width, 2.0)
-			var zd: float = zr + pow(bend, 4.0) * (round_f - round_r) + bend * (nose_w - tail_w + screen_w * clamp(p.z - 1.0, 0.0, 1.0))
-			var v := Vector3(p.x * map.kx, map.y(p.y), map.z(zd))
-			if p.z < 1.0: # Flares swell out around the wheel openings
-				var dz: float = min(abs(v.z), abs(v.z - map.wb))
-				var d: float = Vector2(dz, max(v.y - map.axle_y, 0.0)).length() - map.arch_radius
-				v.x += map.flare * (1.0 - smoothstep(0.0, 0.011, d)) * min(p.x / width, 1.0)
-			if spec.has("crest"): # Front fenders rising above the hood
-				var crest: Array = spec["crest"]
-				var reach: float = zd / float(crest[1] if zd < 0.0 else crest[2])
-				var swell: float = pow(max(1.0 - reach * reach, 0.0), 2.0) * smoothstep(0.6, 1.0, p.z) * smoothstep(float(crest[3]), float(crest[4]), p.x)
-				v.y += map.y(float(crest[0]) * swell)
-			v.x *= side
-			verts.append(v)
-			uv.append(Vector2(zr, p.y))
-			uv2.append(Vector2(p.x * side, p.z))
-
-	var indices := PackedInt32Array()
-	var normals := PackedVector3Array()
-	normals.resize(verts.size())
-	for ri in range(rings.size() - 1):
-		for c in range(cols - 1):
-			var a: int = ri * cols + c
-			for tri in [[a, a + cols, a + 1], [a + 1, a + cols, a + cols + 1]]:
-				var n: Vector3 = (verts[tri[2]] - verts[tri[0]]).cross(verts[tri[1]] - verts[tri[0]])
-				for i in tri:
-					indices.append(i)
-					normals[i] += n
-	for i in range(normals.size()):
-		normals[i] = normals[i].normalized()
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
 ## How far the outer corners of the nose (0) or tail (1) are swept back, in real-car millimetres.
 static func _corner_sweep(spec: Dictionary, end: int) -> float:
 	return min(float(spec.get("corners", [150, 120])[end]), (0.85 - float(spec["bow"][end]) / 350.0) * 250.0)
-
-
-static func _shrink(ring: PackedVector3Array, f: float) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for p in ring:
-		out.append(Vector3(p.x * f, lerp(ring[0].y, p.y, f), p.z))
-	return out
-
-
-static func _make_shell_material(spec: Dictionary, map: ShellMap, paint: Dictionary) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = SHELL_SHADER
-	for part in [["paint", paint["main"]], ["accent", paint["accent"]]]: # As plain numbers: some renderers convert a Color, some do not
-		mat.set_shader_parameter(part[0], Vector3(part[1].r, part[1].g, part[1].b))
-	for id in ["window_a", "window_b"]:
-		var pts := PackedVector2Array()
-		for p in spec[id]:
-			pts.append(Vector2(p[0], p[1]))
-		mat.set_shader_parameter(id + "_count", pts.size())
-		pts.resize(8)
-		mat.set_shader_parameter(id, pts)
-
-	# Glass runs to just inside the pillars
-	var glass_len := Vector2.ZERO
-	for i in range(2):
-		var g: Array = spec["front_glass" if i == 0 else "rear_glass"]
-		if g[0] == g[1]:
-			continue
-		var half_w: Array[float] = []
-		for zr in g:
-			half_w.append(_section(map, zr)[N_LOWER + N_CABIN + N_CORNER - 1].x - 12.0)
-		mat.set_shader_parameter("front_glass" if i == 0 else "rear_glass", Vector4(g[0], g[1], half_w[0], half_w[1]))
-		glass_len[i] = Vector2(g[1] - g[0], map.curve("top", g[1], 1.0) - map.curve("top", g[0], 1.0)).length()
-	mat.set_shader_parameter("glass_len", glass_len)
-
-	var boxes := PackedVector4Array()
-	var kinds := PackedVector4Array()
-	for d in spec["decals"] + _race_numbers(spec):
-		boxes.append(Vector4(d[1], d[2], d[3], d[4]))
-		kinds.append(Vector4(d[5], d[6], d[0], d[7]))
-	mat.set_shader_parameter("race_number", 2 + absi(str(spec["name"]).hash()) % 97) # Made up, but always the same for a body
-	mat.set_shader_parameter("decal_count", boxes.size())
-	boxes.resize(30)
-	kinds.resize(30)
-	mat.set_shader_parameter("decal_box", boxes)
-	mat.set_shader_parameter("decal_kind", kinds)
-	var lines := PackedVector4Array()
-	for l in spec["lines"]:
-		lines.append(Vector4(l[0], l[1], l[2], l[3]))
-	mat.set_shader_parameter("line_count", lines.size())
-	lines.resize(12)
-	mat.set_shader_parameter("lines", lines)
-
-	mat.set_shader_parameter("stripes", _vec4(spec["stripes"]))
-	mat.set_shader_parameter("side_band", _vec4(spec.get("side_band", [0, 0, 0, 0])))
-	mat.set_shader_parameter("roof_zone", Vector2(spec["roof_zone"][0], spec["roof_zone"][1]))
-	mat.set_shader_parameter("nose_tail", Vector2(map.nose + float(spec["round"][0]) * 1.1, map.tail - float(spec["round"][1]) * 1.1))
-	mat.set_shader_parameter("arches", Vector4(0.0, map.wb, map.arch_radius, map.axle_y))
-	var sill: float = spec["sill"]
-	var ends: Array = spec.get("bumpers", [lerp(sill, float(spec["top"][0][1]), 0.55), lerp(sill, float(spec["top"][-1][1]), 0.42)])
-	var door: Array = spec["lines"][0]
-	mat.set_shader_parameter("creases", Vector3(ends[0], ends[1], lerp(sill, float(door[3]), 0.80)))
-	mat.set_shader_parameter("arch_trim", spec["arch_trim"])
-	return mat
-
-
-## Number plates on the doors, and on the roof of the bigger closed cars, where the driver's stand sees them best.
-static func _race_numbers(spec: Dictionary) -> Array:
-	var out: Array = []
-	var door: Array = spec["lines"]
-	var on_door: bool = false
-	for d in spec["decals"]:
-		on_door = on_door or (d[0] == 3 and d[6] == 11)
-	if not on_door:
-		out.append([3, 0.5 * (door[0][0] + door[1][0]), lerp(float(door[0][1]), float(door[0][3]), 0.52), 170, 150, 26, 11, 0])
-	var fg: Array = spec["front_glass"]
-	var rg: Array = spec["rear_glass"]
-	if spec.get("kind", "mini") != "mini" and not spec.has("open") and rg[1] > fg[1] + 500.0:
-		out.append([2, 0, 0.5 * (fg[1] + rg[1]), 230, 205, 30, 11, 0])
-	return out
-
-
-static func _vec4(a: Array) -> Vector4:
-	return Vector4(a[0], a[1], a[2], a[3])
 
 
 ## Everything standing proud of the shell: mirrors, wings, lamp pods, cockpit, body posts.
@@ -478,8 +233,6 @@ static func _add_parts(parent: Node3D, spec: Dictionary, map: ShellMap, paint: D
 			"lamp": # x, y, z, radius
 				for side in ([-1.0, 1.0] if p[1] > 0 else [0.0]):
 					_add_lamp(parent, map.at(side * p[1], p[2], p[3]), p[4] * map.k, mat, dish_mat, lamp_mat, 0.55 if p[-1] == "paint" else 0.0)
-			"wedge": # half width, y, z of the front foot, front lip and rear end
-				_add_wedge(parent, map, Vector3(p[1], p[2], p[3]), Vector3(p[4], p[5], p[6]), Vector3(p[7], p[8], p[9]), mat)
 	if spec.has("open"):
 		_add_cockpit(parent, map, spec["open"], trim_mat, paint_mat, chrome_mat, accent_mat)
 
@@ -511,7 +264,7 @@ static func _make_material(col: Color, rough: float, metal: float) -> StandardMa
 
 
 static func _add_mirrors(parent: Node3D, map: ShellMap, zr: float, yr: float, mat: Material) -> void:
-	var x: float = _section(map, zr)[N_LOWER - 1].x
+	var x: float = map.curve("width", zr, 90.0) * 0.965 # Shoulder
 	var face_mat := _make_material(Color(0.42, 0.46, 0.50), 0.08, 0.9)
 	for side in [-1.0, 1.0]:
 		var at: Vector3 = map.at(side * x, yr, zr) + Vector3(side * 0.0045, 0.0005, 0.0)
@@ -602,27 +355,6 @@ static func _add_lamp(parent: Node3D, pos: Vector3, radius: float, shell_mat: Ma
 		m.transform = Transform3D(turn, pos + turn.y * float(part[3]))
 		m.material_override = part[4]
 		parent.add_child(m)
-
-
-## Tapered hump; each corner is (half width, y, z): front foot, front lip, rear end.
-static func _add_wedge(parent: Node3D, map: ShellMap, foot: Vector3, lip: Vector3, rear: Vector3, mat: Material) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var l: Array[Vector3] = [map.at(-lip.x, lip.y, lip.z), map.at(lip.x, lip.y, lip.z), map.at(rear.x, rear.y, rear.z), map.at(-rear.x, rear.y, rear.z)]
-	_add_quad(st, l[0], l[1], l[2], l[3])
-	for side in [-1.0, 1.0]:
-		var a: Vector3 = map.at(side * foot.x, foot.y, foot.z)
-		var b: Vector3 = map.at(side * lip.x, lip.y, lip.z)
-		var c: Vector3 = map.at(side * rear.x, rear.y, rear.z)
-		if side > 0.0:
-			_add_tri(st, a, c, b)
-		else:
-			_add_tri(st, a, b, c)
-	st.generate_normals()
-	var m := MeshInstance3D.new()
-	m.mesh = st.commit()
-	m.material_override = mat
-	parent.add_child(m)
 
 
 ## Open two-seater cabin: windscreen, seats, driver and roll hoop.
