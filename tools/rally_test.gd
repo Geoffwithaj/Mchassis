@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks a dirt circuit: laps at rising pace, driving out of the grass from a standstill, and the cost of a step.
 ##   godot --headless --path . -s tools/rally_test.gd -- track=rally_club class=touring_stock chassis=tt02sr
-## Options: grip=1.0 (loose_grip for all four tires; the tires' own if left out)  laps=0, grass=0 or cost=0 to skip a part  show=1
+## Options: grip=1.0 (loose_grip for all four tires; the tires' own if left out)  laps=0, grass=0, crests=0 or cost=0 to skip a part  show=1
 
 const STEP := 0.01
 
@@ -47,10 +47,12 @@ func _initialize() -> void:
 				print("  corner %.1f g %s" % [pace * 0.1, r])
 			if r["lap"] < best:
 				best = r["lap"]
-				print("LAP %s %s corner %.1f g: %.2f s, top %.1f km/h, max slide %.0f deg, a wheel light %.0f%%, all four off %.0f%%, in the grass %.0f%%" % [o["track"], o["chassis"],
-					pace * 0.1, best, r["top"], r["slide"], r["air"], r["all_air"], r["wide"]])
+				print("LAP %s %s corner %.1f g: %.2f s, top %.1f km/h, max slide %.0f deg, a wheel light %.0f%%, all four off %.0f%%, in the grass %.0f%%, crests: %s" % [o["track"], o["chassis"],
+					pace * 0.1, best, r["top"], r["slide"], r["air"], r["all_air"], r["wide"], r["crests"]])
 	if o.get("grass", "1") != "0":
 		_grass(o)
+	if o.get("crests", "1") != "0":
+		_crests(o)
 	if o.get("cost", "1") != "0":
 		_cost(o)
 	quit()
@@ -72,6 +74,11 @@ func _drive(corner: float) -> Dictionary:
 	var laps: Array[float] = []
 	var top: float = 0.0
 	var slid: float = 0.0
+	var hop_now: float = 0.0
+	var seen := {} # By crest: speed over the top and longest hop on the timed lap
+	var lap_length: float = 0.0
+	for i in range(n):
+		lap_length += _pts[i].distance_to(_pts[(i + 1) % n])
 	var time: float = 0.0
 	_air = 0.0
 	_all_air = 0.0
@@ -105,13 +112,68 @@ func _drive(corner: float) -> Dictionary:
 			up += 0 if g else 1
 		_air += STEP if up > 0 else 0.0
 		_all_air += STEP if up == 4 else 0.0
+		hop_now = hop_now + _car.speed_mps * STEP if up == 4 else 0.0
+		if laps.size() == 1:
+			for c in _track.crests:
+				var gap: float = at * lap_length / n - c[0]
+				if absf(gap) < 0.3 and not seen.has(c[0]):
+					seen[c[0]] = [_car.speed_mps, 0.0]
+				if gap > -1.5 and gap < 3.5 and seen.has(c[0]):
+					seen[c[0]][1] = max(seen[c[0]][1], hop_now)
 		_wide += STEP if p.distance_to(_pts[at]) > _track.lane_half_width else 0.0
 		var event: Dictionary = timer.update(_car.position, _track, STEP)
 		if event["lap_completed"]:
 			laps.append(event["lap_time"])
 			if laps.size() == 2:
-				return {"lap": laps[1], "top": top, "slide": slid, "air": _air / time * 100.0, "all_air": _all_air / time * 100.0, "wide": _wide / time * 100.0}
+				return {"lap": laps[1], "top": top, "slide": slid, "air": _air / time * 100.0, "all_air": _all_air / time * 100.0, "wide": _wide / time * 100.0, "crests": " ".join(seen.values().map(func(v): return "%.1f m/s hop %.2f m," % v))}
 	return {"lap": INF, "why": "too slow"}
+
+
+## Takes each crest at several speeds, straight and crooked, both ways round, and says how the car flies and lands.
+func _crests(o: Dictionary) -> void:
+	var n: int = _pts.size()
+	var at: Array[float] = [0.0]
+	for i in range(n):
+		at.append(at[i] + _pts[i].distance_to(_pts[(i + 1) % n]))
+	for c in range(_track.crests.size()):
+		var top: float = _track.crests[c][0]
+		for way in [1, -1]:
+			for speed in [3.0, 5.0, 6.0, 7.0, 7.5]:
+				for crooked in [0.0, 12.0, -12.0]:
+					var i: int = 0
+					while at[i] < fposmod(top - way * 4.0, at[n]):
+						i += 1
+					var ahead: Vector2 = (_pts[(i + way + n) % n] - _pts[i % n]).normalized().rotated(deg_to_rad(crooked))
+					var p: Vector2 = _pts[i % n] - ahead * (0.8 if crooked != 0.0 else 0.0)
+					_track.place_car(_car, p.x, p.y, atan2(-ahead.x, -ahead.y), _cfg.get_cg_height_m())
+					_car.velocity = -Basis(_car.orientation).z * speed
+					for w in range(4):
+						_car.wheel_omega[w] = speed / _cfg.get_tire_radius_m(w < 2)
+					var solver := RCPhysicsSolver.new()
+					var air: float = 0.0
+					var hop: float = 0.0
+					var hop_now: float = 0.0
+					var light: float = 0.0
+					var high: float = 0.0
+					var pitch: float = 0.0
+					var turned: float = 0.0
+					var bottomed: float = 0.0
+					var time: float = 0.0
+					while time < 9.5 / speed and not _car.is_flipped and not _car.wall_contact:
+						time += STEP
+						solver.step(_car, _cfg, _track, 0.0, clamp((speed - _car.speed_mps) * 1.5 + speed / 9.0, 0.0, 1.0), 0.0, STEP)
+						var up: int = _car.wheel_grounded.count(false)
+						light += STEP if up > 0 else 0.0
+						air += STEP if up == 4 else 0.0
+						hop_now = hop_now + _car.speed_mps * STEP if up == 4 else 0.0
+						hop = max(hop, hop_now)
+						high = max(high, _car.position.y - _track.get_ground_height(_car.position.x, _car.position.z) - _cfg.get_cg_height_m())
+						var b := Basis(_car.orientation)
+						pitch = max(pitch, rad_to_deg(asin(clamp(-b.z.y, -1.0, 1.0)) * -1.0))
+						turned = max(turned, absf(rad_to_deg(angle_difference(atan2(b.z.x, b.z.z), atan2(-ahead.x, -ahead.y)))))
+						bottomed += STEP if _car.chassis_bottomed else 0.0
+					print("CREST %d %s %s %.1f m/s crooked %+.0f: air %.2f s, longest hop %.2f m, height %.0f mm, a wheel light %.2f s, nose down %.0f deg, turned %.0f deg, bottomed %.2f s%s" % [c + 1, o["chassis"], "forwards" if way > 0 else "other way",
+						speed, crooked, air, hop, high * 1000.0, light, pitch, turned, bottomed, " FLIPPED" if _car.is_flipped else (" HIT THE EDGE" if _car.wall_contact else "")])
 
 
 ## Parks the car all over the map, pointing every way, and drives off. It must move and must not roll.

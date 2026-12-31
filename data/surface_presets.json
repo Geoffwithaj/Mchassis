@@ -52,7 +52,7 @@
       "plow": 0.22
     },
     "rolling_resistance": 0.045,
-    "bump_amplitude_mm": 1.2,
+    "bump_amplitude_mm": 0.4,
     "surface_color": [0.50, 0.37, 0.25],
     "stripe_color": [0.90, 0.88, 0.82],
     "infield_color": [0.24, 0.33, 0.15],

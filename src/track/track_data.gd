@@ -73,11 +73,11 @@ var _wheel_grip: float = 1.0   # From the last get_ground_height()
 
 # Dirt circuits: a height map with grass around the lane. Everything is worked out once, so wheels only look it up
 const RELIEF_CELL := 0.25       # m
-const BANK_PER_BEND := 0.16     # Slope of a bend per 1/m of curve, up to BANK_MAX
-const BANK_MAX := 0.07
+const BANK_PER_BEND := 0.30     # Slope of a bend per 1/m of curve, up to BANK_MAX
+const BANK_MAX := 0.12
 const BERM_HEIGHT := 0.022      # Soft lip along the lane
 const BERM_WIDTH := 0.8
-const RIPPLE := Vector2(0.0018, 0.0045) # Height of the ripples on the lane and in the grass (m)
+const RIPPLE := Vector2(0.0008, 0.0035) # Height of the ripples on the lane and in the grass (m)
 const ROUGH_GRIP := 0.80
 const ROUGH_DRAG := 0.09        # Share of the load that holds a wheel back in the grass
 const EDGE_BANK := Vector2(1.8, 0.14) # Width and height of the grass bank inside the boundary (m)
@@ -85,6 +85,8 @@ var has_relief: bool = false
 var ground_normal := Vector3.UP # From the last get_ground_height()
 var ground_drag: float = 0.0
 var ground_rough: float = 0.0   # 0 on the lane, 1 in the grass
+var crests: Array = []          # Tops a car can hop over, see data/rally_tracks.json
+var shape := PackedFloat32Array() # Height that the crests and bumps add at each point of the map, for shading
 var relief := PackedFloat32Array()
 var rough := PackedFloat32Array()
 var relief_size := Vector2i.ZERO
@@ -266,7 +268,8 @@ func _build_rally(id: String, d: Dictionary) -> void:
 	driving_line = _points(d["centre"])
 	lane_half_width = d["lane_half_width"]
 	has_relief = true
-	_shape_ground(d["hills"])
+	crests = d["crests"]
+	_shape_ground(d["hills"], d["crests"] + d["bumps"])
 	var ahead: Vector2 = centre_line[1] - centre_line[0]
 	spawn_pos = Vector3(centre_line[0].x, 0.0, centre_line[0].y)
 	spawn_yaw_rad = atan2(-ahead.x, -ahead.y)
@@ -275,7 +278,7 @@ func _build_rally(id: String, d: Dictionary) -> void:
 
 
 ## Fills the height map: hills, banked bends, a soft lip along the lane and a grass bank inside the boundary.
-func _shape_ground(hills: Array) -> void:
+func _shape_ground(hills: Array, bumps: Array) -> void:
 	relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
 	relief_size = Vector2i((-relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
 	var count: int = relief_size.x * relief_size.y
@@ -304,6 +307,10 @@ func _shape_ground(hills: Array) -> void:
 		for i in range(n):
 			soft.append((bank[i - 1] + bank[i] + bank[(i + 1) % n]) / 3.0)
 		bank = soft
+	var along: Array[float] = [0.0] # Metres to each point of the centre line
+	for i in range(n):
+		along.append(along[i] + centre_line[i].distance_to(centre_line[(i + 1) % n]))
+	shape.resize(count)
 	var reach: float = lane_half_width + 1.6
 	var near := PackedFloat32Array()
 	near.resize(count)
@@ -328,20 +335,32 @@ func _shape_ground(hills: Array) -> void:
 					near[at] = d
 					side[at] = 1.0 if off.dot(ab.orthogonal()) > 0.0 else -1.0
 					slope[at] = lerp(bank[i], bank[(i + 1) % n], t)
+					shape[at] = _bump_height(bumps, lerp(along[i], along[i + 1], t))
 	for iz in range(relief_size.y):
 		for ix in range(relief_size.x):
 			var at: int = iz * relief_size.x + ix
 			if near[at] < reach:
 				var out: float = near[at] - lane_half_width
-				var lift: float = slope[at] * side[at] * min(near[at], lane_half_width)
+				var lift: float = slope[at] * side[at] * min(near[at], lane_half_width) + shape[at]
 				if out > 0.0:
 					lift *= 1.0 - smoothstep(0.0, 1.6, out)
 					if out < BERM_WIDTH:
 						lift += BERM_HEIGHT * pow(sin(out / BERM_WIDTH * PI), 2.0)
 				relief[at] += lift
 				rough[at] = smoothstep(0.0, 0.5, out)
+				shape[at] *= 1.0 - rough[at]
 			var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL
 			relief[at] += EDGE_BANK.y * smoothstep(EDGE_BANK.x, 0.0, get_edge_distance(p))
+
+
+static func _bump_height(bumps: Array, s: float) -> float:
+	var h: float = 0.0
+	for b in bumps:
+		var off: float = s - b[0]
+		off /= b[1] if off < 0.0 else b[2]
+		if absf(off) < 1.0:
+			h += float(b[3]) * pow(cos(off * PI * 0.5), 2.0)
+	return h
 
 
 ## How far inside the boundary a point is.
