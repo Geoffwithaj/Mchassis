@@ -42,6 +42,8 @@ The owner's idea, for a later update: a rally style dirt track for AWD Tamiya ra
 
 **Round 2 verdict from the owner:** "very smooth and the handling feels good, though I don't seem to get any air off those crests at all. Also, it's a bit hard to drive that track with the diagonals." So the handling is settled. Round 3: small ramped jumps with air you can see, and a layout of left to right legs without long diagonals, because the driver watches from a fixed stand. Track 2 follows the same two rules.
 
+**Round 3 verdict from the owner:** "It's really fun." The 17.5 motor is "a little more challenging", the track "feels good, not very technical", and they overshoot the landings on the jumps. Round 4: longer landings and a rooster tail first, then a more technical Dirt Circuit and a rallycross track (part asphalt, part dirt). Still on the trial page; ask before it goes into the normal sim.
+
 What it would probably need:
 
 - A loose surface. Today's tires are tuned for carpet and asphalt; on dirt, grip builds with more slip and the car slides far more.
