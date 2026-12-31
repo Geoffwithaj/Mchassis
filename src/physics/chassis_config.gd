@@ -141,7 +141,13 @@ var esc_reverse_enabled: bool = false # False = true RC Race Mode (Forward / Bra
 var servo_speed_s60: float = 0.08     # seconds per 60 degrees
 
 # Tire options
-var front_sidewall_glue: bool = true # CA glue on front outer sidewall (reduces carpet traction roll)
+## How far up the outside of the front sidewalls the glue reaches: 0 none, 1 part way, 2 just short of the tread, 3 to the edge
+var front_glue: float = 2.0
+var front_sidewall_glue: bool:
+	get: return front_glue > 0.0
+	set(on): front_glue = (front_glue if front_glue > 0.0 else 2.0) if on else 0.0
+var front_insert: float = 1.0 # 0 soft, 1 medium, 2 hard
+var rear_insert: float = 1.0
 var tire_sauce: float = 0.5  # 0 = none / not working, 1 = working well
 var sauce_front_width: float = 1.0 # Share of the front tires sauced, from the inside edge
 var sauce_rear_width: float = 1.0  # The same for the rear tires
@@ -370,7 +376,9 @@ func apply_chassis_preset(id: String) -> void:
 	max_steer_deg = float(d.get("max_steer_deg", 28.0))
 	ackermann = float(d.get("ackermann", 0.38))
 	camber_gain_deg_per_mm = float(d.get("camber_gain_deg_per_mm", 0.25))
-	front_sidewall_glue = true
+	front_glue = 2.0
+	front_insert = 1.0
+	rear_insert = 1.0
 	sauce_front_width = float(d.get("default_sauce_front_width", 1.0))
 	sauce_rear_width = 1.0
 
@@ -661,6 +669,9 @@ func to_setup_dict() -> Dictionary:
 		"esc_reverse_enabled": esc_reverse_enabled,
 		"servo_speed_s60": servo_speed_s60,
 		"front_sidewall_glue": front_sidewall_glue,
+		"front_glue": front_glue,
+		"front_insert": front_insert,
+		"rear_insert": rear_insert,
 		"tire_sauce": tire_sauce,
 		"sauce_front_width": sauce_front_width,
 		"sauce_rear_width": sauce_rear_width,
@@ -737,6 +748,10 @@ func from_setup_dict(d: Dictionary) -> void:
 	esc_reverse_enabled = bool(d.get("esc_reverse_enabled", esc_reverse_enabled))
 	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
+	if d.has("front_glue"):
+		front_glue = clamp(float(d["front_glue"]), 0.0, 3.0)
+	front_insert = clamp(float(d.get("front_insert", front_insert)), 0.0, 2.0)
+	rear_insert = clamp(float(d.get("rear_insert", rear_insert)), 0.0, 2.0)
 	tire_sauce = clamp(float(d.get("tire_sauce", tire_sauce)), 0.0, 1.0)
 	sauce_front_width = clamp(float(d.get("sauce_front_width", sauce_front_width)), 0.0, 1.0) # Older setups: the car's default
 	sauce_rear_width = clamp(float(d.get("sauce_rear_width", sauce_rear_width)), 0.0, 1.0)
