@@ -71,7 +71,7 @@ func focus_first() -> void:
 
 
 func set_quick_labels(camera_name: String, sound_on: bool) -> void:
-	_btn_camera.text = "Camera: %s" % camera_name.get_slice(" (", 0)
+	_btn_camera.text = "View: %s" % camera_name
 	_btn_sound.text = "Sound: %s" % ("On" if sound_on else "Off")
 
 

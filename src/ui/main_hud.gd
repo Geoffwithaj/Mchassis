@@ -97,7 +97,7 @@ func _build_ui() -> void:
 
 	_btn_setup = _make_btn("Pit Setup [Tab]", func(): setup_requested.emit())
 	var btn_cal := _make_btn("Radio Cal", func(): calibration_requested.emit())
-	_btn_cam = _make_btn("Cam: Stand [C]", func(): camera_cycle_requested.emit())
+	_btn_cam = _make_btn("View: Stand [C]", func(): camera_cycle_requested.emit())
 	_btn_reset = _make_btn("Reset [R]", func(): reset_car_requested.emit())
 	_btn_sound = _make_btn("Sound: ON", func(): sound_toggle_requested.emit())
 	for b in [_btn_setup, btn_cal, _btn_cam, _btn_reset, _btn_sound]:
@@ -223,10 +223,9 @@ func update_badge(cfg: ChassisConfig, track: TrackData) -> void:
 		_lbl_car_badge.tooltip_text = track.track_name
 
 
-func set_camera_label(cam_name: String) -> void:
+func set_camera_label(short_name: String) -> void:
 	if _btn_cam != null:
-		var short_n: String = "Stand" if cam_name.begins_with("Driver") else ("Chase" if cam_name.begins_with("Chase") else "Top")
-		_btn_cam.text = "Cam: %s" % short_n + _key("C")
+		_btn_cam.text = "View: %s" % short_name + _key("C")
 
 
 func set_sound_label(enabled: bool) -> void:

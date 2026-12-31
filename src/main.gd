@@ -100,6 +100,8 @@ func _ready() -> void:
 		_page_pause_callback = JavaScriptBridge.create_callback(func(args: Array): _page_paused = bool(args[0]))
 		JavaScriptBridge.get_interface("window").simPause = _page_pause_callback
 
+	_camera.load_view()
+
 	# Load default CARCAR club circuit & M-07 225mm 60D baseline
 	_load_track("carcar_a", true)
 	_follow_track_class()
@@ -143,7 +145,7 @@ func _update_layout() -> void:
 	win.scaling_3d_scale = clamp(sqrt(MAX_TOUCH_PIXELS / max(pixels, 1.0)), 0.4, 1.0) if _touch_mode else 1.0
 	_camera.set_portrait(portrait)
 	_hud.apply_layout(portrait, _touch_mode)
-	_hud.set_camera_label(_camera.get_mode_name())
+	_hud.set_camera_label(_camera.get_short_name())
 	_setup_ui.fit_width(win.get_visible_rect().size.x)
 	_cal_ui.fit_width(win.get_visible_rect().size.x)
 
@@ -252,7 +254,7 @@ func _toggle_setup_sheet() -> void:
 	else:
 		if _cal_ui.visible:
 			_cal_ui.close_wizard()
-		_setup_ui.set_quick_labels(_camera.get_mode_name(), _car_node.sound_enabled)
+		_setup_ui.set_quick_labels(_camera.get_view_name(), _car_node.sound_enabled)
 		_setup_ui.open_sheet(_cfg, _track.track_id, _radio.pad_in_use or not _touch_mode)
 
 
@@ -264,17 +266,17 @@ func _open_calibration() -> void:
 
 
 func _cycle_camera() -> void:
-	var mode_name: String = _camera.cycle_mode()
+	_camera.cycle_view()
 	_track_builder.set_camera_mode(_camera.mode)
-	_hud.set_camera_label(mode_name)
-	_setup_ui.set_quick_labels(mode_name, _car_node.sound_enabled)
-	_hud.show_alert("Camera: %s" % mode_name, Color(0.65, 0.88, 1.0), 1.3)
+	_hud.set_camera_label(_camera.get_short_name())
+	_setup_ui.set_quick_labels(_camera.get_view_name(), _car_node.sound_enabled)
+	_hud.show_alert(_camera.get_view_name(), UiTheme.WHITE, 1.3)
 
 
 func _toggle_sound() -> void:
 	_car_node.sound_enabled = not _car_node.sound_enabled
 	_hud.set_sound_label(_car_node.sound_enabled)
-	_setup_ui.set_quick_labels(_camera.get_mode_name(), _car_node.sound_enabled)
+	_setup_ui.set_quick_labels(_camera.get_view_name(), _car_node.sound_enabled)
 
 
 func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
