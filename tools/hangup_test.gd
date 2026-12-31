@@ -27,6 +27,8 @@ func _initialize() -> void:
 	_cfg.load_catalogs()
 	_cfg.apply_class(o["class"])
 	_cfg.apply_chassis_preset(o["chassis"])
+	if o.has("motor"): # Such as bl_17_5t
+		_cfg.apply_motor_preset(o["motor"])
 	if o.has("pinion"): _cfg.pinion_teeth = int(o["pinion"])
 	_cfg._enforce_class()
 	_track = TrackData.create_preset(o["track"])
@@ -56,6 +58,7 @@ func _initialize() -> void:
 				needs_reverse += 1
 			elif how == 2:
 				caught.append("(%.1f, %.1f) heading (%.1f, %.1f), ended at (%.1f, %.1f)" % [from.x, from.y, into.x, into.y, _car.position.x, _car.position.z])
+	o["chassis"] += "/" + str(_cfg.motor_data["short"])
 	print("HANGUP %s %s part %s: %d tries, %d needed reverse, %d stayed caught" % [o["track"], o["chassis"], o["part"], tried, needs_reverse, caught.size()])
 	for c in caught:
 		print("CAUGHT ", c)

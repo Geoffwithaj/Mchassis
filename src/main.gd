@@ -18,6 +18,7 @@ var _radio: RadioInput
 
 var _track_builder: TrackBuilder
 var _car_node: RCCarNode
+var _dirt_spray: DirtSpray
 var _camera: CameraRig
 var _hud: MainHUD
 var _setup_ui: SetupSheetUI
@@ -52,6 +53,9 @@ func _ready() -> void:
 
 	_car_node = RCCarNode.new()
 	add_child(_car_node)
+
+	_dirt_spray = DirtSpray.new()
+	add_child(_dirt_spray)
 
 	_camera = CameraRig.new()
 	_camera.current = true
@@ -145,6 +149,7 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on dirt circuits
 		_cfg.apply_surface_preset(_track.default_surface_id)
 	_track_builder.build_track(_track, _cfg.surface_data)
+	_dirt_spray.set_surface(_cfg.surface_data)
 	_camera.configure_for_track(_track)
 
 	# Adjust ambient mood slightly for outdoor asphalt vs indoor carpet gym
@@ -282,6 +287,7 @@ func _process(delta: float) -> void:
 	if not ui_open and not _page_paused:
 		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.get_drive(), _radio.brake, delta)
 		_watch_for_stuck_car(delta)
+		_dirt_spray.throw_dirt(_state, _cfg, simulated)
 
 		# Automatic track marshal flip if traction-rolled onto roof
 		if _state.is_flipped and _state.flipped_timer >= MARSHAL_AUTO_FLIP_SECONDS:

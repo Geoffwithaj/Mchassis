@@ -384,7 +384,14 @@ static func _jump_height(j: Array, s: float) -> float:
 		return float(j[2]) * pow(1.0 + s / float(j[1]), JUMP_CURVE)
 	if s < j[3]:
 		return float(j[2]) - JUMP_TOP_FALL * s
-	return top_end * pow(cos((s - j[3]) / float(j[4]) * PI * 0.5), 2.0)
+	# An even slope to land on, rounded off over the first and last fifth
+	var t: float = (s - j[3]) / float(j[4])
+	var dropped: float = (t - 0.1) / 0.8
+	if t < 0.2:
+		dropped = t * t / 0.32
+	elif t > 0.8:
+		dropped = 1.0 - (1.0 - t) * (1.0 - t) / 0.32
+	return top_end * (1.0 - dropped)
 
 
 ## How far inside the boundary a point is.

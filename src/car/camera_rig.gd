@@ -77,7 +77,7 @@ func update_camera(state: VehicleState, dt: float) -> void:
 			look_at(_smooth_target, Vector3.UP)
 
 			if auto_zoom:
-				var dist: float = _rostrum_pos.distance_to(car_pos)
+				var dist: float = global_position.distance_to(car_pos)
 				# VRC-Pro style auto-zoom calibrated to real stand proximity (~3.5m near -> ~14m far corner):
 				var target_fov: float = clamp(lerp(38.0, 18.0, clamp((dist - 3.5) / 11.5, 0.0, 1.0)), 17.0, 44.0)
 				if _hills != null: # The car stays the same size from the near side to the far side

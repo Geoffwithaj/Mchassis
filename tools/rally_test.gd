@@ -1,7 +1,8 @@
 extends SceneTree
 ## Checks a dirt circuit: laps at rising pace, driving out of the grass from a standstill, and the cost of a step.
 ##   godot --headless --path . -s tools/rally_test.gd -- track=rally_club class=touring_stock chassis=tt02sr
-## Options: grip=1.0 (loose_grip for all four tires; the tires' own if left out)  laps=0, grass=0, crests=0 or cost=0 to skip a part  show=1
+## Options: motor=bl_17_5t (the class's first if left out)  flights=0 to skip the jumps taken flat out
+##   grip=1.0 (loose_grip for all four tires; the tires' own if left out)  laps=0, grass=0, crests=0 or cost=0 to skip a part  show=1
 
 const STEP := 0.01
 
@@ -22,7 +23,10 @@ func _initialize() -> void:
 	_cfg.load_catalogs()
 	_cfg.apply_class(o["class"])
 	_cfg.apply_chassis_preset(o["chassis"])
+	if o.has("motor"):
+		_cfg.apply_motor_preset(o["motor"])
 	_cfg._enforce_class()
+	o["chassis"] += "/" + str(_cfg.motor_data["short"])
 	var began: int = Time.get_ticks_msec()
 	_track = TrackData.create_preset(o["track"])
 	print("BUILD %s in %d ms" % [o["track"], Time.get_ticks_msec() - began])
@@ -49,6 +53,8 @@ func _initialize() -> void:
 				best = r["lap"]
 				print("LAP %s %s corner %.1f g: %.2f s, top %.1f km/h, max slide %.0f deg, a wheel light %.0f%%, all four off %.0f%%, in the grass %.0f%%, crests: %s" % [o["track"], o["chassis"],
 					pace * 0.1, best, r["top"], r["slide"], r["air"], r["all_air"], r["wide"], r["crests"]])
+	if o.get("flights", "1") != "0":
+		_flights(o)
 	if o.get("grass", "1") != "0":
 		_grass(o)
 	if o.get("crests", "1") != "0":
@@ -137,6 +143,59 @@ func _clearance(solver: RCPhysicsSolver) -> float:
 		var hub: Vector3 = _car.position + Basis(_car.orientation) * solver._corner_local[w]
 		least = min(least, hub.y - _track.get_ground_height(hub.x, hub.z) - solver._cg_h - solver._droop[w >> 1])
 	return max(least, 0.0)
+
+
+## Leaves the corner before each jump at several speeds, holds full throttle, and says where the car comes down.
+func _flights(o: Dictionary) -> void:
+	var n: int = _pts.size()
+	for c in _track.crests:
+		if c.size() < 5:
+			continue
+		var lip: int = 0
+		var s: float = 0.0
+		while s < c[0]:
+			s += _pts[lip].distance_to(_pts[(lip + 1) % n])
+			lip += 1
+		var from: int = lip
+		while _bend[from - 1] < 0.05 and lip - from < 100: # Back to where the bend ends
+			from -= 1
+		var run: float = 0.0
+		for i in range(from, lip):
+			run += _pts[i].distance_to(_pts[(i + 1) % n])
+		run -= s - c[0]
+		var ahead: Vector2 = (_pts[lip % n] - _pts[lip - 1]).normalized()
+		for speed in [0.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]:
+			_track.place_car(_car, _pts[from].x, _pts[from].y, atan2(-ahead.x, -ahead.y), _cfg.get_cg_height_m())
+			_car.velocity = -Basis(_car.orientation).z * speed
+			for w in range(4):
+				_car.wheel_omega[w] = speed / _cfg.get_tire_radius_m(w < 2)
+			var solver := RCPhysicsSolver.new()
+			var past: float = -run
+			var at_lip: float = 0.0
+			var left: float = -1.0
+			var best := [0.0, 0.0, 0.0] # Longest flight, where its first wheel comes down, how fast it meets the ground
+			var pitch: float = 0.0
+			var down: float = 0.0
+			for _i in range(600):
+				solver.step(_car, _cfg, _track, 0.0, 1.0, 0.0, STEP)
+				var now: float = (Vector2(_car.position.x, _car.position.z) - _pts[from]).dot(ahead) - run
+				if past < 0.0 and now >= 0.0:
+					at_lip = _car.speed_mps
+				past = now
+				if past > 9.0 or _car.is_flipped or _car.wall_contact:
+					break
+				var up: int = _car.wheel_grounded.count(false)
+				if up == 4:
+					left = past if left < -0.5 else left
+					_track.get_ground_height(_car.position.x, _car.position.z)
+					down = -_car.velocity.dot(_track.ground_normal)
+					pitch = max(pitch, rad_to_deg(-asin(clamp(-Basis(_car.orientation).z.y, -1.0, 1.0))))
+				elif left > -0.5:
+					if past - left > best[0]:
+						best = [past - left, past, down]
+					left = -1.0
+			print("FLIGHT %s %s jump at %.0f m, run-up %.1f m, corner exit %.0f m/s: %.1f m/s at the lip, flies %.2f m, down %.2f m past the lip (%.0f%% of the way down the landing), meets it at %.1f m/s, nose down %.0f deg%s" % [o["track"], o["chassis"], c[0], run, speed,
+				at_lip, best[0], best[1], (best[1] - c[3]) / c[4] * 100.0, best[2], pitch, " FLIPPED" if _car.is_flipped else ""])
 
 
 ## Takes each crest at several speeds, straight and crooked, both ways round, and says how the car flies and lands.
