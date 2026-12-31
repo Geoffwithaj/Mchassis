@@ -12,7 +12,7 @@ const ROOMS: Array[Texture2D] = [preload("res://src/car/baked/room_hall.png"), p
 var _body_root: Node3D
 var _wheel_pivots: Array[Node3D] = []
 var _wheel_spinners: Array[Node3D] = []
-var _shell_mat: ShaderMaterial # Null for formula cars
+var _shell_mat: ShaderMaterial
 var _part_mat: ShaderMaterial
 
 var _shadow: MeshInstance3D
@@ -102,7 +102,7 @@ func _build_shadow(cfg: ChassisConfig) -> void:
 	var front: float = -cfg.get_front_axle_dist_m()
 	var rear: float = cfg.get_rear_axle_dist_m()
 	var half_t: float = cfg.get_track_width_m() * 0.5
-	var formula: bool = _shell_mat == null
+	var formula: bool = cfg.is_formula
 	_shadow.material_override.set_shader_parameter("body", Vector4(half_t * 0.55 if formula else half_t + 0.012, (rear - front) * 0.5 + 0.075, (rear + front) * 0.5, 0.030))
 	_shadow.material_override.set_shader_parameter("wheels", Vector4(half_t, front, rear, cfg.get_tire_width_m(false) * 0.5))
 

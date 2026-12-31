@@ -75,19 +75,18 @@ static func get_body_label(id: String) -> String:
 	return "%s (%dmm)" % [BodySpecs.get_display_name(id), int(BodySpecs.get_fit_mm(id))]
 
 
-## Builds the shell into `parent`. Returns {shell: MeshInstance3D, material: ShaderMaterial}, both null for formula cars.
+## Builds the shell into `parent`. Returns {shell: MeshInstance3D, material: ShaderMaterial}.
 static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 	var style: String = resolve_body(cfg.body_style)
-	if BodySpecs.get_kind(style) == "formula":
-		FormulaBody.build(parent, cfg, get_paint(cfg.body_color_id))
-		return {"shell": null, "material": null}
 	var spec: Dictionary = BodySpecs.get_spec(style)
 	var map := ShellMap.new(spec, cfg)
 	var paint: Dictionary = get_paint(cfg.body_color_id)
+	var open_wheel: bool = BodySpecs.get_kind(style) == "formula"
 
+	var baked: ArrayMesh = load(BAKED % [style, "shell.res"])
 	var key: Array = [style, map.to_key()]
 	if _mesh_cache.get("key") != key:
-		_mesh_cache = {"key": key, "mesh": _fit_baked(load(BAKED % [style, "shell.res"]), map)}
+		_mesh_cache = {"key": key, "mesh": _fit_baked(baked, map)}
 
 	# Shell space does not depend on the CG, so moving weight around only moves this node
 	var body := Node3D.new()
@@ -101,15 +100,19 @@ static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 		mat.set_shader_parameter(part + "_map", load(BAKED % [style, part + ".png"]))
 	for part in [["paint", paint["main"]], ["accent", paint["accent"]]]:
 		mat.set_shader_parameter(part[0], Vector3(part[1].r, part[1].g, part[1].b))
-	mat.set_shader_parameter("plate", load(BAKED % [style, "shell.res"]).get_meta("plate"))
-	mat.set_shader_parameter("arches", Vector4(0.0, map.wb, map.arch_radius, map.axle_y))
-	var mid: float = map.wheelbase * 0.45
-	mat.set_shader_parameter("cabin", Vector4(map.z(lerp(float(spec["front_glass"][0]), float(spec["front_glass"][1]), 0.35)), map.z(spec["rear_glass"][0]), map.y(map.curve("belt", mid, 60.0) + 40.0), map.y(map.curve("top", mid, 28.0) - 90.0)))
-	mat.set_shader_parameter("half_width", map.curve("width", mid, 90.0) * map.kx)
+	mat.set_shader_parameter("plate", baked.get_meta("plate"))
+	mat.set_shader_parameter("arches", Vector4(0.0, map.wb, -1.0 if open_wheel else map.arch_radius, map.axle_y))
+	if not open_wheel:
+		var mid: float = map.wheelbase * 0.45
+		mat.set_shader_parameter("cabin", Vector4(map.z(lerp(float(spec["front_glass"][0]), float(spec["front_glass"][1]), 0.35)), map.z(spec["rear_glass"][0]), map.y(map.curve("belt", mid, 60.0) + 40.0), map.y(map.curve("top", mid, 28.0) - 90.0)))
+		mat.set_shader_parameter("half_width", map.curve("width", mid, 90.0) * map.kx)
 	shell.material_override = mat
 	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(shell)
-	_add_parts(body, spec, map, paint)
+	if open_wheel:
+		FormulaBody.build(body, cfg, paint)
+	else:
+		_add_parts(body, spec, map, paint)
 	return {"shell": shell, "material": mat}
 
 
@@ -157,9 +160,14 @@ class ShellMap:
 
 	func _init(s: Dictionary, cfg: ChassisConfig) -> void:
 		spec = s
+		wb = cfg.get_wheelbase_m()
+		if s.get("kind") == "formula": # Baked at ten times model size, and not widened to cover the wheels
+			k = 0.0001
+			kx = k
+			wheelbase = 2640.0
+			return
 		k = 0.001 / float(s["scale"])
 		wheelbase = s["wheelbase"]
-		wb = cfg.get_wheelbase_m()
 		var tire_r: float = max(cfg.get_tire_radius_m(true), cfg.get_tire_radius_m(false))
 		arch_radius = tire_r + 0.0035
 		axle_y = tire_r
