@@ -39,7 +39,9 @@ vec3 light_car(vec3 albedo, vec3 n, vec3 v, float gloss, float metal, float occ,
 	float edge = graze * graze;
 	edge *= edge * graze;
 	vec3 mirror = mix(vec3(0.04 + 0.50 * edge), albedo * (1.0 - edge) + edge, metal) * gloss;
-	c += surroundings(r, 1.0 - gloss) * mirror * mix(0.15, 1.0, open);
+	vec3 around = surroundings(r, 1.0 - gloss);
+	around *= mix(around / (around + 0.7), vec3(1.0), metal); // Lacquer shows lamps and windows, not a grey film of the walls
+	c += around * mirror * mix(0.15, 1.0, open);
 	spot = wide * wide;
 	spot *= spot;
 	c += spot * spot * spot * spot * mix(0.04, 1.3, gloss * gloss) * gloss * open;

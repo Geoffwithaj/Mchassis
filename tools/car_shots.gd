@@ -55,7 +55,6 @@ func _process(_delta: float) -> bool:
 				_main._state.wheel_hub_local_y[i] = _main._cfg.get_tire_radius_m(i < 2) - _main._cfg.get_cg_height_m()
 			car.set("track", _main._track)
 			car.sync_from_state(_main._state, _main._cfg)
-			_main._track_builder.place_car_shadow(_main._track, _main._state)
 		_place()
 	elif step == 0:
 		_with = _count()

@@ -70,7 +70,7 @@ void fragment() {
 			float reach = (half_width * 0.72 - pos.x * sign(ray.x)) / max(abs(ray.x), 0.05);
 			vec3 far = pos + ray * reach;
 			vec2 frame = smoothstep(vec2(0.0), vec2(0.004), vec2(min(far.z - cabin.x - (far.y - cabin.z) * 0.9, cabin.y - (far.y - cabin.z) * 0.9 - far.z), min(far.y - cabin.z, cabin.w - far.y)));
-			col += vec3(0.055, 0.062, 0.066) * frame.x * frame.y * glass * (1.0 - mud);
+			col += vec3(0.020, 0.023, 0.026) * frame.x * frame.y * glass * (1.0 - mud);
 			occ = mix(occ, 1.0, glass * 0.7);
 		}
 		c = light_car(col, n, v, gloss * (1.0 - mud * 0.9), metal * (1.0 - mud), occ, base.a);

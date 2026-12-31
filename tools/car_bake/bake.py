@@ -28,7 +28,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "../../src/car/baked")
 SIZE = 2048
 HALF_WIDTH = 1040.0
-RANGE = 30.0  # Millimetres of accent distance on either side of the edge
+SOFT = 10.0  # Bends tighter than this are rounded off in what the paint mirrors, or they would show as thin wiggly lines
+FINE = 0.003  # Smallest step of the relief. Finer ones would only make the files bigger
+RANGE = 15.0  # Millimetres of accent distance on either side of the edge
 
 
 def curve(pts, r=25.0, smooth=True):
@@ -214,7 +216,7 @@ class View:
 		self.u, self.v = np.meshgrid(u0 + (np.arange(w) + 0.5) * (u1 - u0) / w, v0 + (np.arange(h) + 0.5) * (v1 - v0) / h)
 		shape = self.u.shape
 		self.rgb = np.zeros(shape + (3,)); self.paint = np.ones(shape); self.accent = np.full(shape, 1e3)
-		self.gloss = np.full(shape, 0.75); self.glass = np.zeros(shape); self.h = np.zeros(shape)
+		self.gloss = np.full(shape, 0.86); self.glass = np.zeros(shape); self.h = np.zeros(shape)
 
 	def cover(self, d):
 		return np.clip(0.5 - d / self.px, 0, 1)
@@ -246,12 +248,12 @@ class View:
 
 
 BLACK, TRIM, CHROME, AMBER, RED, WHITE = (0.012,) * 3, (0.035, 0.035, 0.038), (0.80, 0.82, 0.85), (0.90, 0.30, 0.02), (0.50, 0.010, 0.014), (0.86, 0.86, 0.84)
-PANE = (0.020, 0.024, 0.028)
+PANE = (0.006, 0.007, 0.009)
 
 
 def window(v, d, frame=13.0):
 	v.fill(d - frame, TRIM, 0.35, lift=-3, edge=8)
-	v.fill(d, PANE, 0.9, lift=-3, edge=5, glass=1.0)
+	v.fill(d, PANE, 0.97, lift=-3, edge=5, glass=1.0)
 
 
 def lamp(v, d, bulbs, tint=(0.74, 0.77, 0.80), rim=8.0):
@@ -392,7 +394,7 @@ def bake(id, spec, detail):
 		lv, lt = fast_simplification.simplify(lv, lt.astype(np.int32), target_count=max(goal, len(lt) // 2), agg=5)
 	lv = settle(b, lv, sill)
 	lt = lt[np.linalg.norm(np.cross(lv[lt[:, 1]] - lv[lt[:, 0]], lv[lt[:, 2]] - lv[lt[:, 0]]), axis=1) > 1.0]
-	n = b.gradient(np.maximum(lv, [0.01, 0, 0]))
+	n = b.gradient(np.maximum(lv, [0.01, 0, 0]), SOFT)
 	n[lv[:, 0] < 0.5, 0] = 0
 	n /= np.linalg.norm(n, axis=1, keepdims=True)
 	face = np.cross(lv[lt[:, 1]] - lv[lt[:, 0]], lv[lt[:, 2]] - lv[lt[:, 0]])
@@ -433,7 +435,7 @@ def bake(id, spec, detail):
 	TriangleMesh(scene, allv[allt])
 	nbody = len(full_t)
 
-	color = np.zeros((SIZE, SIZE, 4)); fin = np.zeros((SIZE, SIZE, 4)); rel = np.zeros((SIZE, SIZE, 3)); diff = np.zeros((SIZE, SIZE, 3)); mark = np.zeros((SIZE, SIZE), np.uint8)
+	color = np.zeros((SIZE, SIZE, 4)); fin = np.zeros((SIZE, SIZE, 4)); rel = np.zeros((SIZE, SIZE, 3)); diff = np.zeros((SIZE // 2, SIZE // 2, 3)); mark = np.zeros((SIZE // 2, SIZE // 2), np.uint8)
 	fin[..., 0] = 1
 	for name, w in V.items():
 		x, y, cw, ch = w.rect
@@ -467,7 +469,7 @@ def bake(id, spec, detail):
 		near = distance_transform_edt(~ok.reshape(ao.shape), return_distances=False, return_indices=True) # Beyond the outline the edge goes on
 		n4, ao = n4[tuple(near)], ao[tuple(near)]
 		grow = lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize((cw, ch), Image.BICUBIC))
-		ao = grow(ao)
+		ao = grow(blur(ao, 1.5))
 		ng = np.stack([grow(n4[..., i]) for i in range(3)], -1)
 		ng /= np.linalg.norm(ng, axis=-1, keepdims=True)
 		# Slopes of the painted-on relief, laid onto the real surface
@@ -475,9 +477,13 @@ def bake(id, spec, detail):
 		ax = {"side": (0, 1, 2, 1), "top": (1, 2, 0, 1), "front": (2, 0, 1, -1), "rear": (2, 0, 1, 1)}[name] # facing axis, u axis, v axis, outward sign
 		axu, axv = (2, 1) if name == "side" else ((2, 0) if name == "top" else (0, 1))
 		steep = np.maximum(np.abs(ng[..., ax[0]]), 0.35)
-		nd = ng.copy()
-		nd[..., axu] -= du * steep; nd[..., axv] -= dv * steep
-		nd /= np.linalg.norm(nd, axis=-1, keepdims=True)
+		nd = np.zeros_like(ng)
+		nd[..., axu] = -du * steep; nd[..., axv] = -dv * steep
+		# Tight bends and the edges of details mirror softly. Sharp ones would turn the lamps into thin scribbles
+		bend_by = blur(np.sqrt(sum(g ** 2 for i in range(3) for g in np.gradient(ng[..., i], w.px))), 10 / w.px)
+		tilt = blur(np.hypot(du, dv), 5 / w.px)
+		soft = (1 - 0.78 * step(1 / 700, 1 / 160, bend_by)) * (1 - 0.7 * step(0.02, 0.15, tilt))
+		w.gloss *= np.where(w.paint > 0.5, soft, 1 - 0.5 * (1 - soft))
 		sl = (slice(y, y + ch), slice(x, x + cw))
 		color[sl] = np.dstack([w.rgb, w.paint])
 		cavity = np.clip(1 + (w.h - blur(w.h, 14 / w.px)) * 0.05, 0.45, 1) # Sunken details are darker
@@ -490,7 +496,9 @@ def bake(id, spec, detail):
 	os.makedirs(OUT, exist_ok=True)
 	color[..., :3] = np.clip(color[..., :3], 0, 1) ** (1 / 2.2)
 	save(color, id + "_color")
-	save(half(fin), id + "_finish")
+	fin = half(fin)
+	fin[..., 1:] = np.round(fin[..., 1:] * [32, 32, 64]) / [32, 32, 64] # Smaller file, and no visible steps
+	save(fin, id + "_finish")
 	# One set of vertices per view, split where the views meet
 	fn = np.cross(lv[lt[:, 1]] - lv[lt[:, 0]], lv[lt[:, 2]] - lv[lt[:, 0]]); fn *= -1
 	fn /= np.linalg.norm(fn, axis=1, keepdims=True)
@@ -501,6 +509,7 @@ def bake(id, spec, detail):
 	pick = score.argmax(1)
 	pos, nor, uv, idx = [], [], [], []
 	base = 0
+	rel = half(rel)
 	for k, name in enumerate(("side", "top", "front", "rear")):
 		tri = lt[pick == k]
 		if len(tri) == 0: continue
@@ -509,9 +518,9 @@ def bake(id, spec, detail):
 		a, c = {"side": (p[:, 2], p[:, 1]), "top": (p[:, 2], p[:, 0]), "front": (p[:, 0], p[:, 1]), "rear": (p[:, 0], p[:, 1])}[name]
 		w = V[name]; x, y, cw, ch = w.rect
 		uv.append(np.c_[x + (a - w.u0) / (w.u1 - w.u0) * cw, y + (c - w.v0) / (w.v1 - w.v0) * ch] / SIZE)
-		interpolate(rel, diff, mark, uv[-1] * SIZE, n[used], inv.reshape(-1, 3))
+		interpolate(b, {"side": 0, "top": 1, "front": 2, "rear": 2}[name], rel, diff, mark, uv[-1] * SIZE / 2, p, n[used], inv.reshape(-1, 3))
 		pos.append(p); nor.append(n[used]); idx.append(inv.reshape(-1, 3) + base); base += len(used)
-	r = np.clip(half(diff), -1, 1)
+	r = np.clip(diff, -1, 1)
 	r = np.sign(r) * np.sqrt(np.abs(r))
 	save((r * 127 + 128) / 255, id + "_relief")
 	plate = spec.get("plate", [0, 0, 0, 0])
@@ -523,27 +532,39 @@ def bake(id, spec, detail):
 	print(id, len(lt) * 2, "triangles", base, "vertices per half")
 
 
-def interpolate(want, diff, mark, at, n, tris):
-	"""Fills diff with the wanted normals less those the mesh itself will show, a little past the edges too."""
+def interpolate(b, facing, slopes, diff, mark, at, pos, n, tris):
+	"""Fills diff with the true normals, tilted by the slopes, less those the mesh itself will show. Goes a little past the edges too."""
+	todo = []
 	for t in tris:
 		p, q = at[t], n[t]
-		x0, y0 = np.maximum(np.floor(p.min(0)).astype(int) - 4, 0); x1, y1 = np.minimum(np.ceil(p.max(0)).astype(int) + 5, SIZE)
+		x0, y0 = np.maximum(np.floor(p.min(0)).astype(int) - 4, 0); x1, y1 = np.minimum(np.ceil(p.max(0)).astype(int) + 5, len(diff))
 		e1, e2 = p[1] - p[0], p[2] - p[0]
 		det = e1[0] * e2[1] - e1[1] * e2[0]
 		if abs(det) < 1e-6 or x1 <= x0 or y1 <= y0:
 			continue
 		gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5 - p[0, 0], np.arange(y0, y1) + 0.5 - p[0, 1])
 		a = (gx * e2[1] - gy * e2[0]) / det
-		b = (gy * e1[0] - gx * e1[1]) / det
+		c = (gy * e1[0] - gx * e1[1]) / det
 		past = 3.0 * max(np.hypot(*e1), np.hypot(*e2), np.hypot(*(p[2] - p[1]))) / abs(det)
-		inside = (a >= -1e-6) & (b >= -1e-6) & (a + b <= 1 + 1e-6)
+		inside = (a >= -1e-6) & (c >= -1e-6) & (a + c <= 1 + 1e-6)
 		m = mark[y0:y1, x0:x1]
-		use = inside | ((m == 0) & (a >= -past) & (b >= -past) & (a + b <= 1 + past))
-		a, b = a[use, None], b[use, None]
-		mesh = q[0] + a * (q[1] - q[0]) + b * (q[2] - q[0])
+		use = inside | ((m == 0) & (a >= -past) & (c >= -past) & (a + c <= 1 + past))
+		a, c = a[use, None], c[use, None]
+		mesh = q[0] + a * (q[1] - q[0]) + c * (q[2] - q[0])
 		mesh /= np.maximum(np.linalg.norm(mesh, axis=1, keepdims=True), 1e-6)
-		diff[y0:y1, x0:x1][use] = want[y0:y1, x0:x1][use] - mesh
+		o = pos[t]
+		iy, ix = np.nonzero(use)
+		todo.append((iy + y0, ix + x0, mesh, o[0] + a * (o[1] - o[0]) + c * (o[2] - o[0])))
 		m[inside] = 1
+	iy, ix, mesh, o = (np.concatenate(k) for k in zip(*todo))
+	true = b.gradient(np.maximum(o, [0.01, -1e9, -1e9]), SOFT)
+	mid = np.clip(o[:, 0] / SOFT, 0, 1) # Straight across at the centreline
+	true[:, 0] *= mid
+	true += slopes[iy, ix]
+	true /= np.linalg.norm(true, axis=1, keepdims=True)
+	# The length doesn't matter, so where possible only two of the three numbers are used, which halves the file
+	k = np.where(true[:, facing] * mesh[:, facing] > 0.06, mesh[:, facing] / np.where(true[:, facing] == 0, 1, true[:, facing]), 1.0)
+	diff[iy, ix] = np.round((true * np.where(k < 2.5, k, 1.0)[:, None] - mesh) / FINE) * FINE
 
 
 def settle(b, v, sill):

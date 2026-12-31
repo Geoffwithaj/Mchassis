@@ -171,6 +171,7 @@ func _setup_lighting() -> void:
 
 func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	_track = TrackData.create_preset(track_id)
+	_car_node.track = _track
 	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on the dirt lots
 		_cfg.apply_surface_preset(_track.default_surface_id)
 	_track_builder.build_track(_track, _cfg.surface_data)
@@ -349,6 +350,5 @@ func _process(delta: float) -> void:
 				_hud.show_alert("LAP %d:  %s" % [_lap_timer.lap_count, t_str], Color(0.95, 0.95, 1.0), 1.8)
 
 	_car_node.sync_from_state(_state, _cfg)
-	_track_builder.place_car_shadow(_track, _state)
 	_camera.update_camera(_state, delta)
 	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)

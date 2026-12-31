@@ -91,13 +91,13 @@ def wrx(b, V):
 	side.groove(path(z, y, [(1560, 322), (2060, 330)] + bend([(2060, 330), (2160, 560), (2330, 800), (2372, 1088)])))
 	for hz in (1480, 2235):
 		side.fill(box(z, y, hz, 950, 68, 22, 12), BLACK, 0.4, lift=-7, edge=10)
-		side.fill(box(z, y, hz, 955, 78, 13, 10), (0, 0, 0), 0.75, lift=10, edge=9)
+		side.fill(box(z, y, hz, 955, 78, 13, 10), (0, 0, 0), 0.86, lift=10, edge=9)
 		m = side.cover(box(z, y, hz, 955, 78, 13, 10)); side.paint += (1 - side.paint) * m
 	side.groove(path(z, y, bend([(-520, 880), (-470, 760), (-420, 640), (-400, 420)])))
 	side.groove(path(z, y, bend([(3520, 700), (3240, 690), (3040, 640), (2960, 420)])))
 	side.groove(box(z, y, 2760, 940, 66, 60, 16), 4)
 	side.fill(box(z, y, 480, 740, 42, 16, 8), AMBER, 0.85, lift=5, edge=10)
-	side.fill(poly(z, y, [(330, 205), (330, 285), (2170, 285), (2170, 205)], 20), (0, 0, 0), 0.75, lift=12, edge=26)
+	side.fill(poly(z, y, [(330, 205), (330, 285), (2170, 285), (2170, 205)], 20), (0, 0, 0), 0.86, lift=12, edge=26)
 	m = side.cover(poly(z, y, [(330, 205), (330, 285), (2170, 285), (2170, 205)], 20)); side.paint += (1 - side.paint) * m
 	tail_lamp(side, poly(z, y, [(3330, 800), (3345, 975), (3560, 985), (3560, 800)], 24))
 	# The lamps run a little way round onto the fender
@@ -119,12 +119,12 @@ def wrx(b, V):
 	lamp(front, d, [(612, 716, 92), (742, 700, 40)], rim=12)
 	front.fill(np.maximum(d, circle(fx, fy, 742, 700, 38)), AMBER, 0.85)
 	grille(front, poly(fx, fy, [(-405, 712), (-395, 800), (395, 800), (405, 712), (360, 672), (-360, 672)], 22), 34, "mesh")
-	front.fill(box(fx, fy, 0, 742, 390, 11, 8), (0, 0, 0), 0.75, lift=8, edge=10)
+	front.fill(box(fx, fy, 0, 742, 390, 11, 8), (0, 0, 0), 0.86, lift=8, edge=10)
 	front.paint += (1 - front.paint) * front.cover(box(fx, fy, 0, 742, 390, 11, 8))
 	grille(front, box(fx, fy, 0, 1052, 222, 36, 16), 30, "mesh") # Hood scoop
 	front.groove(path(fx, fy, [(-470, 618), (470, 618)] + bend([(470, 618), (520, 580), (900, 570)])), 6)
 	grille(front, poly(fx, fy, [(-420, 515), (420, 515), (380, 300), (-380, 300)], 30), 34, "mesh")
-	front.fill(box(fx, fy, 0, 425, 420, 16, 8), (0, 0, 0), 0.75, lift=8, edge=10)
+	front.fill(box(fx, fy, 0, 425, 420, 16, 8), (0, 0, 0), 0.86, lift=8, edge=10)
 	front.paint += (1 - front.paint) * front.cover(box(fx, fy, 0, 425, 420, 16, 8))
 	front.fill(poly(fx, fy, [(500, 520), (770, 530), (800, 330), (520, 300)], 50), BLACK, 0.4, lift=-14, edge=22)
 	lamp(front, circle(fx, fy, 640, 418, 88), [(640, 418, 74)], rim=9)
@@ -134,7 +134,7 @@ def wrx(b, V):
 	rear.fill(circle(rx, ry, 560, 860, 42), (0.62, 0.62, 0.62), 0.9, lift=3, edge=16)
 	tail_lamp(rear, circle(rx, ry, 560, 940, 36), AMBER)
 	rear.groove(path(rx, ry, bend([(700, 1060), (450, 1040), (430, 900), (415, 740)]) + [(415, 700), (-400, 700)]))
-	rear.fill(box(rx, ry, 0, 830, 235, 76, 16), (0, 0, 0), 0.75, lift=-9, edge=14)
+	rear.fill(box(rx, ry, 0, 830, 235, 76, 16), (0, 0, 0), 0.86, lift=-9, edge=14)
 	rear.paint += (1 - rear.paint) * rear.cover(box(rx, ry, 0, 830, 235, 76, 16))
 	plate(rear, 0, 822)
 	rear.groove(path(rx, ry, [(-900, 672), (900, 672)]), 7)
@@ -179,7 +179,7 @@ def tc_sedan(b, V):
 	fx, fy = front.u, front.v
 	lamp(front, poly(fx, fy, [(470, 505), (560, 575), (860, 640), (870, 560), (760, 500)], 14), [(610, 540, 34), (720, 556, 34)], rim=6)
 	grille(front, poly(fx, fy, [(-430, 470), (430, 470), (360, 215), (-360, 215)], 40), 40, "mesh")
-	front.fill(box(fx, fy, 0, 402, 440, 15, 8), (0, 0, 0), 0.75, lift=8, edge=10)
+	front.fill(box(fx, fy, 0, 402, 440, 15, 8), (0, 0, 0), 0.86, lift=8, edge=10)
 	front.paint += (1 - front.paint) * front.cover(box(fx, fy, 0, 402, 440, 15, 8))
 	grille(front, poly(fx, fy, [(520, 420), (780, 440), (800, 250), (560, 215)], 34), 36)
 	front.fill(fy - 172, BLACK, 0.45, lift=9, edge=14)
@@ -215,9 +215,9 @@ ALL = {
 		"plate": [1050, 270, 660, 160]}, crx),
 	"rally_wrx": ({
 		"flank": [[215, 60], [270, 26], [400, 12], [560, 4], [700, 0], [800, 4], [860, 0], [900, 14], [1010, 32], [1110, 48]], "flank_soft": 7,
-		"nose_face": [[215, 80], [270, 26], [330, 6], [480, 0], [590, 6], [625, 30], [760, 36], [860, 70], [930, 120]],
+		"nose_face": [[215, 80], [270, 26], [330, 6], [480, 0], [590, 8], [625, 34], [760, 60], [860, 102], [930, 152]],
 		"tail_face": [[215, 95], [270, 40], [400, 8], [560, 0], [660, 6], [690, 34], [820, 40], [1000, 46], [1080, 66]],
-		"front_reach": 1000, "corners": [70, 40], "round": [34, 28], "shoulder": 62, "roll": 5.0, "corner": 46, "inset": 14, "flare_shape": [34, 150], "cowl": 18, "top_soft": 20,
+		"front_reach": 1000, "corners": [105, 40], "round": [44, 28], "shoulder": 62, "roll": 5.0, "corner": 46, "inset": 14, "flare_shape": [34, 150], "cowl": 18, "top_soft": 20,
 		"swells": [[16, 150, 470, -640, 380, 60]],
 		"solids": [(rounded(0, 1050, 250, 262, 62, 215, 40), 50)],
 		"plate": [1090, 290, 700, 175]}, wrx),
