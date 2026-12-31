@@ -63,7 +63,6 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 		_add_crest_markers(track)
 	else:
 		_add_pipes(track, stripe)
-		_add_posts(track)
 	for outline in track.tarps:
 		_part("tarp").polygon(outline, 0.006, Color.WHITE, 2.6)
 	for disc in track.apex_discs:
@@ -231,9 +230,12 @@ func _add_pipes(track: TrackData, stripe: Color) -> void:
 	var profile: Array = [[-w, 0.0], [-w, PIPE_H * 0.62], [-w * 0.55, PIPE_H], [w * 0.55, PIPE_H], [w, PIPE_H * 0.62], [w, 0.0]]
 	var ground: TrackData = track if track.has_relief else null
 	var step: float = 2.0 if ground == null else 0.5
-	for strip in track.barrier_strips.slice(0, track.barrier_strips.size() - track.posts.size()): # The posts come last
+	for strip in track.barrier_strips:
 		var is_curb: bool = strip in track.curb_strips
 		var pts: Array = _spaced(strip, false, step)
+		if is_curb and ground != null: # Tucked into the plain wall it joins, so no gap shows at the bend
+			pts.push_front(pts[0] + (pts[0] - pts[1]).normalized() * 0.02)
+			pts.append(pts[-1] + (pts[-1] - pts[-2]).normalized() * 0.02)
 		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground)
 		_shadows.shadow_line(pts, false, w, 0.10, 0.002)
 	var edge: Array = _spaced(track.get_outer_perimeter_points(), true)
@@ -253,22 +255,6 @@ func _spaced(raw: Array, closed: bool = false, step: float = 2.0) -> Array:
 	if not closed:
 		pts.append(raw[-1])
 	return pts
-
-
-## Slalom posts: two old tires with a coloured cap. Red ones are passed on the far side, blue ones on the near side.
-func _add_posts(track: TrackData) -> void:
-	for i in range(track.posts.size()):
-		var p: Vector2 = track.posts[i]
-		var side: float = signf(track.timing_gates.filter(func(g): return g.has("wrong"))[i]["b"].y - p.y)
-		var paint := Color(0.90, 0.14, 0.10) if side < 0.0 else Color(0.12, 0.36, 0.92)
-		var r: float = TrackData.POST_RADIUS + TrackData.BARRIER_HALF_WIDTH
-		for k in range(2):
-			_part().cone(Vector3(p.x, 0.055 * k, p.y), r * 0.86, r, 0.027, Color(0.09, 0.09, 0.10), 16)
-			_part().cone(Vector3(p.x, 0.055 * k + 0.027, p.y), r, r * 0.86, 0.028, Color(0.12, 0.12, 0.13), 16)
-		_part().cone(Vector3(p.x, 0.11, p.y), r * 0.8, r * 0.62, 0.05, paint, 16)
-		_shadows.shadow_rect(Vector3(p.x, 0.003, p.y), Vector2(r, r) * 1.5, 0.12)
-		# Which side to pass, painted on the ground in the post's colour
-		_add_direction_arrow(p + Vector2(0.12, side * 0.85), track.timing_gates.filter(func(g): return g.has("wrong"))[i]["forward"], paint, 1.3)
 
 
 func _add_direction_arrow(pos: Vector2, dir: Vector2, color: Color, size: float = 1.0, y: float = 0.0) -> void:

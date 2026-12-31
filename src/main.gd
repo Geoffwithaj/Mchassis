@@ -294,8 +294,6 @@ func _process(delta: float) -> void:
 			_marshal_flip_in_place()
 
 		var lap_evt: Dictionary = _lap_timer.update(_state.position, _track, simulated)
-		if lap_evt.has("missed"):
-			_hud.show_alert(lap_evt["missed"], Color(1.0, 0.72, 0.25), 1.6)
 		if bool(lap_evt["lap_completed"]):
 			var t_str: String = LapTimer.format_time(float(lap_evt["lap_time"]))
 			if bool(lap_evt["new_best"]):

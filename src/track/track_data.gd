@@ -98,9 +98,7 @@ var relief_size := Vector2i.ZERO
 var relief_origin := Vector2.ZERO
 
 # Walled dirt yard
-const POST_RADIUS := 0.10
 const WALL_BANK := 0.5          # A jump falls away over this distance beyond its walls (m)
-var posts: Array[Vector2] = []  # Slalom posts, passed on alternate sides
 var has_walls_on_dirt: bool = false
 
 # Optional club venue props (pit tables along far edge, safety cones along stand wall)
@@ -309,23 +307,15 @@ func _build_yard(id: String, d: Dictionary) -> void:
 		var outline: Array[Vector2] = _points(island)
 		islands.append(PackedVector2Array(outline))
 		_wall_round(outline)
-	for p in _points(d["posts"]):
-		posts.append(p)
-		var ring: Array[Vector2] = []
-		for i in range(9):
-			ring.append(p + Vector2.from_angle(TAU * i / 8.0) * POST_RADIUS)
-		barrier_strips.append(ring)
 	_shape_yard(islands, d["jump"], d["jump_lane"])
 	for a in d["arrows"]:
 		direction_arrows.append({"pos": _vec2(a[0]), "dir": _vec2(a[1])})
 	for g in d["gates"]:
 		timing_gates.append({"a": _vec2(g[0]), "b": _vec2(g[1]), "forward": _vec2(g[2])})
-		if g.size() > 3:
-			timing_gates[-1]["wrong"] = _vec2(g[3])
 	var heading: Vector2 = _vec2(d["spawn_heading"])
 	spawn_pos = Vector3(d["spawn"][0], 0.0, d["spawn"][1])
 	spawn_yaw_rad = atan2(-heading.x, -heading.y)
-	rostrum_pos = Vector3(0.0, 5.0, half_depth + 1.8)
+	rostrum_pos = Vector3(0.0, 5.0, half_depth + 2.8)
 
 
 ## Walls round a blocked-off patch, except along the boundary, which has its own. Tight bends get red and white curbing.

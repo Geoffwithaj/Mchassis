@@ -1,7 +1,7 @@
 extends SceneTree
 ## Drives the walled dirt yard at rising pace and says where the time and the mistakes are.
 ##   godot --headless --path . -s tools/yard_test.gd -- track=dirt_yard chassis=xv02 motor=bl_17_5t
-## Options: show=1 for every pace  part=laps or part=jump for only that
+## Options: from=6 to=-3 (x of the staggered walls)  show=1 for every pace  part=laps or part=jump for only that
 
 const STEP := 0.01
 const SPACING := 0.25
@@ -11,10 +11,12 @@ var _cfg := ChassisConfig.new()
 var _car := VehicleState.new()
 var _line: Array[Vector2] = []
 var _bend: Array[float] = []
+var _from: float # Where the staggered walls begin and end, for timing them
+var _to: float
 
 
 func _initialize() -> void:
-	var o := {"track": "dirt_yard", "chassis": "xv02", "motor": "bl_21_5t", "part": ""}
+	var o := {"track": "dirt_yard", "chassis": "xv02", "motor": "bl_21_5t", "part": "", "from": "6.0", "to": "-3.0"}
 	for arg in OS.get_cmdline_user_args():
 		o[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	_cfg.load_catalogs()
@@ -28,6 +30,8 @@ func _initialize() -> void:
 	print("BUILD %d ms, %d walls" % [Time.get_ticks_msec() - began, _track.wall_segments.size()])
 	_cfg.apply_surface_preset(_track.default_surface_id)
 	_resample()
+	_from = float(o["from"])
+	_to = float(o["to"])
 	if o["part"] != "jump":
 		var slow: Dictionary = {}
 		var best: Dictionary = {"lap": INF}
@@ -42,8 +46,8 @@ func _initialize() -> void:
 					if r["lap"] < best["lap"]:
 						best = r
 						best["pace"] = pace
-		print("LAPS %s careful %.1f s, best clean %.2f s at %.2f g, gain %.1f s, slalom %.1f to %.1f s, top %.0f km/h, max slide %.0f deg" % [name, slow.get("lap", INF), best["lap"], best.get("pace", 0.0),
-			slow.get("lap", INF) - best["lap"], slow.get("slalom", 0.0), best.get("slalom", 0.0), best.get("top", 0.0), best.get("slide", 0.0)])
+		print("LAPS %s careful %.1f s, best clean %.2f s at %.2f g, gain %.1f s, staggered walls %.1f to %.1f s (average %.1f to %.1f m/s, slowest point %.1f to %.1f), top %.0f km/h, max slide %.0f deg" % [name, slow.get("lap", INF), best["lap"], best.get("pace", 0.0),
+			slow.get("lap", INF) - best["lap"], slow.get("walls", 0.0), best.get("walls", 0.0), (_from - _to) / slow.get("walls", INF), (_from - _to) / best.get("walls", INF), slow.get("least", 0.0), best.get("least", 0.0), best.get("top", 0.0), best.get("slide", 0.0)])
 	if o["part"] != "laps":
 		_jump(name)
 	quit()
@@ -80,7 +84,7 @@ func _drive(corner: float, look: float) -> Dictionary:
 	var timer := LapTimer.new()
 	timer.reset(_car.position)
 	var at: int = 0
-	var out := {"lap": INF, "touches": 0, "slide": 0.0, "top": 0.0, "slalom": 0.0, "where": []}
+	var out := {"lap": INF, "touches": 0, "slide": 0.0, "top": 0.0, "walls": 0.0, "least": INF, "where": []}
 	var since: float = 1.0
 	var time: float = 0.0
 	while time < 100.0:
@@ -111,11 +115,10 @@ func _drive(corner: float, look: float) -> Dictionary:
 			return out
 		out["top"] = max(out["top"], _car.speed_kmh)
 		out["slide"] = max(out["slide"], absf(rad_to_deg(slide)))
-		if timer.lap_count == 1 and p.y > 5.8 and p.x < _track.posts[0].x + 0.5 and p.x > _track.posts[-1].x - 0.5:
-			out["slalom"] += STEP
+		if timer.lap_count == 1 and p.y > 5.8 and p.x < _from and p.x > _to: # The staggered walls
+			out["walls"] += STEP
+			out["least"] = min(out["least"], _car.speed_mps)
 		var event: Dictionary = timer.update(_car.position, _track, STEP)
-		if event.has("missed"):
-			out["why"] = event["missed"]
 		if event["lap_completed"] and timer.lap_count == 2:
 			out["lap"] = event["lap_time"]
 			return out
