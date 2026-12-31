@@ -111,3 +111,5 @@ The owner supplied a general handling guide (no sources listed). Checked against
 With 10k oil the M-07's full-throttle corner is 1.6 m instead of 2.2 m at 3 m/s, and it stops rolling at half throttle on Full width and 100% sauce.
 
 The owner has also heard that the M-07 and M-08 are "very closely matched if both driven by someone good". In the sim the M-08 is 7% slower (14.25 s against 13.34). A trial is under way with the cars thread: M-07 diff oil, and the M-08's pace, balance on power and response to front sauce. Nothing merges until the owner has seen the numbers.
+
+The owner has heard that "the rear motor on the m06 makes it much less forgiving than the midmotor m08". The sim gives both the same 42% front weight, although the M-06's motor sits behind the rear axle. The trial now includes the M-06: weight placement estimated from where the parts sit, and a check of which car is harder to save.
