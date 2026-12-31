@@ -83,6 +83,7 @@ func _ready() -> void:
 
 	# Load default CARCAR club circuit & M-07 225mm 60D baseline
 	_load_track("carcar_a", true)
+	_follow_track_class()
 	_car_node.rebuild_visuals(_cfg)
 	_reset_car_to_grid()
 	_hud.update_badge(_cfg, _track)

@@ -54,7 +54,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 		var r: float = disc["radius"]
 		_part().cone(Vector3(disc["pos"].x, 0.0, disc["pos"].y), r, r * 0.72, disc["height"], Color(0.98, 0.48, 0.08), 24)
 		_shadows.shadow_rect(Vector3(disc["pos"].x, 0.002, disc["pos"].y), Vector2(r, r) * 1.6, 0.12)
-	for arrow in track.direction_arrows:
+	for arrow in ([] if track.has_relief else track.direction_arrows): # Tape would not follow the slopes
 		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe)
 	if track.timing_gates.size() > 0:
 		_add_start_finish(track, not track.has_club_props and not track.has_relief)
