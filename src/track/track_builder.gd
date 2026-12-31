@@ -58,11 +58,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 
 	var stripe: Color = _color(surface_data.get("stripe_color", [0.92, 0.92, 0.94]))
 	_add_surface(track, surface_data)
-	if track.has_relief and not track.has_walls_on_dirt:
-		_add_fence(track)
-		_add_crest_markers(track)
-	else:
-		_add_pipes(track, stripe)
+	_add_pipes(track, stripe)
 	for outline in track.tarps:
 		_part("tarp").polygon(outline, 0.006, Color.WHITE, 2.6)
 	for disc in track.apex_discs:
@@ -70,7 +66,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 		_part().cone(Vector3(disc["pos"].x, 0.0, disc["pos"].y), r, r * 0.72, disc["height"], Color(0.98, 0.48, 0.08), 24)
 		_shadows.shadow_rect(Vector3(disc["pos"].x, 0.002, disc["pos"].y), Vector2(r, r) * 1.6, 0.12)
 	for arrow in track.direction_arrows:
-		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe, 1.6 if track.has_walls_on_dirt else 1.0, track.get_drawn_height(arrow["pos"]))
+		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe, 1.6 if track.has_relief else 1.0, track.get_drawn_height(arrow["pos"]))
 	if track.timing_gates.size() > 0:
 		_add_start_finish(track, not track.has_club_props and not track.has_relief)
 
@@ -152,34 +148,6 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	mesh.commit(_track_root, mat)
 
 
-## Low boards round a dirt circuit, standing in the grass bank.
-func _add_fence(track: TrackData) -> void:
-	var edge: Array = _spaced(track.get_outer_perimeter_points(), true)
-	for i in range(edge.size()):
-		var a: Vector2 = edge[i]
-		var b: Vector2 = edge[(i + 1) % edge.size()]
-		var mid: Vector2 = (a + b) * 0.5
-		var top: float = track.get_drawn_height(mid) + 0.11
-		var paint := Color(0.62, 0.49, 0.33) if i % 2 == 0 else Color(0.55, 0.43, 0.29)
-		_part().box(Vector3(0.05, top + 0.05, a.distance_to(b)), Vector3(mid.x, (top - 0.05) * 0.5, mid.y), paint, atan2(b.x - a.x, b.y - a.y))
-
-
-## Thin marker poles beside each crest. Drawn only: they stand in the grass and nothing collides with them.
-func _add_crest_markers(track: TrackData) -> void:
-	for crest in track.crests:
-		var left: float = crest[0]
-		var i: int = 0
-		while left > track.centre_line[i].distance_to(track.centre_line[i + 1]):
-			left -= track.centre_line[i].distance_to(track.centre_line[i + 1])
-			i += 1
-		var across: Vector2 = (track.centre_line[i + 1] - track.centre_line[i]).normalized().orthogonal()
-		for side in [-1.0, 1.0]:
-			var p: Vector2 = track.centre_line[i] + across * side * (track.lane_half_width + 0.75)
-			var foot: float = track.get_drawn_height(p)
-			for k in range(4):
-				_part().box(Vector3(0.035, 0.12, 0.035), Vector3(p.x, foot + 0.06 + k * 0.12, p.y), Color(0.90, 0.20, 0.12) if k % 2 == 1 else Color(0.94, 0.94, 0.92))
-
-
 ## Bushes and trees in the grass outside the boards. Seeded, so they stay put.
 func _add_countryside(track: TrackData, grass: Color) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -238,8 +206,8 @@ func _add_pipes(track: TrackData, stripe: Color) -> void:
 			pts.append(pts[-1] + (pts[-1] - pts[-2]).normalized() * 0.02)
 		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground)
 		_shadows.shadow_line(pts, false, w, 0.10, 0.002)
-	var edge: Array = _spaced(track.get_outer_perimeter_points(), true)
-	_part("pipe").sweep(edge, true, profile, stripe, PIPE_TILE)
+	var edge: Array = _spaced(track.get_outer_perimeter_points(), true, step)
+	_part("pipe").sweep(edge, true, profile, stripe, PIPE_TILE, ground)
 	_shadows.shadow_line(edge, true, w, 0.10, 0.002)
 
 

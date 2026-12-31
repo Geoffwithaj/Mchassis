@@ -1,7 +1,7 @@
 extends SceneTree
-## Drives the walled dirt yard at rising pace and says where the time and the mistakes are.
-##   godot --headless --path . -s tools/yard_test.gd -- track=dirt_yard chassis=xv02 motor=bl_17_5t
-## Options: from=6 to=-3 (x of the staggered walls on layout A; ignore those figures on B)  show=1 for every pace  part=laps or part=jump for only that
+## Checks a dirt lot: laps at rising pace, the jump, driving off from a standstill anywhere, and the cost of a step.
+##   godot --headless --path . -s tools/dirt_test.gd -- track=dirt_lot_a chassis=xv02 motor=bl_17_5t
+## Options: from=6 to=-3 (x of the staggered walls on layout A; ignore those figures on B)  show=1 for every pace  part=laps, jump, starts or cost for only that
 
 const STEP := 0.01
 const SPACING := 0.25
@@ -16,7 +16,7 @@ var _to: float
 
 
 func _initialize() -> void:
-	var o := {"track": "dirt_yard", "chassis": "xv02", "motor": "bl_21_5t", "part": "", "from": "6.0", "to": "-3.0"}
+	var o := {"track": "dirt_lot_a", "chassis": "xv02", "motor": "bl_21_5t", "part": "", "from": "6.0", "to": "-3.0"}
 	for arg in OS.get_cmdline_user_args():
 		o[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	_cfg.load_catalogs()
@@ -32,7 +32,7 @@ func _initialize() -> void:
 	_resample()
 	_from = float(o["from"])
 	_to = float(o["to"])
-	if o["part"] != "jump":
+	if o["part"] in ["", "laps"]:
 		var slow: Dictionary = {}
 		var best: Dictionary = {"lap": INF}
 		for pace in [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1.05]:
@@ -48,8 +48,12 @@ func _initialize() -> void:
 						best["pace"] = pace
 		print("LAPS %s careful %.1f s, best clean %.2f s at %.2f g, gain %.1f s, staggered walls %.1f to %.1f s (average %.1f to %.1f m/s, slowest point %.1f to %.1f), top %.0f km/h, max slide %.0f deg" % [name, slow.get("lap", INF), best["lap"], best.get("pace", 0.0),
 			slow.get("lap", INF) - best["lap"], slow.get("walls", 0.0), best.get("walls", 0.0), (_from - _to) / slow.get("walls", INF), (_from - _to) / best.get("walls", INF), slow.get("least", 0.0), best.get("least", 0.0), best.get("top", 0.0), best.get("slide", 0.0)])
-	if o["part"] != "laps":
+	if o["part"] in ["", "jump"]:
 		_jump(name)
+	if o["part"] in ["", "starts"]:
+		_starts(name)
+	if o["part"] in ["", "cost"]:
+		_cost(name)
 	quit()
 
 
@@ -159,3 +163,60 @@ func _jump(name: String) -> void:
 				left = -1.0
 		print("JUMP %s from %.0f m/s: %.1f m/s at the lip, flies %.2f m, down %.2f m past the lip (%.0f%% of the landing), %.1f m from the far wall, meets it at %.1f m/s, nose down %.0f deg%s" % [name, speed, at_lip, best[0], best[1],
 			(best[1] - crest[3]) / crest[4] * 100.0, lip_x - best[1] + _track.half_width, best[2], pitch, " FLIPPED" if _car.is_flipped else ""])
+
+
+## Parks the car all over the map, pointing every way, and drives off. It must move and must not roll.
+func _starts(name: String) -> void:
+	var tries: int = 0
+	var stuck: Array[String] = []
+	var rolled: int = 0
+	var backed: int = 0
+	var slowest: float = INF
+	var z: float = -_track.half_depth + 0.35
+	while z < _track.half_depth - 0.3:
+		var x: float = -_track.half_width + 0.35
+		while x < _track.half_width - 0.3:
+			var p := Vector2(x, z)
+			x += 1.45
+			if _track.get_edge_distance(p) < 0.3:
+				continue
+			_track.get_ground_height(p.x, p.y) # Only where a car can get to
+			if _track.ground_rough > 0.0 or _track.wall_segments.any(func(w): return p.distance_to(Geometry2D.get_closest_point_to_segment(p, w["a"], w["b"])) < 0.3):
+				continue
+			tries += 1
+			var solver := RCPhysicsSolver.new()
+			_track.place_car(_car, p.x, p.y, tries * 2.4, _cfg.get_cg_height_m())
+			for _i in range(200):
+				solver.step(_car, _cfg, _track, 0.0, 0.5, 0.0, STEP)
+			if _car.is_flipped:
+				rolled += 1
+				continue
+			var gone: float = p.distance_to(Vector2(_car.position.x, _car.position.z))
+			if not _car.wall_contact and gone > 0.5:
+				slowest = min(slowest, _car.speed_mps)
+				continue
+			backed += 1
+			var from: Vector3 = _car.position # Against a wall: back out
+			for _i in range(150):
+				solver.step(_car, _cfg, _track, 0.6, -1.0, 0.0, STEP)
+			for _i in range(150):
+				solver.step(_car, _cfg, _track, -0.6, 0.5, 0.0, STEP)
+			if _car.position.distance_to(from) < 0.4:
+				stuck.append("(%.1f, %.1f)" % [p.x, p.y])
+		z += 1.45
+	print("STARTS %s: %d starts, %d stuck, %d rolled, %d backed off a wall, slowest after 2 s at half throttle %.1f m/s %s" % [name, tries, stuck.size(), rolled, backed, slowest, " ".join(stuck.slice(0, 6))])
+
+
+func _cost(name: String) -> void:
+	for id in ["carcar_a", _track.track_id]:
+		var track: TrackData = TrackData.create_preset(id)
+		_cfg.apply_surface_preset(track.default_surface_id)
+		track.place_car(_car, track.spawn_pos.x, track.spawn_pos.z, track.spawn_yaw_rad, _cfg.get_cg_height_m())
+		var solver := RCPhysicsSolver.new()
+		var best: int = 1 << 40
+		for _b in range(30):
+			var t0: int = Time.get_ticks_usec()
+			for _i in range(20):
+				solver.step(_car, _cfg, track, 0.25, 0.2, 0.0, 1.0 / 60.0)
+			best = min(best, Time.get_ticks_usec() - t0)
+		print("COST %s %s: %.0f us per 60 fps frame" % [id, name, best / 20.0])

@@ -146,7 +146,7 @@ func _setup_lighting() -> void:
 
 func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	_track = TrackData.create_preset(track_id)
-	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on dirt circuits
+	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on the dirt lots
 		_cfg.apply_surface_preset(_track.default_surface_id)
 	_track_builder.build_track(_track, _cfg.surface_data)
 	_dirt_spray.set_surface(_cfg.surface_data)
@@ -248,7 +248,7 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 	_hud.update_badge(_cfg, _track)
 
 
-## Puts a rally car on a dirt circuit, and gives the old car back on the way to another track. True if the car changed.
+## Puts a rally car on a dirt lot, and gives the old car back on the way to another track. True if the car changed.
 func _follow_track_class() -> bool:
 	var wanted: String = _track.default_class_id
 	if wanted != "" and _cfg.class_id != wanted and _cfg.class_catalog.has(wanted):

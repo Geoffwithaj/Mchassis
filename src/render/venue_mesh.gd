@@ -39,7 +39,7 @@ func light_at(p: Vector3, n: Vector3) -> float:
 	return 1.42 * l / (1.0 + 0.42 * l) # Rolls off near the tubes, as an eye or camera would
 
 
-## The ground of a hilly track, one point per cell of its height map. Slopes are lit as if steeper, so they can be seen.
+## The ground of a dirt lot, one point per cell of its height map. Slopes are lit as if steeper, so they can be seen.
 func terrain(track: TrackData, dirt: Color, grass: Color) -> void:
 	var size: Vector2i = track.relief_size
 	var row: int = size.x

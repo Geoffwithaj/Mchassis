@@ -71,35 +71,27 @@ var _near_edge: bool = false   # The car is close enough to the lane's edge for 
 var _lane_at: int = 0          # Centre line point nearest the car
 var _wheel_grip: float = 1.0   # From the last get_ground_height()
 
-# Dirt circuits: a height map with grass around the lane. Everything is worked out once, so wheels only look it up
+# Dirt lots: a height map, with grass on the patches inside the walls. Everything is worked out once, so wheels only look it up
 const RELIEF_CELL := 0.25       # m
-const BANK_PER_BEND := 0.30     # Slope of a bend per 1/m of curve, up to BANK_MAX
-const BANK_MAX := 0.12
-const BERM_HEIGHT := 0.022      # Soft lip along the lane
-const BERM_WIDTH := 0.8
 const JUMP_CURVE := 2.0         # Steepness at the lip, compared with an even ramp. Above 1 the nose is still rising there
 const JUMP_TOP_FALL := 0.04
 const JUMP_LIP := 0.40          # Metres over which the lip bends
 const RIPPLE := Vector2(0.0008, 0.0035) # Height of the ripples on the lane and in the grass (m)
 const ROUGH_GRIP := 0.80
 const ROUGH_DRAG := 0.09        # Share of the load that holds a wheel back in the grass
-const EDGE_BANK := Vector2(1.8, 0.14) # Width and height of the grass bank inside the boundary (m)
-const LEDGE_SLOPE := 0.35       # Grass steeper than this gets smoothed
 var has_relief: bool = false
 var ground_normal := Vector3.UP # From the last get_ground_height()
 var ground_drag: float = 0.0
 var ground_rough: float = 0.0   # 0 on the lane, 1 in the grass
-var crests: Array = []          # Tops a car can hop over, see data/rally_tracks.json
-var shape := PackedFloat32Array() # Height that the crests and bumps add at each point of the map, for shading
+var crests: Array = []          # The jump, see data/rally_tracks.json
+var shape := PackedFloat32Array() # Height that the jump adds at each point of the map, for shading
 var worn := PackedFloat32Array() # 1 where cars drive most, for drawing
 var relief := PackedFloat32Array()
 var rough := PackedFloat32Array()
 var relief_size := Vector2i.ZERO
 var relief_origin := Vector2.ZERO
 
-# Walled dirt yard
 const WALL_BANK := 0.5          # A jump falls away over this distance beyond its walls (m)
-var has_walls_on_dirt: bool = false
 
 # Optional club venue props (pit tables along far edge, safety cones along stand wall)
 var has_club_props: bool = false
@@ -134,10 +126,8 @@ static func create_preset(id: String) -> TrackData:
 			td._build_circuit(id, circuits[id])
 		else:
 			var rally: Dictionary = _load_json(RALLY_PATH)
-			if rally.has(id) and rally[id].has("islands"):
-				td._build_yard(id, rally[id])
-			elif rally.has(id):
-				td._build_rally(id, rally[id])
+			if rally.has(id):
+				td._build_dirt_lot(id, rally[id])
 			else:
 				td._build_carcar("carcar_a", layouts["carcar_a"])
 	td._compile_segments()
@@ -267,29 +257,8 @@ func _add_gates(sides: PackedVector2Array, spare: float) -> void:
 		direction_arrows.append({"pos": centre_line[arrow], "dir": (centre_line[(arrow + 1) % count] - centre_line[arrow]).normalized()})
 
 
-func _build_rally(id: String, d: Dictionary) -> void:
-	track_id = id
-	track_name = d["name"]
-	default_surface_id = d["surface"]
-	default_class_id = d["class"]
-	half_width = d["half_width"]
-	half_depth = d["half_depth"]
-	corner_chamfer = d["corner_chamfer"]
-	centre_line = PackedVector2Array(_points(d["centre"]))
-	driving_line = _points(d["centre"])
-	lane_half_width = d["lane_half_width"]
-	has_relief = true
-	crests = d["jumps"] + d["bumps"].filter(func(b): return b[3] > 0.2)
-	_shape_ground(d["hills"], d["jumps"], d["bumps"])
-	var ahead: Vector2 = centre_line[1] - centre_line[0]
-	spawn_pos = Vector3(centre_line[0].x, 0.0, centre_line[0].y)
-	spawn_yaw_rad = atan2(-ahead.x, -ahead.y)
-	rostrum_pos = Vector3(0.0, 5.4, half_depth + 3.6)
-	_add_gates(VenueMesh.mitres(driving_line, true), 1.0)
-
-
 ## A square of open dirt where walls make the track.
-func _build_yard(id: String, d: Dictionary) -> void:
+func _build_dirt_lot(id: String, d: Dictionary) -> void:
 	track_id = id
 	track_name = d["name"]
 	default_surface_id = d["surface"]
@@ -300,14 +269,13 @@ func _build_yard(id: String, d: Dictionary) -> void:
 	driving_line = _points(d["line"])
 	centre_line = PackedVector2Array(driving_line)
 	has_relief = true
-	has_walls_on_dirt = true
 	crests = d["crests"]
 	var islands: Array[PackedVector2Array] = []
 	for island in d["islands"]:
 		var outline: Array[Vector2] = _points(island)
 		islands.append(PackedVector2Array(outline))
 		_wall_round(outline)
-	_shape_yard(islands, d["jump"], d["jump_lane"])
+	_shape_dirt_lot(islands, d["jump"], d["jump_lane"])
 	for a in d["arrows"]:
 		direction_arrows.append({"pos": _vec2(a[0]), "dir": _vec2(a[1])})
 	for g in d["gates"]:
@@ -345,7 +313,7 @@ func _wall_round(outline: Array[Vector2]) -> void:
 			strip = []
 
 
-func _shape_yard(islands: Array[PackedVector2Array], jump: Array, lane: Array) -> void:
+func _shape_dirt_lot(islands: Array[PackedVector2Array], jump: Array, lane: Array) -> void:
 	relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
 	relief_size = Vector2i((-relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
 	var count: int = relief_size.x * relief_size.y
@@ -372,124 +340,6 @@ func _shape_yard(islands: Array[PackedVector2Array], jump: Array, lane: Array) -
 					worn[at] = max(worn[at], 1.0 - smoothstep(0.2, 0.95, away))
 
 
-## Fills the height map: hills, banked bends, a soft lip along the lane and a grass bank inside the boundary.
-func _shape_ground(hills: Array, jumps: Array, bumps: Array) -> void:
-	relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
-	relief_size = Vector2i((-relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
-	var count: int = relief_size.x * relief_size.y
-	relief.resize(count)
-	rough.resize(count)
-	rough.fill(1.0)
-	for h in hills:
-		var from := Vector2i(((Vector2(h[0] - h[2], h[1] - h[3]) - relief_origin) / RELIEF_CELL).ceil())
-		var to := Vector2i(((Vector2(h[0] + h[2], h[1] + h[3]) - relief_origin) / RELIEF_CELL).floor())
-		for iz in range(max(from.y, 0), min(to.y, relief_size.y - 1) + 1):
-			for ix in range(max(from.x, 0), min(to.x, relief_size.x - 1) + 1):
-				var off: Vector2 = (relief_origin + Vector2(ix, iz) * RELIEF_CELL - Vector2(h[0], h[1])) / Vector2(h[2], h[3])
-				var r: float = off.length()
-				if r < 1.0:
-					relief[iz * relief_size.x + ix] += float(h[4]) * pow(cos(r * PI * 0.5), 2.0)
-
-	# How far each cell is from the lane's centre line, sideways (+ = the side orthogonal() points to), and the slope there
-	var n: int = centre_line.size()
-	var bank := PackedFloat32Array()
-	for i in range(n):
-		var before: Vector2 = centre_line[i] - centre_line[i - 5]
-		var after: Vector2 = centre_line[(i + 5) % n] - centre_line[i]
-		bank.append(clamp(before.angle_to(after) / after.length() * BANK_PER_BEND, -BANK_MAX, BANK_MAX))
-	for _pass in range(6):
-		var soft := PackedFloat32Array()
-		for i in range(n):
-			soft.append((bank[i - 1] + bank[i] + bank[(i + 1) % n]) / 3.0)
-		bank = soft
-	var along: Array[float] = [0.0] # Metres to each point of the centre line
-	for i in range(n):
-		along.append(along[i] + centre_line[i].distance_to(centre_line[(i + 1) % n]))
-	shape.resize(count)
-	worn.resize(count)
-	var reach: float = lane_half_width + 1.6
-	var near := PackedFloat32Array()
-	near.resize(count)
-	near.fill(INF)
-	var side := PackedFloat32Array()
-	side.resize(count)
-	var slope := PackedFloat32Array()
-	slope.resize(count)
-	for i in range(n):
-		var a: Vector2 = centre_line[i]
-		var ab: Vector2 = centre_line[(i + 1) % n] - a
-		var from := Vector2i(((a - Vector2.ONE * reach - relief_origin) / RELIEF_CELL).floor())
-		var to := Vector2i(((a + Vector2.ONE * reach - relief_origin) / RELIEF_CELL).ceil())
-		for iz in range(max(from.y, 0), min(to.y, relief_size.y - 1) + 1):
-			for ix in range(max(from.x, 0), min(to.x, relief_size.x - 1) + 1):
-				var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL - a
-				var t: float = clamp(p.dot(ab) / ab.length_squared(), 0.0, 1.0)
-				var off: Vector2 = p - ab * t
-				var d: float = off.length()
-				var at: int = iz * relief_size.x + ix
-				if d < near[at]:
-					near[at] = d
-					side[at] = 1.0 if off.dot(ab.orthogonal()) > 0.0 else -1.0
-					slope[at] = lerp(bank[i], bank[(i + 1) % n], t)
-					shape[at] = _bump_height(jumps, bumps, lerp(along[i], along[i + 1], t))
-	for iz in range(relief_size.y):
-		for ix in range(relief_size.x):
-			var at: int = iz * relief_size.x + ix
-			if near[at] < reach:
-				var out: float = near[at] - lane_half_width
-				var lift: float = slope[at] * side[at] * min(near[at], lane_half_width) + shape[at]
-				if out > 0.0:
-					lift *= 1.0 - smoothstep(0.0, 1.6, out)
-					if out < BERM_WIDTH:
-						lift += BERM_HEIGHT * pow(sin(out / BERM_WIDTH * PI), 2.0)
-				relief[at] += lift
-				rough[at] = smoothstep(0.0, 0.5, out)
-				shape[at] *= 1.0 - rough[at]
-				worn[at] = 1.0 - smoothstep(0.35, 1.15, near[at])
-			else:
-				shape[at] = 0.0
-	_soften_ledges()
-	for iz in range(relief_size.y):
-		for ix in range(relief_size.x):
-			var at: int = iz * relief_size.x + ix
-			var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL
-			relief[at] += EDGE_BANK.y * smoothstep(EDGE_BANK.x, 0.0, get_edge_distance(p))
-
-
-## Where two lanes at different heights run close together, the grass between them would have a ledge that can tip a car.
-## Smooths the grass around any such place. The lanes keep their shape.
-func _soften_ledges() -> void:
-	var row: int = relief_size.x
-	var todo := {}
-	for iz in range(3, relief_size.y - 3):
-		for ix in range(3, row - 3):
-			var at: int = iz * row + ix
-			if rough[at] == 0.0 or max(absf(relief[at + 1] - relief[at]), absf(relief[at + row] - relief[at])) < LEDGE_SLOPE * RELIEF_CELL:
-				continue
-			for dz in range(-3, 4):
-				for dx in range(-3, 4):
-					if rough[at + dz * row + dx] > 0.0:
-						todo[at + dz * row + dx] = true
-	for _pass in range(30):
-		for at in todo:
-			relief[at] = 0.2 * (relief[at] + relief[at - 1] + relief[at + 1] + relief[at - row] + relief[at + row])
-
-
-## Height of the jumps and bumps at a distance along the lane.
-static func _bump_height(jumps: Array, bumps: Array, s: float) -> float:
-	var h: float = 0.0
-	for b in bumps:
-		var off: float = s - b[0]
-		off /= b[1] if off < 0.0 else b[2]
-		if absf(off) < 1.0:
-			h += float(b[3]) * pow(cos(off * PI * 0.5), 2.0)
-	for j in jumps: # Averaged over a short length, so that the lip is a tight curve and not an edge
-		for k in range(5):
-			h += 0.2 * _jump_height(j, s - j[0] + (k - 2) * JUMP_LIP / 5.0)
-	return h
-
-
-## A ramp that gets steeper up to its lip, a top that falls away gently, and a ramp down to land on.
 static func _jump_height(j: Array, s: float) -> float:
 	var top_end: float = float(j[2]) - JUMP_TOP_FALL * float(j[3])
 	if s <= -j[1] or s >= j[3] + j[4]:
