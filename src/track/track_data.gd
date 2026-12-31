@@ -77,6 +77,9 @@ const BANK_PER_BEND := 0.30     # Slope of a bend per 1/m of curve, up to BANK_M
 const BANK_MAX := 0.12
 const BERM_HEIGHT := 0.022      # Soft lip along the lane
 const BERM_WIDTH := 0.8
+const JUMP_CURVE := 2.0         # Steepness at the lip, compared with an even ramp. Above 1 the nose is still rising there
+const JUMP_TOP_FALL := 0.04
+const JUMP_LIP := 0.40          # Metres over which the lip bends
 const RIPPLE := Vector2(0.0008, 0.0035) # Height of the ripples on the lane and in the grass (m)
 const ROUGH_GRIP := 0.80
 const ROUGH_DRAG := 0.09        # Share of the load that holds a wheel back in the grass
@@ -269,17 +272,17 @@ func _build_rally(id: String, d: Dictionary) -> void:
 	driving_line = _points(d["centre"])
 	lane_half_width = d["lane_half_width"]
 	has_relief = true
-	crests = d["crests"]
-	_shape_ground(d["hills"], d["crests"] + d["bumps"])
+	crests = d["jumps"] + d["bumps"].filter(func(b): return b[3] > 0.2)
+	_shape_ground(d["hills"], d["jumps"], d["bumps"])
 	var ahead: Vector2 = centre_line[1] - centre_line[0]
 	spawn_pos = Vector3(centre_line[0].x, 0.0, centre_line[0].y)
 	spawn_yaw_rad = atan2(-ahead.x, -ahead.y)
-	rostrum_pos = Vector3(0.0, 4.0, half_depth + 1.6)
+	rostrum_pos = Vector3(0.0, 5.4, half_depth + 3.6)
 	_add_gates(VenueMesh.mitres(driving_line, true), 1.0)
 
 
 ## Fills the height map: hills, banked bends, a soft lip along the lane and a grass bank inside the boundary.
-func _shape_ground(hills: Array, bumps: Array) -> void:
+func _shape_ground(hills: Array, jumps: Array, bumps: Array) -> void:
 	relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
 	relief_size = Vector2i((-relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
 	var count: int = relief_size.x * relief_size.y
@@ -337,7 +340,7 @@ func _shape_ground(hills: Array, bumps: Array) -> void:
 					near[at] = d
 					side[at] = 1.0 if off.dot(ab.orthogonal()) > 0.0 else -1.0
 					slope[at] = lerp(bank[i], bank[(i + 1) % n], t)
-					shape[at] = _bump_height(bumps, lerp(along[i], along[i + 1], t))
+					shape[at] = _bump_height(jumps, bumps, lerp(along[i], along[i + 1], t))
 	for iz in range(relief_size.y):
 		for ix in range(relief_size.x):
 			var at: int = iz * relief_size.x + ix
@@ -358,14 +361,30 @@ func _shape_ground(hills: Array, bumps: Array) -> void:
 			relief[at] += EDGE_BANK.y * smoothstep(EDGE_BANK.x, 0.0, get_edge_distance(p))
 
 
-static func _bump_height(bumps: Array, s: float) -> float:
+## Height of the jumps and bumps at a distance along the lane.
+static func _bump_height(jumps: Array, bumps: Array, s: float) -> float:
 	var h: float = 0.0
 	for b in bumps:
 		var off: float = s - b[0]
 		off /= b[1] if off < 0.0 else b[2]
 		if absf(off) < 1.0:
 			h += float(b[3]) * pow(cos(off * PI * 0.5), 2.0)
+	for j in jumps: # Averaged over a short length, so that the lip is a tight curve and not an edge
+		for k in range(5):
+			h += 0.2 * _jump_height(j, s - j[0] + (k - 2) * JUMP_LIP / 5.0)
 	return h
+
+
+## A ramp that gets steeper up to its lip, a top that falls away gently, and a ramp down to land on.
+static func _jump_height(j: Array, s: float) -> float:
+	var top_end: float = float(j[2]) - JUMP_TOP_FALL * float(j[3])
+	if s <= -j[1] or s >= j[3] + j[4]:
+		return 0.0
+	if s < 0.0:
+		return float(j[2]) * pow(1.0 + s / float(j[1]), JUMP_CURVE)
+	if s < j[3]:
+		return float(j[2]) - JUMP_TOP_FALL * s
+	return top_end * pow(cos((s - j[3]) / float(j[4]) * PI * 0.5), 2.0)
 
 
 ## How far inside the boundary a point is.

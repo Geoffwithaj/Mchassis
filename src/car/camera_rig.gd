@@ -75,6 +75,8 @@ func update_camera(state: VehicleState, dt: float) -> void:
 				var dist: float = _rostrum_pos.distance_to(car_pos)
 				# VRC-Pro style auto-zoom calibrated to real stand proximity (~3.5m near -> ~14m far corner):
 				var target_fov: float = clamp(lerp(38.0, 18.0, clamp((dist - 3.5) / 11.5, 0.0, 1.0)), 17.0, 44.0)
+				if _hills != null: # The far side of a dirt circuit is further away than any wall in the hall
+					target_fov = lerp(target_fov, 13.0, clamp((dist - 15.0) / 13.0, 0.0, 1.0))
 				fov = lerp(fov, target_fov, 1.0 - exp(-6.0 * dt))
 			else:
 				fov = lerp(fov, 32.0, 1.0 - exp(-6.0 * dt))

@@ -117,16 +117,26 @@ func _drive(corner: float) -> Dictionary:
 			for c in _track.crests:
 				var gap: float = at * lap_length / n - c[0]
 				if absf(gap) < 0.3 and not seen.has(c[0]):
-					seen[c[0]] = [_car.speed_mps, 0.0]
+					seen[c[0]] = [_car.speed_mps, 0.0, 0.0]
 				if gap > -1.5 and gap < 3.5 and seen.has(c[0]):
 					seen[c[0]][1] = max(seen[c[0]][1], hop_now)
+					seen[c[0]][2] = max(seen[c[0]][2], _clearance(solver) * 100.0)
 		_wide += STEP if p.distance_to(_pts[at]) > _track.lane_half_width else 0.0
 		var event: Dictionary = timer.update(_car.position, _track, STEP)
 		if event["lap_completed"]:
 			laps.append(event["lap_time"])
 			if laps.size() == 2:
-				return {"lap": laps[1], "top": top, "slide": slid, "air": _air / time * 100.0, "all_air": _all_air / time * 100.0, "wide": _wide / time * 100.0, "crests": " ".join(seen.values().map(func(v): return "%.1f m/s hop %.2f m," % v))}
+				return {"lap": laps[1], "top": top, "slide": slid, "air": _air / time * 100.0, "all_air": _all_air / time * 100.0, "wide": _wide / time * 100.0, "crests": " ".join(seen.values().map(func(v): return "%.1f m/s hop %.2f m %.0f cm up," % v))}
 	return {"lap": INF, "why": "too slow"}
+
+
+## Daylight under the lowest wheel (m), with the suspension hanging at full droop.
+func _clearance(solver: RCPhysicsSolver) -> float:
+	var least := INF
+	for w in range(4):
+		var hub: Vector3 = _car.position + Basis(_car.orientation) * solver._corner_local[w]
+		least = min(least, hub.y - _track.get_ground_height(hub.x, hub.z) - solver._cg_h - solver._droop[w >> 1])
+	return max(least, 0.0)
 
 
 ## Takes each crest at several speeds, straight and crooked, both ways round, and says how the car flies and lands.
@@ -138,7 +148,7 @@ func _crests(o: Dictionary) -> void:
 	for c in range(_track.crests.size()):
 		var top: float = _track.crests[c][0]
 		for way in [1, -1]:
-			for speed in [3.0, 5.0, 6.0, 7.0, 7.5]:
+			for speed in [2.0, 4.0, 5.0, 6.0, 7.0, 7.5]:
 				for crooked in [0.0, 12.0, -12.0]:
 					var i: int = 0
 					while at[i] < fposmod(top - way * 4.0, at[n]):
@@ -167,12 +177,12 @@ func _crests(o: Dictionary) -> void:
 						air += STEP if up == 4 else 0.0
 						hop_now = hop_now + _car.speed_mps * STEP if up == 4 else 0.0
 						hop = max(hop, hop_now)
-						high = max(high, _car.position.y - _track.get_ground_height(_car.position.x, _car.position.z) - _cfg.get_cg_height_m())
+						high = max(high, _clearance(solver))
 						var b := Basis(_car.orientation)
 						pitch = max(pitch, rad_to_deg(asin(clamp(-b.z.y, -1.0, 1.0)) * -1.0))
 						turned = max(turned, absf(rad_to_deg(angle_difference(atan2(b.z.x, b.z.z), atan2(-ahead.x, -ahead.y)))))
 						bottomed += STEP if _car.chassis_bottomed else 0.0
-					print("CREST %d %s %s %.1f m/s crooked %+.0f: air %.2f s, longest hop %.2f m, height %.0f mm, a wheel light %.2f s, nose down %.0f deg, turned %.0f deg, bottomed %.2f s%s" % [c + 1, o["chassis"], "forwards" if way > 0 else "other way",
+					print("CREST %d %s %s %.1f m/s crooked %+.0f: air %.2f s, longest hop %.2f m, clear of the ground %.0f mm, a wheel light %.2f s, nose down %.0f deg, turned %.0f deg, bottomed %.2f s%s" % [c + 1, o["chassis"], "forwards" if way > 0 else "other way",
 						speed, crooked, air, hop, high * 1000.0, light, pitch, turned, bottomed, " FLIPPED" if _car.is_flipped else (" HIT THE EDGE" if _car.wall_contact else "")])
 
 
