@@ -87,6 +87,7 @@ var ground_drag: float = 0.0
 var ground_rough: float = 0.0   # 0 on the lane, 1 in the grass
 var crests: Array = []          # Tops a car can hop over, see data/rally_tracks.json
 var shape := PackedFloat32Array() # Height that the crests and bumps add at each point of the map, for shading
+var worn := PackedFloat32Array() # 1 where cars drive most, for drawing
 var relief := PackedFloat32Array()
 var rough := PackedFloat32Array()
 var relief_size := Vector2i.ZERO
@@ -311,6 +312,7 @@ func _shape_ground(hills: Array, bumps: Array) -> void:
 	for i in range(n):
 		along.append(along[i] + centre_line[i].distance_to(centre_line[(i + 1) % n]))
 	shape.resize(count)
+	worn.resize(count)
 	var reach: float = lane_half_width + 1.6
 	var near := PackedFloat32Array()
 	near.resize(count)
@@ -349,6 +351,9 @@ func _shape_ground(hills: Array, bumps: Array) -> void:
 				relief[at] += lift
 				rough[at] = smoothstep(0.0, 0.5, out)
 				shape[at] *= 1.0 - rough[at]
+				worn[at] = 1.0 - smoothstep(0.35, 1.15, near[at])
+			else:
+				shape[at] = 0.0
 			var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL
 			relief[at] += EDGE_BANK.y * smoothstep(EDGE_BANK.x, 0.0, get_edge_distance(p))
 

@@ -51,10 +51,13 @@ func terrain(track: TrackData, dirt: Color, grass: Color) -> void:
 			var h: float = track.relief[at]
 			var dx: float = track.relief[mini(ix + 1, row - 1) + iz * row] - track.relief[maxi(ix - 1, 0) + iz * row]
 			var dz: float = track.relief[ix + mini(iz + 1, size.y - 1) * row] - track.relief[ix + maxi(iz - 1, 0) * row]
-			var n := Vector3(-dx * 3.0, TrackData.RELIEF_CELL * 2.0, -dz * 3.0).normalized()
+			var n := Vector3(-dx * 4.5, TrackData.RELIEF_CELL * 2.0, -dz * 4.5).normalized()
 			var rough: float = track.rough[at]
 			var patch: float = 1.0 + 0.10 * sin(p.x * 0.9 + 2.0 * sin(p.y * 0.7)) * sin(p.y * 1.3 + p.x * 0.4)
 			var paint: Color = dirt.lerp(grass, rough) * (patch if rough > 0.5 else 1.0)
+			paint *= 1.0 - 0.16 * track.worn[at] # The line the cars wear in
+			paint = paint.lerp(Color(0.72, 0.58, 0.41), clamp((track.shape[at] - 0.10) * 3.2, 0.0, 0.75)) # Dry, pale crests
+			paint *= 1.0 + clamp(track.shape[at] * 2.2, -0.35, 0.0) # Damp, dark dips
 			_verts.append(Vector3(p.x, h, p.y))
 			_uvs.append(p)
 			paint *= pow(light_at(Vector3(p.x, h, p.y), n), 1.0 / 2.2) / 1.25

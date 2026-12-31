@@ -26,11 +26,14 @@ var _rostrum_center: Vector3 = Vector3.ZERO
 var _overhead_height: float = 16.5
 var _smooth_target: Vector3 = Vector3.ZERO
 var _initialized: bool = false
+var _hills: TrackData = null # The track, if it has any: the chase camera then lets the car rise and drop
+var _chase_height: float = 0.0
 
 
 func configure_for_track(track: TrackData) -> void:
 	_rostrum_pos = track.rostrum_pos
 	_rostrum_center = track.rostrum_look_center
+	_hills = track if track.has_relief else null
 	_overhead_height = 1.12 * max(track.half_width / 0.867, track.half_depth / 0.488)
 	_initialized = false
 
@@ -54,6 +57,7 @@ func update_camera(state: VehicleState, dt: float) -> void:
 	var car_pos: Vector3 = state.render_position
 	if not _initialized:
 		_smooth_target = car_pos
+		_chase_height = car_pos.y
 		_initialized = true
 
 	match mode:
@@ -83,8 +87,15 @@ func update_camera(state: VehicleState, dt: float) -> void:
 			else:
 				back_flat = back_flat.normalized()
 			var desired_pos: Vector3 = car_pos + back_flat * 0.68 + Vector3(0.0, 0.30, 0.0)
+			var look: Vector3 = car_pos + Vector3(0.0, 0.055, 0.0)
+			if _hills != null:
+				# Follow the ground's height lazily, and back off a little, so crests and drops show against the view
+				_chase_height = lerp(_chase_height, car_pos.y, 1.0 - exp(-3.5 * dt))
+				desired_pos += back_flat * 0.22
+				desired_pos.y = max(_chase_height + 0.30, _hills.get_drawn_height(Vector2(desired_pos.x, desired_pos.z)) + 0.17)
+				look.y = lerp(_chase_height, car_pos.y, 0.35) + 0.055
 			global_position = global_position.lerp(desired_pos, 1.0 - exp(-12.0 * dt))
-			_smooth_target = _smooth_target.lerp(car_pos + Vector3(0.0, 0.055, 0.0), 1.0 - exp(-16.0 * dt))
+			_smooth_target = _smooth_target.lerp(look, 1.0 - exp(-16.0 * dt))
 			look_at(_smooth_target, Vector3.UP)
 			fov = lerp(fov, 48.0, 1.0 - exp(-8.0 * dt))
 

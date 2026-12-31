@@ -46,6 +46,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	_add_surface(track, surface_data)
 	if track.has_relief:
 		_add_fence(track)
+		_add_crest_markers(track)
 	else:
 		_add_pipes(track, stripe)
 	for outline in track.tarps:
@@ -142,6 +143,22 @@ func _add_fence(track: TrackData) -> void:
 		var top: float = track.get_drawn_height(mid) + 0.11
 		var paint := Color(0.62, 0.49, 0.33) if i % 2 == 0 else Color(0.55, 0.43, 0.29)
 		_part().box(Vector3(0.05, top + 0.05, a.distance_to(b)), Vector3(mid.x, (top - 0.05) * 0.5, mid.y), paint, atan2(b.x - a.x, b.y - a.y))
+
+
+## Thin marker poles beside each crest. Drawn only: they stand in the grass and nothing collides with them.
+func _add_crest_markers(track: TrackData) -> void:
+	for crest in track.crests:
+		var left: float = crest[0]
+		var i: int = 0
+		while left > track.centre_line[i].distance_to(track.centre_line[i + 1]):
+			left -= track.centre_line[i].distance_to(track.centre_line[i + 1])
+			i += 1
+		var across: Vector2 = (track.centre_line[i + 1] - track.centre_line[i]).normalized().orthogonal()
+		for side in [-1.0, 1.0]:
+			var p: Vector2 = track.centre_line[i] + across * side * (track.lane_half_width + 0.75)
+			var foot: float = track.get_drawn_height(p)
+			for k in range(4):
+				_part().box(Vector3(0.035, 0.12, 0.035), Vector3(p.x, foot + 0.06 + k * 0.12, p.y), Color(0.90, 0.20, 0.12) if k % 2 == 1 else Color(0.94, 0.94, 0.92))
 
 
 ## Bushes and trees in the grass outside the boards. Seeded, so they stay put.
