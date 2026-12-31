@@ -1,6 +1,6 @@
 # M-Chassis RC Simulator
 
-A simulator of indoor RC racing at one club, **CARCAR in Calgary**, on its black carpet and to its class rules. It started with the Tamiya M-chassis Minis and now has 16 cars in six classes: two Mini classes, front-wheel-drive touring, touring stock, Scale Spec GT and Formula 1. The aim is that each car drives like the real one.
+A simulator of indoor RC racing at one club, **CARCAR in Calgary**, on its black carpet and to its class rules. It started with the Tamiya M-chassis Minis and now has 16 cars in six classes: two Mini classes, front-wheel-drive touring, touring stock, Scale Spec GT and Formula 1. Two 4WD rally cars for dirt come on top, in a Rally class that is not a CARCAR one. The aim is that each car drives like the real one.
 
 It's made in **Godot 4**, and runs on a Windows PC or in a browser on a phone, tablet or computer. The car physics run 500 times a second.
 
@@ -35,6 +35,7 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - **1:10 FWD Touring ("Frontie")** (`257 mm` wheelbase, `188 mm` track, `63 mm` slicks)
   - **4WD touring** (Awesomatix A800R, Xray X4 '25, Mugen MTC3, Schumacher Mi9, Yokomo BD12, Tamiya TT-02 Type-SR) in `data/chassis_touring.json`, with coupled axles and separate front and rear diffs
   - **Formula 1** (Xray X1 '25, Schumacher Icon 2, Tamiya F104 Pro II) in `data/chassis_formula.json`: rear-wheel drive pan cars with a solid rear axle on its own sprung pod (`data/rear_pods.json`, explained in `docs/f1-rear.md`)
+  - **Rally** (Tamiya XV-02 Pro, Tamiya TT-02 Rally) in `data/chassis_rally.json`: shaft-drive 4WD with long travel, block tires and four rally bodies
   - Kits share a `base` preset and list only what differs. Wheelbase, width, spur and internal ratio are published figures where each kit's `notes` say so; centre of gravity, inertia and suspension figures are estimates, so expect similar kits to drive alike.
 - **Motors**: Silver Can / Torque-Tuned, 2200Kv Sensorless (Vintage Mini), 21.5T Blinky (TCS), 17.5T Blinky, and 25.5T Blinky (Formula 1). Touring and formula cars are re-geared to suit when you change motor.
 - **Body Shells & Paints**: 37 M-chassis bodies, from the Classic Mini (210 mm) through the Ford RS200, Honda CR-X and Mazda roadsters (225 mm) to the VW Golf GTI, Escort Mk.II and Porsche 911 (239 mm), plus a 1:10 touring hatch, 3 touring race shells, 7 scale GT bodies for USGT (`src/car/touring_bodies.gd`) and 3 formula cars (`src/car/formula_body.gd`). The setup sheet lists the bodies that fit the chassis, and picking one sets its wheelbase. 8 paints or any custom colour. Shapes are in real-car millimetres in `src/car/body_specs.gd` and `src/car/body_catalog.gd`; add a car by adding an entry to the catalog.

@@ -166,7 +166,7 @@ static var _expanded: Dictionary = {}
 
 ## Every body id, shortest wheelbase first, then by name.
 static func get_ids() -> Array:
-	var ids: Array = ALL.keys() + BodyCatalog.ALL.keys() + TouringBodies.ALL.keys() + FormulaBody.ALL.keys()
+	var ids: Array = ALL.keys() + BodyCatalog.ALL.keys() + TouringBodies.ALL.keys() + RallyBodies.ALL.keys() + FormulaBody.ALL.keys()
 	ids.sort_custom(func(a, b):
 		if get_fit_mm(a) != get_fit_mm(b):
 			return get_fit_mm(a) < get_fit_mm(b)
@@ -180,13 +180,13 @@ static func has(id: String) -> bool:
 
 ## Entry of a body kept outside this file, or an empty dictionary.
 static func _get_compact(id: String) -> Dictionary:
-	for catalog in [BodyCatalog.ALL, TouringBodies.ALL, FormulaBody.ALL]:
+	for catalog in [BodyCatalog.ALL, TouringBodies.ALL, RallyBodies.ALL, FormulaBody.ALL]:
 		if catalog.has(id):
 			return catalog[id]
 	return {}
 
 
-## "mini", "fwd_touring", "touring", "gt" or "formula".
+## "mini", "fwd_touring", "touring", "gt", "rally" or "formula".
 static func get_kind(id: String) -> String:
 	return "fwd_touring" if id == "touring_fwd" else str(_get_compact(id).get("kind", "mini"))
 
