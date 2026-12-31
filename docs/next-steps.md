@@ -16,7 +16,7 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 |---|---|
 | Rear sauce width setting | Approved. Goes in this release |
 | New tire model, Minis: strips across the width, squash, sidewall bend, glue, realistic weight height | Concept test (`-tireroll` branch) |
-| Sidewall glue as a slider: none, part way up, just short of the tread. It stiffens the wall so it buckles less. Gluing to the edge or over it was dropped by the owner | Concept test, with the tire model |
+| Sidewall glue as a slider: none, part way up, just short of the tread, to the edge. It stiffens the wall so it buckles less. Gluing over the edge was dropped by the owner | Concept test, with the tire model |
 | Insert choice (soft, medium, hard), front and rear, and compounds from the same physics | After the concept works |
 | Same model for touring, USGT, FWD and F1 | A later release, once the owner likes the Minis |
 
