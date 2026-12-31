@@ -152,6 +152,8 @@ How the two cars behave on the sim's loose dirt, with a rough test driver who gi
 
 The extra grip did most of this. Steering lock (25 degrees), rear toe-in and the front bars did the rest. The longer travel and thicker oil let the cars land a 6 cm drop without touching the chassis down. All are **estimates**.
 
+On asphalt the tire uses `grip_multiplier` (1.35, an **estimate**). A car then corners about 20% harder than on dirt but less hard than on touring slicks, and it slides about 15 degrees at half lock and full throttle where slicks slide 4. The value is a compromise for tracks that mix the two: at 1.0 the car spun with its front wheels on dirt and its rears on asphalt, and at 1.5 it spun the other way round.
+
 ## Checking a change
 
     godot --headless --path . --import      # once, and after adding a class_name script
