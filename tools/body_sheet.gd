@@ -1,6 +1,6 @@
 extends SceneTree
 ## Saves a picture of car bodies, front and rear views side by side. Needs a display (or xvfb-run):
-##   godot --path . --resolution 480x290 -s tools/body_sheet.gd -- out=bodies.png [chassis=m05] [ids=honda_crx,ford_rs200]
+##   godot --path . --resolution 480x290 -s tools/body_sheet.gd -- out=bodies.png [chassis=m05] [ids=honda_crx,ford_rs200] [paint=deep_blue]
 ## Without ids it shows every body the chassis can wear.
 
 const VIEWS := [Vector3(0.42, 0.22, -0.52), Vector3(0.42, 0.24, 0.52)]
@@ -37,7 +37,7 @@ func _process(_delta: float) -> bool:
 		_ids = Array(_opts["ids"].split(",")) if _opts.has("ids") else _main._cfg.get_legal_bodies()
 	if _frame % 3 == 0:
 		_main._cfg.apply_body(_ids[_shot / 2])
-		_main._cfg.body_color_id = PAINTS[(_shot / 2) % PAINTS.size()]
+		_main._cfg.body_color_id = _opts.get("paint", PAINTS[(_shot / 2) % PAINTS.size()])
 		_main._on_setup_changed(true, false)
 		var target: Vector3 = _main._state.position + Vector3(0.0, 0.012, 0.0)
 		_cam.global_position = target + Basis(_main._state.orientation) * VIEWS[_shot % 2]

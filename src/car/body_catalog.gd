@@ -7,6 +7,7 @@ extends RefCounted
 ##   top    centreline silhouette from nose to tail           w    half width [nose, middle, tail]
 ##   fg/rg  windscreen / rear window [z at base, z at top]
 ##   win    side glass [base front, top front, pillar, top rear, base rear] (pillar 0 = one window)
+##   rear_door  where a second side door ends (four-door cars)
 ##   door   [front, rear]       hood  [from, to, half width]   open  roadster screen [z base, z top, y base, y top]
 ##   lamps / tails / grille     [x, y, half width, half height]; equal halves make a round lamp
 ##   extra  more decals, see BodySpecs    parts  see BodyBuilder    rim  see BodyBuilder.RIMS

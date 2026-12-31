@@ -259,6 +259,9 @@ static func _expand(c: Dictionary) -> Dictionary:
 	var sill: float = float(spec["sill"]) + 90.0
 	var d: Array = c["door"]
 	spec["lines"] = [[d[0], sill, d[0], height(belt, d[0]) + 15.0], [d[1], sill, d[1], height(belt, d[1]) + 15.0], [d[0], sill, d[1], sill]]
+	if c.has("rear_door"): # Where a four-door's rear door ends
+		var r: float = c["rear_door"]
+		spec["lines"] += [[r, sill + 230.0, r, height(belt, r) + 15.0], [d[1], sill, r - 160.0, sill], [r - 160.0, sill, r, sill + 230.0]]
 
 	var decals: Array = []
 	for key in ["hood", "deck"]:
@@ -286,6 +289,8 @@ static func _expand(c: Dictionary) -> Dictionary:
 			decals.append([REAR, l[0] + l[2] * 0.72, l[1], l[2] * 0.28, l[3], 10, AMBER, 0])
 	decals.append([REAR, 0, c["plate"], 205, 50, 8, WHITE, 0])
 	decals.append([SIDE, d[1] - 95.0, height(belt, d[1]) - 45.0, 48, 11, 8, CHROME if bright else BLACK, 0])
+	if c.has("rear_door"):
+		decals.append([SIDE, c["rear_door"] - 95.0, height(belt, c["rear_door"]) - 45.0, 48, 11, 8, CHROME if bright else BLACK, 0])
 	spec["decals"] = decals + c.get("extra", [])
 	return spec
 
