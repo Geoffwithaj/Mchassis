@@ -7,6 +7,8 @@ extends RefCounted
 ##   top    centreline silhouette from nose to tail           w    half width [nose, middle, tail]
 ##   fg/rg  windscreen / rear window [z at base, z at top]
 ##   win    side glass [base front, top front, pillar, top rear, base rear] (pillar 0 = one window)
+##   belt, glass_a  shoulder line and side window drawn point by point, instead of worked out from the rest
+##   crest  front fenders above the hood: [height, reach forward, reach back, x where the rise starts, x where it is full]
 ##   rear_door  where a second side door ends (four-door cars)
 ##   door   [front, rear]       hood  [from, to, half width]   open  roadster screen [z base, z top, y base, y top]
 ##   lamps / tails / grille     [x, y, half width, half height]; equal halves make a round lamp

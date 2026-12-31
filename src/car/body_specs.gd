@@ -244,9 +244,12 @@ static func _expand(c: Dictionary) -> Dictionary:
 	if tail - deck > 200.0:
 		belt.append([tail - 130.0, height(top, tail - 130.0) - 65.0])
 	belt.append([tail, height(top, tail) - 65.0])
+	belt = c.get("belt", belt)
 	spec["belt"] = belt
 
-	if c.has("win"):
+	if c.has("glass_a"):
+		spec["window_a"] = c["glass_a"]
+	elif c.has("win"):
 		var g: Array = c["win"]
 		var low := func(z: float) -> Array: return [z, height(belt, z) + 34.0]
 		var high := func(z: float) -> Array: return [z, height(top, z) - float(spec["crown"]) - 48.0]
