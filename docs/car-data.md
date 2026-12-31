@@ -55,8 +55,8 @@ So the order was right, but the M-05 and M-06 were only somewhat more likely to 
 | M-05 front weight | 57% | Owner builds at 55, 57 and 58% |
 | M-07 front weight | 55% | An owner's estimate. One owner is reported to have measured both the M-05 and the M-07 at about 55:45 |
 | M-06 front weight | 42% | **Estimate.** The only figure found was 31% on a modified long car |
-| Centre of gravity, M-07 | 26 mm | **Estimate** from part placement. A tilt test should tip it at about 68° |
-| Centre of gravity, M-05 / M-06 | 36 / 35 mm | **Judgement**, raised from estimates of 30 and 29 mm so that they can traction roll as the owner describes. No measurement found. See `docs/m05-m06-roll.md`. A tilt test should tip them at about 61° and 62° |
+| Centre of gravity, M-07 | 26 mm | **Estimate** from part placement. In a simulated tilt test it goes over at about 59° |
+| Centre of gravity, M-05 / M-06 | 36 / 35 mm | **Judgement**, raised from estimates of 30 and 29 mm so that they can traction roll as the owner describes. No measurement found. See `docs/m05-m06-roll.md`. In a simulated tilt test they go over at about 55° and 54° |
 | M-06 gearing | 5.8:1 on 20T | Tamiya |
 | M-08 | 42% front, 5.776:1 on 20T | Owners on rctech.net measured 43/57 and 42/58. Ratio published for the M-08R. Centre of gravity **assumed** the same as the M-07. Pinions 17T to 24T: Tamiya is reported to list eight ratios |
 | MG EVO | 2:1 internal, 5.71:1 with 28/80 | 3Racing and the club rules. The rest is **assumed** the same as the M-07; a reviewer found it on par. Reported from the kit, not used yet: front and rear anti-roll bars of 1.1 and 1.2 mm (which end is which is unknown) and 500,000 cSt diff oil |

@@ -11,7 +11,7 @@ December 31, 2026, version 2.2. The owner had yet to roll a car in the game. Of 
 - The heights were estimates from where the parts sit. No measurement was found. 36 mm is **a judgement**, chosen for how the car behaves. It is at the high end of what the parts suggest, and probably also stands in for things the sim leaves out, such as the tall sidewalls bending and letting the car lean over them.
 - 35 mm for the M-05 was tried. Single mistakes on CARCAR then rolled it only 2 times in 480. At 37 mm they rolled it about as often as at 36.
 
-**A tilt test on a real car would settle it.** Stand the race-ready car on a board, sideways, with something thin to stop the tires sliding, and tip the board until the upper wheels lift. The sim's M-05 goes at about 61 degrees, the M-06 at 62 and the M-07 at 68.
+**A tilt test on a real car would settle it.** Stand the race-ready car on a board, sideways, with something thin to stop the tires sliding, and tip the board until the upper wheels lift. A simulated tilt test puts this version's M-05 over at 55 degrees, the M-06 at 54 and the M-07 at 59. Without any give in the car or tires it would be 61, 62 and 68.
 
 ## What rolls them
 
