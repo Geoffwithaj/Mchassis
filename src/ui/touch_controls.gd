@@ -17,7 +17,7 @@ const REVERSE_RADIUS := 38.0
 const BASE := Color(0.85, 0.92, 1.0, 0.13)
 const EDGE := Color(0.85, 0.92, 1.0, 0.45)
 const KNOB := Color(0.92, 0.96, 1.0, 0.80)
-const KNOB_THROTTLE := Color(0.35, 0.95, 0.50, 0.85)
+const KNOB_THROTTLE := Color(1.0, 0.478, 0.102, 0.90)
 const KNOB_BRAKE := Color(1.0, 0.35, 0.30, 0.85)
 
 var active: bool = false : set = set_active
@@ -27,6 +27,7 @@ var drive: float = 0.0      # +1 full throttle .. -1 full brake
 var reverse: bool:
 	get: return _finger_reverse != NO_FINGER
 
+var _fade: Tween
 var _finger_reverse: int = NO_FINGER
 var _finger_steer: int = NO_FINGER
 var _finger_drive: int = NO_FINGER
@@ -45,7 +46,15 @@ func set_active(on: bool) -> void:
 	if active == on:
 		return
 	active = on
-	visible = on
+	if _fade != null:
+		_fade.kill()
+	if on:
+		visible = true
+		modulate.a = 1.0
+	elif visible:
+		_fade = create_tween()
+		_fade.tween_property(self, "modulate:a", 0.0, 0.35)
+		_fade.tween_callback(hide)
 	release()
 
 
@@ -114,7 +123,7 @@ func _draw() -> void:
 	draw_circle(s + Vector2(steer * TRAVEL, 0.0), 32.0, KNOB)
 	draw_circle(d - Vector2(0.0, drive * (TRAVEL_THROTTLE if drive > 0.0 else TRAVEL)), 32.0, KNOB if abs(drive) < 0.02 else (KNOB_THROTTLE if drive > 0.0 else KNOB_BRAKE))
 	var font := get_theme_default_font()
-	draw_circle(_reverse_centre(), REVERSE_RADIUS, KNOB_BRAKE if reverse else Color(0.10, 0.13, 0.18, 0.45))
+	draw_circle(_reverse_centre(), REVERSE_RADIUS, KNOB_BRAKE if reverse else Color(0.043, 0.086, 0.157, 0.50))
 	draw_arc(_reverse_centre(), REVERSE_RADIUS, 0.0, TAU, 40, EDGE, 2.0, true)
 	draw_string(font, _reverse_centre() + Vector2(-REVERSE_RADIUS, 5.0), "Reverse", HORIZONTAL_ALIGNMENT_CENTER, REVERSE_RADIUS * 2.0, 15, Color(0.92, 0.96, 1.0, 0.9))
 	if not is_held():
@@ -124,7 +133,7 @@ func _draw() -> void:
 
 
 func _draw_slot(from: Vector2, to: Vector2) -> void:
-	for part in [[43.0, EDGE], [41.0, Color(0.10, 0.13, 0.18, 0.45)], [41.0, BASE]]:
+	for part in [[43.0, EDGE], [41.0, Color(0.043, 0.086, 0.157, 0.50)], [41.0, BASE]]:
 		var r: float = part[0]
 		var box := StyleBoxFlat.new()
 		box.bg_color = part[1] if part[1] != EDGE else Color.TRANSPARENT

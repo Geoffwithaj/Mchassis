@@ -46,25 +46,21 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - Switchable surfaces for the other tracks: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.
 - **Controls & Cameras**:
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
-  - **Driver's Stand (Rostrum)** with auto-zoom tracking, **Chase Cam**, and **Overhead Cam**.
+  - Five views, stepped through with `Y`, `C` or the View button: **Stand**, **Stand close** and **Stand wide** from the driver's stand, zoomed so the car keeps its size anywhere on the track, then **Chase** and **Overhead**. The last one is remembered.
 
 ## Shortcuts & Controls
 - **Xbox / PlayStation / Bluetooth Gamepad (Windows & Android, plug-and-play):**
   - `Left Stick`: Steering (supports Dual Rate, Expo & Trim in **Radio Cal**)
   - `RT` (Right Trigger): Proportional Throttle
   - `LT` (Left Trigger): Proportional Brake (Race Mode: Forward / Brake only by default; optional Reverse toggle in Pit Setup)
-  - `X` (hold): Reverse, to back out when you get stuck
-  - `Y`: Cycle camera · `B`: Reset car to grid · `Start / Menu`: Pit Setup Sheet
+  - `X` (hold): Reverse, to back out when you get stuck. **Radio Cal** can move it to another button, or swap the triggers
+  - `Y`: Next view · `B`: Reset car to grid · `Start / Menu`: Pit Setup Sheet
+  - In the menus: D-pad or left stick moves, `A` selects, `B` goes back, `LB` / `RB` jump between sections, left / right change a slider or option
 - **USB RC Transmitter:** Plug in your USB adapter, open **Radio Cal**, and map wheel & trigger endpoints.
-- **Keyboard:** `W/A/S/D` or Arrow Keys + `Space` · `X` (hold): Reverse · `Tab` / `Esc`: Pit Setup · `C`: Camera · `R`: Reset · `M`: Sound
+- **Keyboard:** `W/A/S/D` or Arrow Keys + `Space` · `X` (hold): Reverse · `Tab` / `Esc`: Pit Setup · `C`: Next view · `R`: Reset · `M`: Sound
 
-## Exporting to Android
-Not tested. The browser version is the usual way to play on a phone.
-
-1. In Godot: **Editor → Manage Export Templates → Download and Install**.
-2. Install **JDK 17** and **Android SDK Command-Line Tools** (or Android Studio), and set their paths in **Editor → Editor Settings → Export → Android**.
-3. Go to **Project → Export → Add → Android** (enable `arm64-v8a`), then click **Export Project** to build an `.apk` for your Android device.
-4. Connect your RC USB adapter via a USB-C OTG dongle (or use the on-screen controls).
+## The Android App
+The app is called MRC. `docs/android.md` says how to build it.
 
 ## Running in a Browser
 1. Install the Godot 4.3 export templates (`Editor > Manage Export Templates`).
@@ -76,7 +72,7 @@ On a phone or tablet, slide the left thumb to steer and the right thumb up for t
 ## Adding a CARCAR Layout
 Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
 
-The carpet, pipes, walls and mural are textures in `assets/track`, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow). Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
+Every picture in `assets/track` (carpet, dirt, grass, sky, trees, pipes, walls, mural) is our own, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow; add names to repaint only those). Outdoor surroundings are built in `src/track/outdoor_scene.gd` and pit tables in `src/track/pit_props.gd`; all of it is still scenery and cannot be hit. The menus and on-screen display take their colours from `src/ui/ui_theme.gd`. Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
 - `pipes`: straight white barriers. `curbs`: curved red/white barriers, smoothed through their points.
 - `tarps`: covered infield (visual only), outlined by points and/or curb names.
 - Leave no pipe end bare: finish it with a closed curb, and block off corners that lead nowhere, so cars don't get caught.

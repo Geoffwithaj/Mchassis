@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Paints the venue textures in assets/track. Needs numpy and Pillow; rerun after changing anything here."""
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -239,7 +240,170 @@ def signs():  # Left: shields and horseshoe painted on the wall. Right: timing s
     save("signs", np.asarray(img.convert("RGB").resize((1024, 512), Image.LANCZOS)) / 255.0)
 
 
+def stones(n, count, lo, hi, light=(-0.6, -0.8)):
+    """Seamless field of little lumps lit from one side: 0 where there is none."""
+    out = np.zeros((n, n))
+    for _ in range(count):
+        r = lo * (hi / lo) ** (rng.random() ** 2.2)
+        cx, cy, squash, turn = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(0.6, 1.0), rng.uniform(0, np.pi)
+        k = int(np.ceil(r)) + 1
+        yy, xx = np.mgrid[-k:k + 1, -k:k + 1]
+        u, v = xx * np.cos(turn) + yy * np.sin(turn), (yy * np.cos(turn) - xx * np.sin(turn)) / squash
+        d = np.hypot(u, v) / r
+        lit = 0.62 + 0.38 * (xx * light[0] + yy * light[1]) / r + rng.uniform(-0.12, 0.12)
+        iy, ix = np.ix_((yy[:, 0] + int(cy)) % n, (xx[0] + int(cx)) % n)
+        out[iy, ix] = np.where(d < 1, np.maximum(lit, 0.08), out[iy, ix])
+    return out
+
+
+def level(a, mean=0.5):
+    return a * mean / a.mean()
+
+
+def ground():  # Red: packed dirt. Green: loose crumbs. Blue: grass. One texture, 2.2 m per tile
+    n = 1024
+    packed = 0.5 + 0.045 * noise(n, n, 1.2, 8) + 0.03 * noise(n, n, 2.4, 2, 40)
+    crack = np.abs(noise(n, n, 2.6, 5, 60))
+    packed -= 0.10 * (1 - step(0.0, 0.05, crack)) * step(0.3, 1.4, noise(n, n, 2.0, 2, 10))
+    grit = stones(n, 2600, 1.2, 5.0)
+    packed = np.where(grit > 0, 0.30 + 0.42 * grit, packed)
+    loose = 0.36 + 0.07 * noise(n, n, 1.0, 10)
+    lumps = stones(n, 17000, 1.6, 8.5)
+    loose = np.where(lumps > 0, 0.22 + 0.50 * lumps, loose)
+    k = 2
+    img = Image.new("L", (n * k, n * k), 70)
+    d = ImageDraw.Draw(img)
+    clump = noise(n, n, 2.2, 2, 30)
+    for i in range(60000):  # Blades, the later ones on top and lighter
+        x, y = rng.uniform(0, n, 2)
+        long = rng.uniform(8, 20) * (1 + 0.25 * clump[int(y), int(x)])
+        a = rng.normal(-np.pi / 2, 0.75)
+        tip = (x + long * np.cos(a), y + long * np.sin(a))
+        shade = int(np.clip(62 + 88 * i / 60000 + rng.normal(0, 24) + 12 * clump[int(y), int(x)], 20, 230))
+        for ox in (-n, 0, n):
+            for oy in (-n, 0, n):
+                if -24 < x + ox < n + 24 and -24 < y + oy < n + 24:
+                    d.line([((x + ox) * k, (y + oy) * k), ((tip[0] + ox) * k, (tip[1] + oy) * k)], fill=shade, width=k + (i % 3 == 0))
+    grass = np.asarray(img.resize((n, n), Image.LANCZOS)) / 255.0
+    img = np.dstack([level(packed), level(loose), level(grass)]).clip(0, 1)
+    save("ground", img.reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3)))
+
+
+def sky():  # Painted panorama: late-summer sky, far foothills, a line of trees. Bottom edge is eye level at the ground
+    h, w = 512, 2048
+    y, x = np.mgrid[0:h, 0:w]
+    up = 1 - (y + 0.5) / h
+    img = mix(np.full((h, w, 3), [0.80, 0.88, 0.93]), [0.36, 0.60, 0.86], step(0.08, 0.95, up) ** 0.8)
+    puff = noise(h, w, 3.0, 1, stretch=(1.0, 0.30)) + 0.20 * noise(h, w, 2.6, 6, stretch=(1.0, 0.5))
+    band = np.exp(-((up - 0.48) / 0.24) ** 2)
+    cover = step(0.55, 1.7, puff + 0.5 * band - 0.15)
+    below = np.roll(cover, -9, 0)
+    cloud = mix(np.full((h, w, 3), [0.99, 0.98, 0.96]), [0.74, 0.79, 0.86], step(0.1, 1.0, below) * 0.75)
+    img = mix(img, cloud, cover * 0.92 * step(0.10, 0.25, up) * (1 - step(0.80, 0.98, up)))
+    for base, tall, peaks, seed, colour in ((0.105, 0.075, 14, 21, (0.60, 0.70, 0.80)), (0.095, 0.045, 22, 22, (0.45, 0.57, 0.60))):
+        top = base + tall * (ridge(w, peaks, 0.05, seed) - 0.4)
+        blend = np.minimum(np.arange(w), w - np.arange(w)) / 200.0  # The two ends meet
+        top = base + (top - base) * np.clip(blend, 0, 1)
+        img = mix(img, colour, step(-0.004, 0.004, top[None, :] - up))
+    for base, size, count, colour in ((0.055, 0.050, 420, (0.30, 0.42, 0.33)), (0.030, 0.062, 330, (0.19, 0.31, 0.20))):
+        k = 2
+        layer = Image.new("L", (w * k, h * k), 0)
+        d = ImageDraw.Draw(layer)
+        for _ in range(count):
+            cx, tall = rng.uniform(0, w), size * rng.uniform(0.55, 1.35) * h
+            foot = h * (1 - base) + 6
+            for ox in (-w, 0, w):
+                if not -60 < cx + ox < w + 60:
+                    continue
+                if int(cx) % 5 < 3:  # Pine
+                    wide = tall * 0.20
+                    pts = []
+                    for t in np.linspace(0, 1, 9):
+                        pts += [(cx + ox - wide * (1 - t), foot - tall * t), (cx + ox - wide * (1 - t) * 0.62, foot - tall * (t + 0.05))]
+                    pts += [(2 * (cx + ox) - px, py) for px, py in reversed(pts)]
+                    d.polygon([(px * k, py * k) for px, py in pts], fill=255)
+                else:
+                    for _ in range(7):
+                        r = tall * rng.uniform(0.14, 0.26)
+                        px, py = cx + ox + rng.normal(0, tall * 0.20), foot - tall * rng.uniform(0.3, 0.85)
+                        d.ellipse([(px - r) * k, (py - r) * k, (px + r) * k, (py + r) * k], fill=255)
+        mask = np.asarray(layer.resize((w, h), Image.LANCZOS)) / 255.0
+        mask = np.maximum(mask, step(base + 0.004, base - 0.004, up))
+        tone = 1 + 0.16 * noise(h, w, 1.2, 12, stretch=(1.0, 0.25)) + 0.9 * (up - base) / size * 0.25
+        img = mix(img, np.clip(np.array(colour) * tone[..., None], 0, 1), np.clip(mask, 0, 1))
+    save("sky", img)
+
+
+def trees():  # Four pines, two leafy trees and two bushes, side by side with clear air round them
+    k, cell, h = 3, 256, 512
+    sheet = Image.new("RGBA", (8 * cell, h))
+    for t in range(8):
+        img = Image.new("RGBA", (cell * k, h * k), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        cx = cell * k / 2
+        def tuft(px, py, r, light):
+            c = np.array([[44, 74, 46], [52, 84, 48], [38, 68, 48], [58, 88, 52], [74, 106, 46], [88, 112, 50], [70, 98, 44], [84, 108, 56]][t])
+            c = np.clip(c * light + rng.normal(0, 5, 3), 8, 250).astype(int)
+            return tuple(c) + (255,)
+        if t < 4:
+            tall, wide = h * k * (0.97 - 0.06 * t), cell * k * (0.44 + 0.02 * (t % 2))
+            d.polygon([(cx - 9 * k, h * k), (cx + 9 * k, h * k), (cx + 2 * k, h * k - tall * 0.9), (cx - 2 * k, h * k - tall * 0.9)], fill=(74, 56, 42, 255))
+            rows = 46
+            for r in range(rows):  # From the bottom up, so higher branches lie over lower ones
+                f = r / (rows - 1)
+                py = h * k - tall * (0.10 + 0.89 * f)
+                reach = wide * (1 - f) ** 0.85 * rng.uniform(0.80, 1.08) + 2 * k
+                for _ in range(int(16 + 30 * (1 - f))):
+                    side = rng.uniform(-1, 1)
+                    ex = cx + side * reach
+                    drop = tall * 0.045 * (0.5 + abs(side)) + abs(ex - cx) * 0.16
+                    sx, sy = cx + side * reach * 0.25, py - tall * 0.012
+                    light = 0.62 + 0.42 * f + 0.34 * (0.35 - side * 0.7) + 0.20 * abs(side)
+                    ends = np.linspace(0.15, 1, 6)
+                    for e in ends:  # Needles hanging off the branch
+                        bx, by = sx + (ex - sx) * e, sy + drop * e
+                        ln = tall * 0.026 * rng.uniform(0.6, 1.2)
+                        d.line([(bx, by), (bx + side * ln * 0.8, by + ln)], fill=tuft(bx, by, 0, light * rng.uniform(0.8, 1.15)), width=int(1.7 * k))
+        else:
+            bush = t >= 6
+            tall, wide = h * k * (0.40 if bush else 0.93), cell * k * (0.47 if bush else 0.45)
+            foot = h * k
+            if not bush:
+                d.polygon([(cx - 8 * k, foot), (cx + 8 * k, foot), (cx + 4 * k, foot - tall * 0.5), (cx - 4 * k, foot - tall * 0.5)], fill=(84, 66, 50, 255))
+                for a in (-0.6, -0.25, 0.3, 0.65):
+                    d.line([(cx, foot - tall * 0.30), (cx + a * wide, foot - tall * 0.62)], fill=(78, 60, 46, 255), width=4 * k)
+            mid = foot - tall * (0.45 if bush else 0.62)
+            ry = tall * (0.46 if bush else 0.36)
+            lobes = [(np.clip(rng.normal(0, 0.36), -0.62, 0.62), np.clip(rng.normal(0, 0.38), -0.66, 0.66), rng.uniform(0.26, 0.40)) for _ in range(30)]
+            lobes.sort(key=lambda l: -l[1])
+            for lx, ly, lr in lobes:
+                for _ in range(330):
+                    a, q = rng.uniform(0, 2 * np.pi), np.sqrt(rng.random())
+                    px, py = cx + (lx + lr * q * np.cos(a)) * wide, mid + (ly + lr * q * np.sin(a)) * ry
+                    if py > foot - 2 * k:
+                        continue
+                    light = 0.86 - 0.50 * q * np.sin(a) - 0.22 * q * np.cos(a) - 0.18 * ly
+                    r = rng.uniform(2.0, 4.6) * k
+                    d.ellipse([px - r, py - r * 0.7, px + r, py + r * 0.7], fill=tuft(px, py, r, light * rng.uniform(0.86, 1.12)))
+        sheet.paste(img.resize((cell, h), Image.LANCZOS), (t * cell, 0))
+    a = np.asarray(sheet).astype(float)
+    solid = a[..., 3:] / 255.0
+    for _ in range(8):  # Leaf colour spreads into the clear parts, so no dark rim shows
+        blur = Image.fromarray(np.dstack([a[..., :3] * solid, solid[..., 0] * 255]).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5))
+        b = np.asarray(blur).astype(float)
+        fill = b[..., :3] / np.maximum(b[..., 3:] / 255.0, 0.02)
+        a[..., :3] = np.where(solid > 0.5, a[..., :3], np.where(b[..., 3:] > 6, fill, a[..., :3]))
+        solid = np.maximum(solid, (b[..., 3:] > 6) * 1.0)
+    Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((1024, 256), Image.LANCZOS).save(os.path.join(OUT, "trees.png"), optimize=True)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    chosen = sys.argv[1:]  # Names to paint; all of them without any
     for make in (carpet, grime, wall, pipes, tarp, floor, ceiling, windows, mural, flags, signs):
-        make()
+        if not chosen or make.__name__ in chosen:
+            make()
+    for seed, make in enumerate((ground, sky, trees)):  # Each with its own numbers, so one can be repainted alone
+        rng = np.random.default_rng(100 + seed)
+        if not chosen or make.__name__ in chosen:
+            make()
