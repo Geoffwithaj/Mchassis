@@ -1,7 +1,7 @@
 extends SceneTree
 ## Drives the walled dirt yard at rising pace and says where the time and the mistakes are.
 ##   godot --headless --path . -s tools/yard_test.gd -- track=dirt_yard chassis=xv02 motor=bl_17_5t
-## Options: from=6 to=-3 (x of the staggered walls)  show=1 for every pace  part=laps or part=jump for only that
+## Options: from=6 to=-3 (x of the staggered walls on layout A; ignore those figures on B)  show=1 for every pace  part=laps or part=jump for only that
 
 const STEP := 0.01
 const SPACING := 0.25
@@ -131,7 +131,7 @@ func _jump(name: String) -> void:
 	var lip: int = int(crest[0] / SPACING)
 	var lip_x: float = _line[lip].x
 	for speed in [0.0, 2.0, 3.0, 4.0, 5.0]:
-		_track.place_car(_car, lip_x + 2.3, -4.25, PI * 0.5, _cfg.get_cg_height_m())
+		_track.place_car(_car, lip_x + 2.3, _line[lip].y, PI * 0.5, _cfg.get_cg_height_m())
 		_car.velocity = Vector3(-speed, 0.0, 0.0)
 		for w in range(4):
 			_car.wheel_omega[w] = speed / _cfg.get_tire_radius_m(w < 2)
