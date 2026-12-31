@@ -257,6 +257,11 @@ static func _build_shell_mesh(spec: Dictionary, map: ShellMap) -> ArrayMesh:
 				var dz: float = min(abs(v.z), abs(v.z - map.wb))
 				var d: float = Vector2(dz, max(v.y - map.axle_y, 0.0)).length() - map.arch_radius
 				v.x += map.flare * (1.0 - smoothstep(0.0, 0.011, d)) * min(p.x / width, 1.0)
+			if spec.has("crest"): # Front fenders rising above the hood
+				var crest: Array = spec["crest"]
+				var reach: float = zd / float(crest[1] if zd < 0.0 else crest[2])
+				var swell: float = pow(max(1.0 - reach * reach, 0.0), 2.0) * smoothstep(0.6, 1.0, p.z) * smoothstep(float(crest[3]), float(crest[4]), p.x)
+				v.y += map.y(float(crest[0]) * swell)
 			v.x *= side
 			verts.append(v)
 			uv.append(Vector2(zr, p.y))
