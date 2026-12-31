@@ -16,8 +16,11 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 |---|---|
 | Rear sauce width setting | Approved. Goes in this release |
 | New tire model, Minis: strips across the width, squash, sidewall bend, glue, realistic weight height | Concept test (`-tireroll` branch) |
+| Sidewall glue as a slider: none, part way, just short of the tread, to the edge, over the edge. Over the edge makes the corner of the tire hard, so it slides instead of grabbing | Concept test, with the tire model |
 | Insert choice (soft, medium, hard), front and rear, and compounds from the same physics | After the concept works |
 | Same model for touring, USGT, FWD and F1 | A later release, once the owner likes the Minis |
+
+Other sims with tires split across the width: [Speed](https://github.com/philippkaser/Speed) (3 ribs, load shifts with camber and cornering; no license shown) and [LibreCorsa](https://github.com/librecorsa/librecorsa) (3 strips; AGPL 3.0). Learn from the ideas, don't copy code. None found models inserts or sidewall glue.
 
 Decided: no tire wear. "Yeah, wear isn't interesting."
 
