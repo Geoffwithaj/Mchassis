@@ -7,12 +7,12 @@ What the car numbers are based on, how the cars should behave, and how to check 
 | What | File |
 |---|---|
 | Chassis specs, gearing, default setups | `data/chassis_presets.json` |
-| Touring and formula kits | `data/chassis_touring.json`, `data/chassis_formula.json`. Each kit names a `base` preset and lists only what differs. The newer Minis do the same with the M-05, M-06 or M-07 |
+| Touring and formula kits | `data/chassis_touring.json`, `data/chassis_formula.json`, `data/chassis_rally.json`. Each kit names a `base` preset and lists only what differs. The newer Minis do the same with the M-05, M-06 or M-07 |
 | Motors / tires | `data/motor_presets.json`, `data/tire_presets.json` |
 | Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds`, and optional `car_setups` for starting a car differently in one class, such as `"car_setups": {"x4": {"default_front_spring": "white"}}`). Open allows 800 g and 3 mm. `max_pinion` is for Tamiya gears; a chassis with `fixed_gears` (the MG EVO's 28/80) is exempt |
 | Loading, saving and enforcing setups | `src/physics/chassis_config.gd` |
 | Setup sheet | `src/ui/setup_sheet_ui.gd` |
-| Bodies | `src/car/body_catalog.gd` (compact form, 32 cars) and `body_specs.gd` (full form, 6 cars). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, open-wheel cars in `formula_body.gd` |
+| Bodies | `src/car/body_catalog.gd` (compact form, 32 cars) and `body_specs.gd` (full form, 6 cars). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, rally bodies in `rally_bodies.gd`, open-wheel cars in `formula_body.gd` |
 
 Saved setups must keep loading: keep existing ids, and give new fields a default. When removing a car, add its nearest relative to `REPLACED_CHASSIS` in `chassis_config.gd`; without one, its setups load as the class's first car with default settings.
 
@@ -122,6 +122,37 @@ Both Mini classes: open 55 or 60 series M-chassis tires, any body except touring
 | Awesomatix A12F; Exotek F1 Ultra, F1 Ultra CW; Roche Rapide Evo3, Evo2; Yokomo YR-10F, RS F1 | X1 |
 
 A loaded setup gets the pinion nearest its old overall gearing, because the spurs and internal ratios differ (`REPLACED_CHASSIS` in `chassis_config.gd`).
+
+## Rally cars
+
+Two shaft-drive 4WD Tamiyas for dirt, in a class of our own: CARCAR has no rally class. The figures come from search summaries of the pages named; the pages themselves could not be opened from here.
+
+| Number | Value | Basis |
+|---|---|---|
+| XV-02 Pro size | 257 mm wheelbase, 180 mm wide, 368 mm long | Tamiya. The sim uses 184 mm over the tires, an **estimate** |
+| XV-02 Pro gearing | 70T spur, 2.6:1 internal, 19T kit pinion = 9.58:1 | Tamiya and sodialed.com. Tamiya lists 10.71 to 6.28:1 |
+| XV-02 Pro diffs | gear diff at each end | Reported kit parts. Oil (5,000 front, 3,000 rear) is an **estimate**: RC Car Action found light oil a good start on loose gravel |
+| TT-02 Rally gearing | 9.58:1, taken as the same 70T, 2.6:1 and 19T | Tamiya's Impreza Monte-Carlo '99 listing gives the 9.58:1 |
+| Front weight | XV-02 53%, TT-02 49% | **Estimates.** The XV-02's motor sits ahead of the middle |
+| Weight, centre of gravity, ride height (13 mm), droop (9 mm), track width, springs, oils, steering | | **Estimates.** The TT-02 is set softer, taller, looser and with a lighter front bar |
+| Starting gear ratio | 7.3 for 21.5T, 8.3 silver can, 8.7 for 17.5T | **Judgement**: about 23 to 28 km/h |
+| Rally block tire | 66 x 26 mm | Tamiya's fits 26 mm touring wheels. A 1.9 inch soft rally tire is listed at 70 mm; 66 is an **estimate**, and so are grip and curve |
+
+The user chose the 2002 WRX STI, Stratos and RS200 bodies. The RS200 is the Mini body at touring size. The Stratos wheelbase (2180 mm for real) is stretched to fit.
+
+The tire is marked `no_prep`, so it is never sauced or glued and the setup sheet hides those rows. On loose dirt only its `loose_grip` (1.45) counts, with the curve coming from the surface. The value is **judgement**: the owner drove it at 1.1 and found it "pretty slippery and spinny".
+
+How the two cars behave on the sim's loose dirt, with a rough test driver who gives no counter-steer:
+
+| At 5 m/s, then at 7 m/s | Trial 1 (grip 1.1) XV-02 | XV-02 now | TT-02 now |
+|---|---|---|---|
+| Throttle that spins it at full lock | 50%, 20% | none, 90% | none, 90% |
+| Largest slide, half lock and full throttle | 45°, 71° | 20°, 29° | 21°, 31° |
+| Lift in mid-corner at 60% lock (5.5 and 7 m/s) | 52°, 82° | 23°, 36° | 25°, 38° |
+
+The extra grip did most of this. Steering lock (25 degrees), rear toe-in and the front bars did the rest. The longer travel and thicker oil let the cars land a 6 cm drop without touching the chassis down. All are **estimates**.
+
+On asphalt the tire uses `grip_multiplier` (1.35, an **estimate**). A car then corners about 20% harder than on dirt but less hard than on touring slicks, and it slides about 15 degrees at half lock and full throttle where slicks slide 4. The value is a compromise for tracks that mix the two: at 1.0 the car spun with its front wheels on dirt and its rears on asphalt, and at 1.5 it spun the other way round.
 
 ## Checking a change
 

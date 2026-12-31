@@ -15,7 +15,7 @@ const SPRING_RATES_N_PER_MM := {
 
 const SAUCE_MAX_GRIP_GAIN := 0.19  # Extra grip when the sauce works well
 
-const CHASSIS_FILES: Array[String] = ["res://data/chassis_presets.json", "res://data/chassis_touring.json", "res://data/chassis_formula.json"]
+const CHASSIS_FILES: Array[String] = ["res://data/chassis_presets.json", "res://data/chassis_touring.json", "res://data/chassis_formula.json", "res://data/chassis_rally.json"]
 ## Removed cars whose saved setups move to the nearest car still in the sim, with the
 ## internal_gear_numerator they had so the overall gearing carries over (0 = keep the pinion).
 const REPLACED_CHASSIS := {
@@ -36,6 +36,7 @@ const BODY_AERO := {
 	"fwd_touring": [0.0115, 0.0045],
 	"touring": [0.0115, 0.0160],
 	"gt": [0.0125, 0.0080],
+	"rally": [0.0130, 0.0050],
 	"formula": [0.0130, 0.0120]
 }
 
@@ -279,6 +280,12 @@ func get_min_mass_kg() -> float:
 	return float(get_class_rules().get("min_weight_g", 1100)) * 0.001
 
 
+## Top of a setup slider: the usual limit, or further for a car whose starting value is near or above it.
+func get_setup_limit(key: String, usual: float) -> float:
+	var start: float = float(chassis_catalog.get(chassis_id, {}).get(key, 0.0))
+	return usual if start < usual * 0.95 else snappedf(start * 1.4, 0.5)
+
+
 func get_min_ride_height_mm() -> float:
 	return float(get_class_rules().get("min_ride_height_mm", 4.0))
 
@@ -426,6 +433,8 @@ func _gear_for_motor() -> void:
 	if not chassis_catalog.get(chassis_id, {}).has("pinion_fdr_range"):
 		return
 	var target: float = float(motor_data.get("formula_fdr" if is_formula else "touring_fdr", 4.0))
+	# Cars geared for something else, such as dirt, list their own
+	target = float(chassis_catalog[chassis_id].get("fdr_by_motor", {}).get(motor_id, target))
 	for p in pinion_options:
 		if abs(internal_gear_numerator / float(p) - target) < abs(get_fdr() - target) or not pinion_teeth in pinion_options:
 			pinion_teeth = int(p)
@@ -444,6 +453,8 @@ func apply_front_tire_preset(id: String) -> void:
 		return
 	front_tire_id = id
 	front_tire_data = tire_catalog[id]
+	if not uses_tire_prep():
+		front_sidewall_glue = false
 
 
 func apply_rear_tire_preset(id: String) -> void:
@@ -519,7 +530,14 @@ func get_cg_height_m() -> float:
 	return (cg_height_mm + (avg_ride_mm - 5.0) + tire_cg_mm) * 0.001
 
 
+## Carpet tires are sauced and have glued front sidewalls; tires marked "no_prep" have neither.
+func uses_tire_prep() -> bool:
+	return not front_tire_data.get("no_prep", false)
+
+
 func get_sauce_grip() -> float:
+	if not uses_tire_prep():
+		return 1.0
 	return 1.0 + SAUCE_MAX_GRIP_GAIN * clamp(tire_sauce, 0.0, 1.0)
 
 

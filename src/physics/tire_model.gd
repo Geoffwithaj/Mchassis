@@ -47,11 +47,21 @@ var _dry_mu: float
 var _edge_sauce_out: float
 var _edge_sauce_in: float
 
+# Loose ground (surfaces with a "loose" entry): grip climbs with slip and levels off, with no peak to fall back from
+const LOOSE_GRIP_DEFAULT := 0.72 # For tires without loose_grip: smooth rubber on dirt. An estimate
+var _loose: bool = false
+var _loose_shape: float
+var _plow: float
+
 
 func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: float, is_front: bool, sidewall_glued: bool, sauce_grip: float, sauce_width: float = 1.0) -> void:
 	_radius = tire_radius
 	_mu = float(surface_data.get("mu_base", 1.25)) * float(tire_data.get("grip_multiplier", 1.0)) * sauce_grip
 	_sauce_width = clamp(sauce_width, 0.0, 1.0)
+	_loose = surface_data.has("loose")
+	if _loose:
+		_configure_loose(tire_data, surface_data)
+		return
 	_part_sauced = _sauce_width < 1.0
 	if _part_sauced:
 		_sauce_gain = sauce_grip - 1.0
@@ -73,6 +83,20 @@ func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: flo
 		_b *= 0.88
 		_lat_scale = 0.94
 	_jacking_gain = 0.072 * sidewall_bite * float(surface_data.get("traction_roll_bite", 1.0)) * (1.25 if is_front else 0.70)
+
+
+func _configure_loose(tire_data: Dictionary, surface_data: Dictionary) -> void:
+	var ground: Dictionary = surface_data["loose"]
+	_part_sauced = false
+	_mu = float(surface_data.get("mu_base", 0.8)) * float(tire_data.get("loose_grip", LOOSE_GRIP_DEFAULT))
+	_load_sens = float(tire_data.get("load_sensitivity", 0.10))
+	_kappa_ref = float(ground["slip_ratio"])
+	_tan_alpha_ref = tan(deg_to_rad(float(ground["slip_angle_deg"])))
+	_loose_shape = float(ground["shape"])
+	_plow = float(ground["plow"]) * float(tire_data.get("loose_plow", 1.0))
+	_b = 1.0
+	_c = 1.0
+	_lat_scale = 1.0
 
 
 ## Force per m/s of slide at 1 m/s, before the tire starts to slip: x = along the wheel, y = sideways.
@@ -102,6 +126,17 @@ func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, 
 		fy = 0.0
 		fx_per_omega = 0.0
 		sidewall_jacking = 0.0
+		return
+
+	if _loose:
+		var f: float = mu_eff * fz * s_mag / pow(1.0 + pow(s_mag, _loose_shape), 1.0 / _loose_shape)
+		fx = f * sx / s_mag
+		fx_per_omega = f / (s_mag * _kappa_ref) * _radius / denom
+		# Sliding sideways, the tire also shoves the loose top layer ahead of it
+		var side: float = sin(slip_angle)
+		fy = f * sy / s_mag + _plow * fz * side * absf(side)
+		sidewall_jacking = 0.0
+		_damp_standstill(fz, v_long, v_lat, v_wheel)
 		return
 
 	# Pacejka Magic Formula normalized force magnitude
@@ -138,7 +173,11 @@ func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, 
 	var tuck_onset: float = max(0.0, lat_g_local - 1.04)
 	sidewall_jacking = sign(fy) * tuck_onset * fz * _jacking_gain
 
-	# Low-speed static velocity damping so car comes cleanly to a halt without drifting
+	_damp_standstill(fz, v_long, v_lat, v_wheel)
+
+
+## Low-speed static velocity damping so car comes cleanly to a halt without drifting
+func _damp_standstill(fz: float, v_long: float, v_lat: float, v_wheel: float) -> void:
 	var speed_blend: float = clamp(sqrt(v_long * v_long + v_lat * v_lat) / 0.25, 0.0, 1.0)
 	if speed_blend < 1.0 and abs(v_wheel) < 0.15:
 		var damp_scale: float = 1.0 - speed_blend

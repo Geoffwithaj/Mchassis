@@ -16,7 +16,8 @@ const PAINT_ORDER: Array[String] = [
 	"racing_green",
 	"gulf_blue",
 	"tangerine",
-	"gunmetal"
+	"gunmetal",
+	"deep_blue"
 ]
 
 const PAINT_COLORS := {
@@ -27,7 +28,8 @@ const PAINT_COLORS := {
 	"racing_green": {"name": "British Racing Green (PS-9)", "main": Color(0.06, 0.34, 0.18), "accent": Color(0.96, 0.95, 0.88), "rim": Color(0.85, 0.72, 0.32)},
 	"gulf_blue": {"name": "Heritage Powder Blue", "main": Color(0.32, 0.70, 0.92), "accent": Color(0.96, 0.44, 0.08), "rim": Color(0.96, 0.44, 0.08)},
 	"tangerine": {"name": "Jägermeister Orange (PS-7)", "main": Color(0.95, 0.36, 0.06), "accent": Color(0.12, 0.12, 0.14), "rim": Color(0.94, 0.94, 0.95)},
-	"gunmetal": {"name": "Gunmetal Metallic (PS-23)", "main": Color(0.24, 0.27, 0.32), "accent": Color(0.20, 0.88, 0.45), "rim": Color(0.72, 0.74, 0.78)}
+	"gunmetal": {"name": "Gunmetal Metallic (PS-23)", "main": Color(0.24, 0.27, 0.32), "accent": Color(0.20, 0.88, 0.45), "rim": Color(0.72, 0.74, 0.78)},
+	"deep_blue": {"name": "Deep Rally Blue, gold wheels", "main": Color(0.03, 0.16, 0.58), "accent": Color(0.93, 0.94, 0.96), "rim": Color(0.83, 0.62, 0.20)}
 }
 
 const SHELL_SHADER: Shader = preload("res://src/car/body_shell.gdshader")
@@ -255,6 +257,11 @@ static func _build_shell_mesh(spec: Dictionary, map: ShellMap) -> ArrayMesh:
 				var dz: float = min(abs(v.z), abs(v.z - map.wb))
 				var d: float = Vector2(dz, max(v.y - map.axle_y, 0.0)).length() - map.arch_radius
 				v.x += map.flare * (1.0 - smoothstep(0.0, 0.011, d)) * min(p.x / width, 1.0)
+			if spec.has("crest"): # Front fenders rising above the hood
+				var crest: Array = spec["crest"]
+				var reach: float = zd / float(crest[1] if zd < 0.0 else crest[2])
+				var swell: float = pow(max(1.0 - reach * reach, 0.0), 2.0) * smoothstep(0.6, 1.0, p.z) * smoothstep(float(crest[3]), float(crest[4]), p.x)
+				v.y += map.y(float(crest[0]) * swell)
 			v.x *= side
 			verts.append(v)
 			uv.append(Vector2(zr, p.y))

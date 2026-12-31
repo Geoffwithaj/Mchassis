@@ -67,6 +67,10 @@ var _settle_speed: float # Below this (m/s) tire force builds up over several su
 var _wheel_fwd: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _contact: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _last_force_w: Vector3
+# Hilly tracks only: which way the ground faces under each wheel, and how much rough ground holds the wheel back
+var _relief: bool = false
+var _normal: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
+var _soft: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
 
 ## Advances the car by frame_dt and returns the simulated time (s), which the lap clock should use.
@@ -84,6 +88,7 @@ func step(
 	var substeps: int = int(_accumulator / SUBSTEP_DT)
 	if substeps > 0:
 		_prepare(cfg)
+		_relief = track != null and track.has_relief
 		if track != null:
 			var reach: float = 0.4 + (state.velocity.length() + 3.0) * substeps * SUBSTEP_DT
 			track.set_active_region(state.position.x, state.position.z, reach)
@@ -246,6 +251,10 @@ func _substep(
 		if track != null and track.has_active_discs():
 			gh = track.get_ground_height(world_attach.x, world_attach.z)
 			_grip[i] = track.get_grip_scale(world_attach.x, world_attach.z)
+			if _relief: # Measure along the car's own upright to the slope, not to level ground
+				_normal[i] = track.ground_normal
+				_soft[i] = track.ground_drag
+				gh = world_attach.y - (world_attach.y - gh) * _normal[i].y / max(up_w.dot(_normal[i]), 0.35) * up_cos
 		# Micro surface texture variation (carpet seam / asphalt aggregate)
 		if _bump_amp > 0.0:
 			gh += _bump_amp * sin(world_attach.x * 13.7 + world_attach.z * 9.3) * 0.5
@@ -295,7 +304,10 @@ func _substep(
 			_susp[l + 1] = max(0.0, _susp[l + 1] - f_arb)
 
 	# 5. Tire Forces (Combined-Slip Pacejka) + Roll Center & Sidewall Jacking
-	var local_up_in_horiz: Vector3 = basis.inverse() * Vector3.UP
+	var ground_up := Vector3.UP
+	if _relief:
+		ground_up = (_normal[0] + _normal[1] + _normal[2] + _normal[3]).normalized()
+	var local_up_in_horiz: Vector3 = basis.inverse() * ground_up
 	var roll_rad: float = atan2(local_up_in_horiz.x, max(local_up_in_horiz.y, 0.01))
 
 	var sidewall_roll_torque_local_z: float = 0.0
@@ -335,10 +347,19 @@ func _substep(
 		var w_fwd_local := Vector3(sin(steer_r), 0.0, -cos(steer_r))
 		var w_right_local := Vector3(cos(steer_r), 0.0, sin(steer_r))
 		var w_fwd_w: Vector3 = (basis * w_fwd_local)
-		w_fwd_w.y = 0.0
-		w_fwd_w = w_fwd_w.normalized()
 		var w_right_w: Vector3 = (basis * w_right_local)
-		w_right_w.y = 0.0
+		if _relief:
+			w_fwd_w -= _normal[i] * w_fwd_w.dot(_normal[i])
+			w_right_w -= _normal[i] * w_right_w.dot(_normal[i])
+			if _soft[i] > 0.0: # Grass and soft ground hold the wheel back
+				var slide_v: Vector3 = v_cp_w - _normal[i] * v_cp_w.dot(_normal[i])
+				var hold: Vector3 = slide_v * (-_soft[i] * fz / max(slide_v.length(), 0.5))
+				total_force_w += hold
+				total_torque_w += r_cp_world.cross(hold)
+		else:
+			w_fwd_w.y = 0.0
+			w_right_w.y = 0.0
+		w_fwd_w = w_fwd_w.normalized()
 		w_right_w = w_right_w.normalized()
 
 		var v_long: float = v_cp_w.dot(w_fwd_w)

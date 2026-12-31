@@ -23,6 +23,20 @@ var _parts: Dictionary = {} # Texture name ("" for plain paint) -> VenueMesh
 var _ceiling_parts: Dictionary = {}
 var _shadows: VenueMesh
 var _tubes: Array = []
+var _car_shadow: MeshInstance3D
+
+
+## On hilly tracks a soft shadow stays on the ground below the car, which is what shows that it is in the air.
+func place_car_shadow(track: TrackData, state: VehicleState) -> void:
+	if _car_shadow == null:
+		return
+	var at: Vector3 = state.render_position
+	var basis := Basis(state.render_orientation)
+	var ground: float = track.get_drawn_height(Vector2(at.x, at.z))
+	var n: Vector3 = track.ground_normal
+	var ahead: Vector3 = (-basis.z - n * n.dot(-basis.z)).normalized()
+	var spread: float = 1.0 + clamp((at.y - ground - 0.05) * 1.5, 0.0, 0.5)
+	_car_shadow.global_transform = Transform3D(Basis(ahead.cross(n) * spread, n, -ahead * spread), Vector3(at.x, ground, at.z) + n * 0.008)
 
 
 func set_ceiling_visible(vis: bool) -> void:
@@ -39,7 +53,7 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	add_child(_track_root)
 	_parts.clear()
 	_ceiling_parts.clear()
-	_tubes = TUBE_ROWS if track.has_club_props else ([] if track.has_grass else HALL_TUBE_ROWS)
+	_tubes = TUBE_ROWS if track.has_club_props else ([] if track.has_grass or track.has_relief else HALL_TUBE_ROWS)
 	_shadows = VenueMesh.new()
 
 	var stripe: Color = _color(surface_data.get("stripe_color", [0.92, 0.92, 0.94]))
@@ -52,18 +66,23 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 		_part().cone(Vector3(disc["pos"].x, 0.0, disc["pos"].y), r, r * 0.72, disc["height"], Color(0.98, 0.48, 0.08), 24)
 		_shadows.shadow_rect(Vector3(disc["pos"].x, 0.002, disc["pos"].y), Vector2(r, r) * 1.6, 0.12)
 	for arrow in track.direction_arrows:
-		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe)
+		_add_direction_arrow(arrow["pos"], arrow["dir"], stripe, 1.6 if track.has_relief else 1.0, track.get_drawn_height(arrow["pos"]))
 	if track.timing_gates.size() > 0:
-		_add_start_finish(track.timing_gates[0], not track.has_club_props)
+		_add_start_finish(track, not track.has_club_props and not track.has_relief)
 
 	if track.has_club_props:
 		_add_carcar_hall(track)
 	else:
-		if not track.has_grass:
+		if track.has_relief:
+			_add_countryside(track, _color(surface_data.get("infield_color", [0.24, 0.33, 0.15])))
+		elif not track.has_grass:
 			_add_plain_hall(track)
 		var apron := Vector2(track.half_width + 13.0, track.half_depth + 13.0)
-		_part("grime").quad(Vector3(-apron.x, -0.015, -apron.y), Vector3(apron.x * 2.0, 0, 0), Vector3(0, 0, apron.y * 2.0), Vector3.UP,
-			_color(surface_data.get("infield_color", [0.16, 0.18, 0.22])) * 1.9, Rect2(Vector2.ZERO, apron / 4.0))
+		var grass: Color = _color(surface_data.get("infield_color", [0.16, 0.18, 0.22])) * 1.9
+		var hole: Vector2 = -track.relief_origin # Hilly ground may dip below the apron, so it goes round it
+		for r in ([Rect2(-apron, apron * 2.0)] if not track.has_relief else [Rect2(-apron.x, -apron.y, apron.x * 2.0, apron.y - hole.y), Rect2(-apron.x, hole.y, apron.x * 2.0, apron.y - hole.y),
+				Rect2(-apron.x, -hole.y, apron.x - hole.x, hole.y * 2.0), Rect2(hole.x, -hole.y, apron.x - hole.x, hole.y * 2.0)]):
+			_part("grime").quad(Vector3(r.position.x, -0.015, r.position.y), Vector3(r.size.x, 0, 0), Vector3(0, 0, r.size.y), Vector3.UP, grass, Rect2((r.position + apron) / 8.0, r.size / 8.0))
 		var deck := Vector3(track.rostrum_pos.x, track.rostrum_pos.y - 1.4, track.rostrum_pos.z + 0.5)
 		_part().box(Vector3(7.5, 0.2, 1.6), deck, Color(0.22, 0.25, 0.30))
 
@@ -75,6 +94,11 @@ func build_track(track: TrackData, surface_data: Dictionary) -> void:
 	var shadow_mat := ShaderMaterial.new()
 	shadow_mat.shader = SHADOW_SHADER
 	_shadows.commit(_track_root, shadow_mat)
+	_car_shadow = null
+	if track.has_relief:
+		var under := VenueMesh.new()
+		under.shadow_rect(Vector3.ZERO, Vector2(0.16, 0.36), 0.05)
+		_car_shadow = under.commit(_track_root, shadow_mat)
 	_parts.clear()
 	_ceiling_parts.clear()
 
@@ -102,7 +126,9 @@ static func _color(a: Array) -> Color:
 func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	var half := Vector2(track.half_width + 0.2, track.half_depth + 0.2)
 	var mesh := VenueMesh.new(_tubes)
-	if track.has_grass:
+	if track.has_relief:
+		mesh.terrain(track, _color(surface_data["surface_color"]), _color(surface_data["infield_color"]))
+	elif track.has_grass:
 		_add_lane(track, mesh, surface_data)
 	elif track.lane_half_width > 0.0: # Bare floor shows either side of the carpet lane
 		_part("floor").quad(Vector3(-half.x, -0.004, -half.y), Vector3(half.x * 2.0, 0, 0), Vector3(0, 0, half.y * 2.0), Vector3.UP, Color(0.62, 0.62, 0.60), Rect2(Vector2.ZERO, half / 4.0))
@@ -114,9 +140,33 @@ func _add_surface(track: TrackData, surface_data: Dictionary) -> void:
 	mat.shader = SURFACE_SHADER
 	mat.set_shader_parameter("grain", load(TEXTURES % "carpet"))
 	mat.set_shader_parameter("wear", load(TEXTURES % "grime"))
-	if surface_data.get("id", "") == "outdoor_asphalt":
+	if track.has_relief:
+		mat.set_shader_parameter("grain_size", 1.3)
+		mat.set_shader_parameter("wear_size", 5.0)
+	elif surface_data.get("id", "") == "outdoor_asphalt":
 		mat.set_shader_parameter("grain_size", 1.6)
 	mesh.commit(_track_root, mat)
+
+
+## Bushes and trees in the grass outside the boards. Seeded, so they stay put.
+func _add_countryside(track: TrackData, grass: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for _i in range(70):
+		var p := Vector2(rng.randf_range(-1.0, 1.0) * (track.half_width + 11.0), rng.randf_range(-1.0, 0.7) * (track.half_depth + 11.0))
+		if track.get_edge_distance(p) > -1.6 or (p.y > 0.0 and absf(p.x) < track.half_width + 1.6):
+			continue
+		var at := Vector3(p.x, -0.02, p.y)
+		var leaf: Color = grass.lerp(Color(0.13, 0.27, 0.12), rng.randf()) * rng.randf_range(0.85, 1.15)
+		if rng.randf() < 0.5:
+			var tall: float = rng.randf_range(1.8, 3.6)
+			_part().cone(at, 0.10, 0.07, tall * 0.3, Color(0.32, 0.23, 0.15), 6)
+			_part().cone(at + Vector3(0, tall * 0.22, 0), tall * 0.26, tall * 0.13, tall * 0.42, leaf, 8)
+			_part().cone(at + Vector3(0, tall * 0.52, 0), tall * 0.20, 0.01, tall * 0.48, leaf * 1.06, 8)
+		else:
+			var wide: float = rng.randf_range(0.25, 0.6)
+			_part().cone(at, wide, wide * 0.45, wide * 0.8, leaf, 8)
+			_part().cone(at + Vector3(0, wide * 0.8, 0), wide * 0.45, 0.02, wide * 0.2, leaf, 8)
 
 
 ## Asphalt with white edge lines and kerbs, laid over the grass.
@@ -146,23 +196,28 @@ func _add_plain_hall(track: TrackData) -> void:
 func _add_pipes(track: TrackData, stripe: Color) -> void:
 	var w: float = TrackData.BARRIER_HALF_WIDTH
 	var profile: Array = [[-w, 0.0], [-w, PIPE_H * 0.62], [-w * 0.55, PIPE_H], [w * 0.55, PIPE_H], [w, PIPE_H * 0.62], [w, 0.0]]
+	var ground: TrackData = track if track.has_relief else null
+	var step: float = 2.0 if ground == null else 0.5
 	for strip in track.barrier_strips:
 		var is_curb: bool = strip in track.curb_strips
-		var pts: Array = _spaced(strip)
-		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE)
+		var pts: Array = _spaced(strip, false, step)
+		if is_curb and ground != null: # Tucked into the plain wall it joins, so no gap shows at the bend
+			pts.push_front(pts[0] + (pts[0] - pts[1]).normalized() * 0.02)
+			pts.append(pts[-1] + (pts[-1] - pts[-2]).normalized() * 0.02)
+		_part("curb" if is_curb else "pipe").sweep(pts, false, profile, Color.WHITE if is_curb else stripe, CURB_TILE if is_curb else PIPE_TILE, ground)
 		_shadows.shadow_line(pts, false, w, 0.10, 0.002)
-	var edge: Array = _spaced(track.get_outer_perimeter_points(), true)
-	_part("pipe").sweep(edge, true, profile, stripe, PIPE_TILE)
+	var edge: Array = _spaced(track.get_outer_perimeter_points(), true, step)
+	_part("pipe").sweep(edge, true, profile, stripe, PIPE_TILE, ground)
 	_shadows.shadow_line(edge, true, w, 0.10, 0.002)
 
 
 ## Splits long runs so the light can change along them, and drops repeated points.
-func _spaced(raw: Array, closed: bool = false) -> Array:
+func _spaced(raw: Array, closed: bool = false, step: float = 2.0) -> Array:
 	var pts: Array = []
 	for i in range(raw.size() if closed else raw.size() - 1):
 		var a: Vector2 = raw[i]
 		var b: Vector2 = raw[(i + 1) % raw.size()]
-		var pieces: int = ceili(a.distance_to(b) / 2.0)
+		var pieces: int = ceili(a.distance_to(b) / step)
 		for k in range(pieces):
 			pts.append(a.lerp(b, float(k) / pieces))
 	if not closed:
@@ -170,16 +225,20 @@ func _spaced(raw: Array, closed: bool = false) -> Array:
 	return pts
 
 
-func _add_direction_arrow(pos: Vector2, dir: Vector2, color: Color) -> void:
+func _add_direction_arrow(pos: Vector2, dir: Vector2, color: Color, size: float = 1.0, y: float = 0.0) -> void:
 	# Two flat strips of tape, dulled into the surface instead of blended
 	var angle: float = atan2(dir.x, dir.y)
 	var basis := Basis(Vector3.UP, angle)
 	for side in [-1.0, 1.0]:
-		var at: Vector3 = Vector3(pos.x, 0.002, pos.y) + basis * Vector3(side * 0.13, 0.0, -0.04)
-		_part("grime").box(Vector3(0.05, 0.002, 0.42), at, color.darkened(0.25), angle + side * -0.65)
+		var at: Vector3 = Vector3(pos.x, y + 0.002 * size, pos.y) + basis * Vector3(side * 0.13, 0.0, -0.04) * size
+		if size > 1.0: # Painted on dirt
+			_part().box(Vector3(0.07, 0.003, 0.42) * size, at, color, angle + side * -0.65)
+		else:
+			_part("grime").box(Vector3(0.05, 0.002, 0.42), at, color.darkened(0.25), angle + side * -0.65)
 
 
-func _add_start_finish(gate: Dictionary, with_gantry: bool) -> void:
+func _add_start_finish(track: TrackData, with_gantry: bool) -> void:
+	var gate: Dictionary = track.timing_gates[0]
 	var a: Vector2 = gate["a"]
 	var b: Vector2 = gate["b"]
 	var mid: Vector2 = (a + b) * 0.5
@@ -194,6 +253,7 @@ func _add_start_finish(gate: Dictionary, with_gantry: bool) -> void:
 		for k in range(2):
 			var white: bool = (i + k) % 2 == 0
 			var at: Vector3 = Vector3(mid.x, 0.002, mid.y) + basis * Vector3((k - 0.5) * 0.14, 0.0, (i + 0.5) / rows * length - length * 0.5)
+			at.y += track.get_drawn_height(Vector2(at.x, at.z))
 			_part().box(Vector3(0.14, 0.002, length / rows), at, Color(0.90, 0.90, 0.88) if white else Color(0.07, 0.07, 0.08), angle)
 
 	if with_gantry:
@@ -202,7 +262,7 @@ func _add_start_finish(gate: Dictionary, with_gantry: bool) -> void:
 		_part().box(Vector3(0.12, 0.12, length + 0.12), Vector3(mid.x, 0.77, mid.y), Color(0.14, 0.16, 0.20), angle)
 	else:
 		for pt in [a, b]: # Low markers keep the view from the stand clear
-			_part().box(Vector3(0.13, 0.13, 0.13), Vector3(pt.x, 0.065, pt.y), red, angle)
+			_part().box(Vector3(0.13, 0.13, 0.13), Vector3(pt.x, 0.065 + track.get_drawn_height(pt), pt.y), red, angle)
 
 
 # --- CARCAR hall ---
