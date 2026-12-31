@@ -21,6 +21,7 @@ var _track_builder: TrackBuilder
 var _car_node: RCCarNode
 var _dirt_spray: DirtSpray
 var _camera: CameraRig
+var _sound: CarSound
 var _hud: MainHUD
 var _setup_ui: SetupSheetUI
 var _cal_ui: CalibrationUI
@@ -57,6 +58,9 @@ func _ready() -> void:
 	_car_node = RCCarNode.new()
 	add_child(_car_node)
 
+	_sound = CarSound.new()
+	add_child(_sound)
+
 	_dirt_spray = DirtSpray.new()
 	add_child(_dirt_spray)
 
@@ -75,6 +79,8 @@ func _ready() -> void:
 
 	_setup_ui = SetupSheetUI.new()
 	add_child(_setup_ui)
+	_setup_ui.sound = _sound
+	_setup_ui.hud = _hud
 	_setup_ui.setup_changed.connect(_on_setup_changed)
 	_setup_ui.calibration_requested.connect(_open_calibration)
 	_setup_ui.camera_cycle_requested.connect(_cycle_camera)
@@ -101,6 +107,7 @@ func _ready() -> void:
 		JavaScriptBridge.get_interface("window").simPause = _page_pause_callback
 
 	_camera.load_view()
+	_hud.set_sound_label(_sound.enabled)
 
 	# Load default CARCAR club circuit & M-07 225mm 60D baseline
 	_load_track("carcar_a", true)
@@ -254,7 +261,7 @@ func _toggle_setup_sheet() -> void:
 	else:
 		if _cal_ui.visible:
 			_cal_ui.close_wizard()
-		_setup_ui.set_quick_labels(_camera.get_view_name(), _car_node.sound_enabled)
+		_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
 		_setup_ui.open_sheet(_cfg, _track.track_id, _radio.pad_in_use or not _touch_mode)
 
 
@@ -269,14 +276,15 @@ func _cycle_camera() -> void:
 	_camera.cycle_view()
 	_track_builder.set_camera_mode(_camera.mode)
 	_hud.set_camera_label(_camera.get_short_name())
-	_setup_ui.set_quick_labels(_camera.get_view_name(), _car_node.sound_enabled)
+	_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
 	_hud.show_alert(_camera.get_view_name(), UiTheme.WHITE, 1.3)
 
 
 func _toggle_sound() -> void:
-	_car_node.sound_enabled = not _car_node.sound_enabled
-	_hud.set_sound_label(_car_node.sound_enabled)
-	_setup_ui.set_quick_labels(_camera.get_view_name(), _car_node.sound_enabled)
+	_sound.enabled = not _sound.enabled
+	_sound.save_settings()
+	_hud.set_sound_label(_sound.enabled)
+	_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
 
 
 func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
@@ -351,4 +359,5 @@ func _process(delta: float) -> void:
 	_car_node.sync_from_state(_state, _cfg)
 	_track_builder.place_car_shadow(_track, _state)
 	_camera.update_camera(_state, delta)
+	_sound.update(_state, _cfg, _track, _camera, delta, not ui_open and not _page_paused)
 	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)

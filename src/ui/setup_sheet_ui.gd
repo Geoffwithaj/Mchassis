@@ -42,6 +42,8 @@ var _lbl_summary: Label
 var _lbl_notice: Label # What the last class change did to the setup
 var _btn_camera: Button
 var _btn_sound: Button
+var sound: CarSound
+var hud: MainHUD
 var _new_section: bool = false # The next control added starts a section
 var _building: bool = false
 
@@ -68,6 +70,20 @@ func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) ->
 
 func focus_first() -> void:
 	_focus_row("class:" + _cfg.class_id)
+
+
+## Loudness and what is on the screen. These belong to the player, not to the car's setup.
+func _add_screen_and_sound() -> void:
+	_add_section("7. Sound & Screen")
+	_add_slider("Car Sound", 0.0, 100.0, 5.0, sound.car_volume * 100.0, "%", func(v: float):
+		sound.set_volumes(v / 100.0, sound.place_volume)
+		sound.save_settings()
+	)
+	_add_slider("Surroundings", 0.0, 100.0, 5.0, sound.place_volume * 100.0, "%", func(v: float):
+		sound.set_volumes(sound.car_volume, v / 100.0)
+		sound.save_settings()
+	)
+	_add_checkbox("Show live telemetry (weight, slip, roll) while driving", hud.telemetry_on, func(on: bool): hud.set_telemetry(on))
 
 
 func set_quick_labels(camera_name: String, sound_on: bool) -> void:
@@ -491,6 +507,7 @@ func _rebuild_controls() -> void:
 			setup_changed.emit(false, false)
 		)
 
+	_add_screen_and_sound()
 	_building = false
 
 

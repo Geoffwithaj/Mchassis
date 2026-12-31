@@ -33,8 +33,12 @@ var _panel_telemetry: Control
 var _panel_inputs: Control
 var _lbl_live: Label        # Speed and frame rate, when there is no room for the telemetry panel
 var _show_keys: bool = true
+var telemetry_on: bool = true # The small print. Phones start without it
 
 var _alert_timer: float = 0.0
+
+const SAVE_PATH := "user://screen.json"
+var _chosen: bool = false     # The player has set telemetry_on
 
 const TEXT_REFRESH_SECONDS := 0.05 # Digits are unreadable any faster, and re-laying out text every frame is costly
 var _text_timer: float = 0.0
@@ -43,6 +47,7 @@ var _text_timer: float = 0.0
 func _ready() -> void:
 	layer = 10
 	_build_ui()
+	_load_choice()
 
 
 func _build_ui() -> void:
@@ -177,8 +182,8 @@ func _build_ui() -> void:
 ## Fits the HUD to the screen. Touch sticks take the bottom corners, so the panels there make way.
 func apply_layout(portrait: bool, touch_mode: bool) -> void:
 	_panel_inputs.visible = not touch_mode and not portrait
-	_panel_telemetry.visible = not touch_mode
-	_lbl_live.visible = touch_mode
+	if not _chosen:
+		telemetry_on = not touch_mode
 	_show_keys = not touch_mode
 	_btn_setup.text = "Pit Setup" + _key("Tab")
 	_btn_reset.text = "Reset" + _key("R")
@@ -191,6 +196,21 @@ func apply_layout(portrait: bool, touch_mode: bool) -> void:
 	_button_bar.alignment = FlowContainer.ALIGNMENT_BEGIN if portrait else FlowContainer.ALIGNMENT_END
 	_lbl_alert.offset_top = 252.0 if portrait else (146.0 if touch_mode else 66.0)
 	_lbl_alert.offset_bottom = _lbl_alert.offset_top + 38.0
+
+
+func set_telemetry(on: bool) -> void:
+	telemetry_on = on
+	_chosen = true
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"telemetry": on}))
+
+
+func _load_choice() -> void:
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH)) if FileAccess.file_exists(SAVE_PATH) else null
+	if saved is Dictionary and saved.has("telemetry"):
+		telemetry_on = bool(saved["telemetry"])
+		_chosen = true
 
 
 func _key(k: String) -> String:
@@ -239,6 +259,8 @@ func update_live(state: VehicleState, cfg: ChassisConfig, timer: LapTimer, radio
 		if _alert_timer <= 0.0:
 			_lbl_alert.visible = false
 
+	_panel_telemetry.visible = telemetry_on and not touch.active # The steering control sits there
+	_lbl_live.visible = not _panel_telemetry.visible
 	_text_timer -= dt
 	if _text_timer <= 0.0:
 		_text_timer = TEXT_REFRESH_SECONDS

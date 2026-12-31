@@ -12,29 +12,6 @@ var _wheel_spinners: Array[Node3D] = []
 var _brake_lights: Array[MeshInstance3D] = []
 var _shell_mat: ShaderMaterial
 
-# Procedural electric motor whine synthesizer
-var _audio_player: AudioStreamPlayer
-var _audio_playback: AudioStreamGeneratorPlayback
-var _audio_phase: float = 0.0
-var _audio_phase2: float = 0.0
-var sound_enabled: bool = true
-
-
-func _ready() -> void:
-	_setup_audio()
-
-
-func _setup_audio() -> void:
-	_audio_player = AudioStreamPlayer.new()
-	var gen := AudioStreamGenerator.new()
-	gen.mix_rate = 22050.0
-	gen.buffer_length = 0.08
-	_audio_player.stream = gen
-	_audio_player.volume_db = -14.0
-	add_child(_audio_player)
-	_audio_player.play()
-	_audio_playback = _audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
-
 
 func rebuild_visuals(cfg: ChassisConfig) -> void:
 	if _body_root != null:
@@ -106,33 +83,3 @@ func sync_from_state(state: VehicleState, cfg: ChassisConfig) -> void:
 	if _shell_mat != null:
 		var braking: bool = state.esc_output < -0.05 or (abs(state.esc_output) < 0.05 and state.speed_mps > 2.0 and cfg.esc_drag_brake > 0.08)
 		_shell_mat.set_shader_parameter("brake_glow", 3.2 if braking else 0.5)
-
-	_update_motor_audio(state, cfg)
-
-
-func _update_motor_audio(state: VehicleState, cfg: ChassisConfig) -> void:
-	if _audio_playback == null:
-		return
-	var frames: int = _audio_playback.get_frames_available()
-	if frames <= 0:
-		return
-
-	if not sound_enabled:
-		for _i in range(frames):
-			_audio_playback.push_frame(Vector2.ZERO)
-		return
-
-	var base_pitch: float = float(cfg.motor_data.get("sound_pitch_base", 1.0))
-	var rpm_norm: float = clamp(state.motor_rpm / 20000.0, 0.0, 1.3)
-	var freq: float = (180.0 + rpm_norm * 1350.0) * base_pitch
-	var load_amp: float = clamp(abs(state.esc_output) * 0.85 + rpm_norm * 0.35, 0.0, 1.0)
-	var vol: float = 0.0 if (rpm_norm < 0.015 and abs(state.esc_output) < 0.02) else (0.04 + load_amp * 0.14)
-	var sr: float = 22050.0
-	var inc1: float = TAU * freq / sr
-	var inc2: float = TAU * (freq * 2.03) / sr
-
-	for _i in range(frames):
-		_audio_phase = fmod(_audio_phase + inc1, TAU)
-		_audio_phase2 = fmod(_audio_phase2 + inc2, TAU)
-		var sample: float = (sin(_audio_phase) * 0.72 + sin(_audio_phase2) * 0.28) * vol
-		_audio_playback.push_frame(Vector2(sample, sample))

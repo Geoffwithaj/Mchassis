@@ -56,50 +56,103 @@ def grime():  # Large-scale wear: dusty patches, scuffs and tire marks
     save("grime", 0.5 + n + 0.16 * scuff * step(-0.6, 0.8, noise(512, 512, 1.5, 4)))
 
 
-def wall():  # Painted walls and boards: nearly even, a little scuffed
-    save("wall", 0.93 + 0.018 * noise(256, 256, 2.2, 1) - 0.10 * step(1.6, 3.0, noise(256, 256, 1.6, 4, stretch=(1.0, 0.5))))
+def wall():  # Rolled paint over plaster: a fine stipple, patches where it was touched up, runs and scuffs
+    n = 512
+    img = 0.915 + 0.012 * noise(n, n, 0.6, 60) + 0.022 * noise(n, n, 2.6, 1, 12) - 0.03 * step(0.6, 0.9, noise(n, n, 2.8, 1, 5))
+    img -= 0.05 * step(1.8, 3.2, noise(n, n, 1.4, 3, stretch=(0.25, 1.6))) + 0.10 * step(2.3, 3.4, noise(n, n, 1.7, 5, stretch=(1.0, 0.5)))
+    save("wall", img)
 
 
-def pipe():  # 1.5 m of white pipe with rubber marks and a joint
-    h, w = 64, 1024
-    base = mix([0.93, 0.93, 0.91], [0.80, 0.79, 0.75], step(-0.4, 2.2, noise(h, w, 1.8, 2, stretch=(1, 0.4))))
-    marks = step(1.4, 2.9, noise(h, w, 1.9, 4, stretch=(1.0, 2.5))) * 0.65
-    base = mix(base, [0.16, 0.16, 0.17], marks)
-    base[:, :5] *= 0.45
-    return base
+def pipe():  # 1.5 m of white plastic channel: tire rubber low down, scrapes along the top, a joint
+    h, w = 128, 2048
+    y = np.abs(np.arange(h) / (h - 1) * 2 - 1)[:, None]  # 1 at the floor, 0 on top
+    img = mix([0.90, 0.90, 0.87], [0.74, 0.72, 0.66], step(-0.6, 2.4, noise(h, w, 1.9, 2, stretch=(1, 0.4)) + 1.6 * y - 0.6))
+    img = mix(img, [0.36, 0.33, 0.29], 0.55 * step(0.70, 1.0, y + 0.10 * noise(h, w, 1.6, 4)))  # Grime where it meets the carpet
+    rub = step(0.6, 3.4, noise(h, w, 1.6, 3, stretch=(0.25, 2.5)) + 0.9 * (1 - np.abs(y - 0.6) / 0.35))  # Long smears, as tires leave them
+    img = mix(img, [0.24, 0.23, 0.23], rub * 0.50)
+    line = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(line)
+    for _ in range(90):
+        x, yy = rng.uniform(0, w), h / 2 + rng.normal(0, h * 0.13)
+        d.line([(x, yy), (x + rng.uniform(15, 160), yy + rng.normal(0, 3))], fill=int(rng.uniform(60, 220)), width=1)
+    img = mix(img, [0.52, 0.51, 0.48], np.asarray(line) / 255.0 * 0.6)
+    img[:, :5] *= 0.30
+    img[:, 5:9] *= 1.06
+    return img
+
+
+def fibre():  # Carpet pile close up: slopes in red and green, shade in blue. 0.45 m per tile
+    n = 512
+    tuft = 0.75 * noise(n, n, 0.4, 40, 190) + 0.45 * noise(n, n, 1.0, 12, 60) + 0.25 * noise(n, n, 1.2, 6, 60, stretch=(1.0, 2.6))
+    gx = (np.roll(tuft, -1, 1) - np.roll(tuft, 1, 1)) * 0.5
+    gy = (np.roll(tuft, -1, 0) - np.roll(tuft, 1, 0)) * 0.5
+    s = np.hypot(gx, gy).std() * 5
+    save("fibre", np.dstack([0.5 + gx / s, 0.5 + gy / s, 0.5 * (1 + 0.17 * tuft)]))
+
+
+def boards():  # Brown wood panelling, 2.4 m per tile, with a rail on top and a scuffed skirting
+    h, w = 512, 1024
+    y, x = np.mgrid[0:h, 0:w] / np.array([h, w])[:, None, None]
+    plank = np.floor(x * 16).astype(int)
+    tint = rng.uniform(0.86, 1.10, 16)[plank]
+    shift = rng.uniform(0, 1, 16)[plank]
+    knot = noise(h, w, 2.4, 1, 60, stretch=(0.35, 6.0))
+    grain = 0.5 + 0.5 * np.sin(60 * (x * 16 % 1) + 7 * knot + 9 * shift + 5 * y)
+    img = mix([0.42, 0.29, 0.19], [0.60, 0.44, 0.30], 0.6 * grain + 0.25 * step(-1.5, 1.5, noise(h, w, 1.0, 20, stretch=(0.15, 1.0)))) * tint[..., None]
+    edge = np.minimum(x * 16 % 1, 1 - x * 16 % 1)
+    img *= (0.35 + 0.65 * step(0.0, 0.05, edge))[..., None]
+    img *= (1 + 0.12 * np.exp(-((edge - 0.07) / 0.02) ** 2))[..., None]
+    img[y > 0.905] = np.array([0.24, 0.20, 0.17])
+    img *= (1 - 0.35 * np.exp(-((y - 0.90) / 0.008) ** 2))[..., None]
+    img = mix(img, [0.68, 0.62, 0.54], 0.25 * step(1.7, 3.0, noise(h, w, 1.5, 6, stretch=(1.0, 0.4))) * step(0.4, 0.9, y))
+    save("boards", img)
 
 
 def pipes():
     white = pipe()
     save("pipe", white)
-    x = np.arange(1024) / 1024 * 8  # Four red and four white blocks per tile
-    red = ((x % 2) < 1).astype(float)[None, :].repeat(64, 0)
-    white[:, :5] /= 0.45
-    save("curb", mix(white, [0.80, 0.09, 0.09], red * (0.93 - 0.35 * step(1.4, 2.4, noise(64, 1024, 1.4, 6)))))
+    x = np.arange(2048) / 2048 * 8  # Four red and four white blocks per tile
+    red = ((x % 2) < 1).astype(float)[None, :].repeat(128, 0)
+    white[:, :5] /= 0.30
+    white[:, 5:9] /= 1.06
+    dark = white.mean(2, keepdims=True) / 0.88
+    plastic = np.where(red[..., None] > 0.5, np.array([0.70, 0.075, 0.07]) * dark ** 0.8 + 0.03 * (1 - dark), white)
+    plastic = plastic * (1 + 0.05 * rng.uniform(-1, 1, 8)[(x.astype(int)) % 8])[None, :, None]  # No two blocks have aged alike
+    joint = np.minimum(x % 1, 1 - x % 1)
+    plastic *= (0.42 + 0.58 * step(0.004, 0.022, joint))[None, :, None]
+    save("curb", plastic)
 
 
-def tarp():  # Creased plastic sheet, lit from above
-    height = 0.8 * noise(512, 512, 3.2, 1, 9)
-    for _ in range(4):  # Folds running different ways
-        way = rng.uniform(0.45, 1.0, 2)
-        height -= 0.5 * np.abs(noise(512, 512, 3.8, 2, 14, stretch=tuple(way))) ** 0.8
-    gy = np.roll(height, -1, 0) - np.roll(height, 1, 0)
-    gx = np.roll(height, -1, 1) - np.roll(height, 1, 1)
-    slope = gx * 0.8 + gy * 0.6
-    slope /= slope.std()
-    img = np.array([0.10, 0.60, 0.70]) * (1 + 0.10 * slope)[..., None]
-    save("tarp", mix(img, [0.80, 0.95, 0.98], step(1.8, 4.0, slope) * 0.5))
+def tarp():  # Woven plastic sheet, creased from being folded: slopes in red and green, shade in blue. 2.6 m per tile
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n] / n
+    height = 0.007 * noise(n, n, 4.0, 1, 5)
+    for _ in range(3):  # Soft wrinkles running different ways
+        height -= 0.0022 * np.abs(noise(n, n, 4.0, 1, 9, stretch=tuple(rng.uniform(0.35, 1.0, 2)))) ** 0.8
+    for k in range(4):  # The square folds it was packed in
+        for c in (x, y):
+            d = np.abs((c - k / 4 + 0.5) % 1 - 0.5)
+            height += rng.choice([-1, 1]) * 0.0040 * np.exp(-d / 0.014)
+    gy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * n / 5.2
+    gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * n / 5.2
+    weave = 0.02 * np.sign(np.sin(x * n * np.pi / 4) * np.sin(y * n * np.pi / 4))
+    shade = 0.5 * (1 + weave + 0.05 * noise(n, n, 2.2, 2) - 0.16 * step(1.4, 2.8, noise(n, n, 1.8, 4)))
+    save("tarp", np.dstack([0.5 + gx / 1.6, 0.5 + gy / 1.6, shade]))
 
 
 def floor():  # Hall concrete with the club's worn green paint, 8 m per tile
-    n = 512
-    img = np.array([0.62, 0.62, 0.59]) * (1 + 0.05 * noise(n, n, 2.0, 1))[..., None]
+    n = 1024
     y, x = np.mgrid[0:n, 0:n] / n
-    lane = step(0.10, 0.11, y) * (1 - step(0.24, 0.25, y)) + step(0.60, 0.61, x) * (1 - step(0.70, 0.71, x))
-    worn = step(-0.9, 0.5, noise(n, n, 1.6, 3))
-    img = mix(img, [0.20, 0.42, 0.34], np.clip(lane, 0, 1) * worn * 0.85)
-    seam = (np.minimum(x % 0.5, 0.5 - x % 0.5) < 0.0018) | (np.minimum(y % 0.5, 0.5 - y % 0.5) < 0.0018)
-    img[seam] *= 0.6
+    img = np.array([0.56, 0.555, 0.525]) * (1 + 0.05 * noise(n, n, 2.2, 1) + 0.035 * noise(n, n, 0.9, 30))[..., None]
+    img *= (1 - 0.20 * step(1.0, 2.6, noise(n, n, 2.4, 2, 40)))[..., None]  # Old spills
+    crack = np.abs(noise(n, n, 3.0, 2, 90))
+    img *= (1 - 0.35 * (1 - step(0.0, 0.012, crack)) * step(0.4, 1.0, noise(n, n, 2.6, 1, 6)))[..., None]
+    lane = step(0.10, 0.103, y) * (1 - step(0.247, 0.25, y)) + step(0.60, 0.603, x) * (1 - step(0.697, 0.70, x))
+    worn = step(-0.9, 0.5, noise(n, n, 1.7, 3) + 0.25 * noise(n, n, 0.8, 40))
+    img = mix(img, np.array([0.19, 0.37, 0.30]), np.clip(lane, 0, 1) * worn * 0.80)
+    img *= (1 + 0.03 * noise(n, n, 1.2, 60))[..., None]
+    seam = np.minimum(np.minimum(x % 0.5, 0.5 - x % 0.5), np.minimum(y % 0.5, 0.5 - y % 0.5))
+    img *= (0.45 + 0.55 * step(0.0008, 0.0022, seam))[..., None]
     save("floor", img)
 
 
@@ -403,7 +456,7 @@ if __name__ == "__main__":
     for make in (carpet, grime, wall, pipes, tarp, floor, ceiling, windows, mural, flags, signs):
         if not chosen or make.__name__ in chosen:
             make()
-    for seed, make in enumerate((ground, sky, trees)):  # Each with its own numbers, so one can be repainted alone
+    for seed, make in enumerate((ground, sky, trees, fibre, boards)):  # Each with its own numbers, so one can be repainted alone
         rng = np.random.default_rng(100 + seed)
         if not chosen or make.__name__ in chosen:
             make()
