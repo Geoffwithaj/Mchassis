@@ -6,7 +6,7 @@
   godot --headless --path . --import && godot --headless --path . -s tools/car_bake/save_meshes.gd
 
 A body is a solid described by curves in real-car millimetres (x from the centreline, y up, z behind the front axle):
-the same ones src/car/body_specs.gd uses, sharpened by an entry in bodies.py, minis.py or race.py, which also draws the details. Only the right half is made; the left mirrors it.
+the same ones src/car/body_specs.gd uses, sharpened by an entry in bodies.py, minis.py, race.py or formula.py, which also draws the details. Only the right half is made; the left mirrors it.
 
 Textures (2048 square for colour, 1024 for the rest), holding a side, a top, a front and a rear view:
   <id>_color   rgb = fixed colours, black where painted   a = how much of the paint colour shows
@@ -146,6 +146,9 @@ class Body:
 		self.tail_face = curve(s.get("tail_face", [[self.sill, 60], [mid - 120, 6], [mid - 20, 0], [mid + 10, 16], [s["top"][-1][1], 30]]), 7)
 		self.arch_r, self.arch_y = s["arch"]
 		self.flare = s["flare"] / s["map"][1] * s.get("flare_scale", 1.0)
+
+	def wheel_x(self, z):
+		return self.width(z) - 140
 
 	def arch(self, y, z):
 		dz = np.minimum(np.abs(z), np.abs(z - self.wb))
@@ -350,7 +353,7 @@ def screens(b, V, margin=60.0, frame=16.0, rear=True):
 
 
 def bake(id, spec, detail):
-	b = Body(spec)
+	b = spec.get("solid", Body)(spec)
 	nose, tail, sill = b.nose, b.tail, b.sill
 	z0, z1 = nose - 20, tail + 20
 	ytop = max(p[1] for p in spec["top"]) + 60
@@ -407,7 +410,7 @@ def bake(id, spec, detail):
 			add_box([0, p[2], p[1]], p[3], 10, p[4] / 2)
 	for zz in (0, b.wb):
 		for sx in (-1, 1):
-			add_box([sx * (b.width(zz) - 140), b.arch_y, zz], 120, b.arch_r * 0.8, b.arch_r * 0.8)
+			add_box([sx * (b.wheel_x(zz)), b.arch_y, zz], 120, b.arch_r * 0.8, b.arch_r * 0.8)
 	scene = EmbreeScene()
 	allv, allt = np.concatenate(verts).astype(np.float32), np.concatenate(tris).astype(np.int32)
 	TriangleMesh(scene, allv[allt])
@@ -484,6 +487,7 @@ def bake(id, spec, detail):
 	score = np.c_[fn[:, 0], fn[:, 1] * 1.25, np.where(mid_z < nose + spec.get("front_reach", 500), -fn[:, 2], -1), np.where(mid_z > tail - spec.get("rear_reach", 700), fn[:, 2], -1)]
 	low = lv[lt].mean(1)[:, 1] < b.belt(mid_z) - 45 # Ledges and flares belong to the view they are seen in
 	score[low, 1] = -1
+	score[lv[lt].mean(1)[:, 1] < spec.get("floor_top", -1e9), 0] = 9
 	pick = score.argmax(1)
 	pos, nor, uv, idx = [], [], [], []
 	base = 0
@@ -575,7 +579,7 @@ if __name__ == "__main__":
 	import bodies
 	specs = json.load(open(sys.argv[1]))
 	for id in sys.argv[2:]:
-		spec = specs[id]
+		spec = specs.get(id, {}) # The formula cars have their whole shape in formula.py
 		extra, detail = bodies.ALL[id]
 		spec.update(extra)
 		bake(id, spec, detail)

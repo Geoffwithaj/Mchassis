@@ -1,7 +1,7 @@
 """What makes each body itself: finer curves than src/car/body_specs.gd has, and its lamps, grilles, gaps and livery.
 All stripes and numbers are made up. No makers' badges, teams or sponsors.
 
-The first five are here, the others in minis.py and race.py. An entry is (shape, details). Shape keys on top of the ones in body_specs.gd:
+The first five are here, the others in minis.py, race.py and formula.py. An entry is (shape, details). Shape keys on top of the ones in body_specs.gd:
   flank       [y, how far in] of the side below the windows     nose_face / tail_face  [y, how far back] seen from the side
   shoulder    how softly the side turns into the hood           roll  higher = flatter hood with a tighter edge
   flare_shape [flat lip, fade] round the wheels                 swells  raised panels on hood, roof or deck
@@ -434,6 +434,7 @@ ALL = {
 		"plate": [1120, 290, 565, 170]}, tc_sedan),
 }
 
-import minis, race  # They use the tools above
+import minis, race, formula  # They use the tools above
 ALL.update(minis.ALL)
 ALL.update(race.ALL)
+ALL.update(formula.ALL)
