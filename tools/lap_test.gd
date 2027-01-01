@@ -3,7 +3,8 @@ extends SceneTree
 ##   godot --headless --path . -s tools/lap_test.gd -- class=modern_mini chassis=m07 pinion=24
 ## Options: speed=1.0 (fraction of the planned speeds; raise it to push harder)  sauce=0.5  body=<id>
 ##          track=<id> (any other track is driven round its driving_line)  grip=1.2 (g to plan that for)
-##          front_tire=<id>  rear_tire=<id>  motor=<id>  line=20t|24t (planned for 9.35 or 10.4 m/s top speed)
+##          yank=1.8 (steer that much more than needed, for over-driving)
+##          set=<ChassisConfig property>:<value>,...  front_tire=<id>  rear_tire=<id>  motor=<id>  line=20t|24t (planned for 9.35 or 10.4 m/s top speed)
 ## The driver is tuned for the M-chassis front-drive cars. Lines are for carcar_a at 84 x 36 ft:
 ## x, z, speed every 1/240 of a lap. Replace them if the layout changes.
 
@@ -31,6 +32,8 @@ func _initialize() -> void:
 	if o.has("pinion"): cfg.pinion_teeth = int(o["pinion"])
 	cfg._enforce_class()
 	cfg.tire_sauce = float(o["sauce"])
+	for change in o.get("set", "").split(",", false):
+		cfg.set(change.get_slice(":", 0), float(change.get_slice(":", 1)))
 
 	var track_id: String = o.get("track", "carcar_a")
 	var track: TrackData = TrackData.create_preset(track_id)
@@ -77,7 +80,9 @@ func _initialize() -> void:
 		var to: Vector3 = Basis(car.orientation).inverse() * Vector3(pts[aim].x - p.x, 0.0, pts[aim].y - p.y)
 		var bend: float = 2.0 * to.x / max(to.length_squared(), 0.01)
 		var yaw_rate: float = -car.angular_velocity.y
-		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps - yaw_rate)) / deg_to_rad(cfg.max_steer_deg) * 1.3, -1.0, 1.0)
+		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps - yaw_rate)) / deg_to_rad(cfg.get_steer_lock_deg()) * 1.3, -1.0, 1.0)
+		if o.has("yank"): # A driver who snatches at the wheel and holds more of it than the corner needs
+			steer = clamp(steer * float(o["yank"]), -1.0, 1.0)
 		var want: float = min(plan[(at + 1) % n], plan[(at + 2) % n])
 		var short: float = want - car.speed_mps
 		solver.step(car, cfg, track, steer, clamp(short * 1.5 + 0.35 * want / 9.0, 0.0, 1.0), clamp(-short * 0.5 - 0.05, 0.0, 0.6), STEP)

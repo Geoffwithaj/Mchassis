@@ -81,3 +81,20 @@ Example: with half the width sauced, an outside front tire cornering hard gets a
 At a time step four times finer, grip is within 0.011 g and push within 0.15° (M-05, M-07, X4 and X1, at 50 and 100% sauce). Part-width costs about 1.5 to 2 microseconds more on a 49 to 50 microsecond step; full width costs nothing extra. Nobody has driven it by hand.
 
 To repeat: `tools/sauce_test.gd -- vintage_mini m05 0.5 0.25,0.5`, and `width=0.5` in `tools/pace_test.gd`.
+
+## Rear tires too
+
+December 31, 2026. Pit Setup has the same setting for the rears. It starts at full width, so nothing changes until it's used (38 reference laps identical). Compared with full width, on the M-05 with the raised centre of gravity of version 2.2:
+
+| | Rear at 3/4 | 1/2 | 1/4 |
+|---|---|---|---|
+| M-05 largest tail angle, 40% steering at 6 m/s, 50% sauce (rolls at full width) | 5° | 7° | 10° |
+| M-07, the same (3° at full width) | 3° | 4° | 4° |
+| M-08, the same (2° at full width) | 3° | 4° | 4° |
+| M-08 half turn at full throttle, 50% / 100% sauce (5.6 / 5.3 m at full width) | 5.8 / 5.7 | 5.5 / 5.2 | 4.9 / 3.7 |
+| M-05 rolls, turn in and hold, of 80, at 50% / 100% sauce (15 / 25 at full width) | 0 / 5 | 0 / 10 | 0 / 5 |
+| Quickest lap, M-05 / M-07 / M-08, 50% sauce (13.56 / 13.64 / 13.88 s) | 13.49 / 13.63 / 13.85 | 13.52 / 13.64 / 13.86 | 13.55 / 13.64 / 13.87 |
+
+- The tail loosens steadily, with no jump and no spins at 50% sauce, apart from braking hard in a corner in the M-08, which spins at any width.
+- **At 50% sauce it's a small effect**, 1 to 2 degrees of tail on the M-07 and M-08, and hardly any lap time. It's clearer at 100%, where the M-08 at 1/4 spins from 92% throttle.
+- **One step is abrupt: rolling.** The outer quarter is what digs in, and it goes from sauced to dry between full and 3/4, so the M-05 nearly stops rolling there.

@@ -7,7 +7,8 @@ extends RefCounted
 
 const REVERSE_SPEED := 1.4    # Reverse button: top speed (m/s)
 const REVERSE_ENGAGE := 0.4   # Fastest the car may still be rolling forward when it engages (m/s)
-const REVERSE_BRAKE := 0.35    # Share of full braking while it waits for that
+const REVERSE_BRAKE := 0.7     # Share of full braking until then
+const REVERSE_BRAKE_RWD := 0.35 # Rear wheels alone would lock and spin the car
 const REVERSE_TORQUE := 0.45  # Share of the motor's stall torque
 const DRIVE_EFFICIENCY := 0.90
 const WHEEL_INERTIA_FREE := 0.000018   # Single un-driven wheel+tire rotational inertia (kg*m^2)
@@ -49,6 +50,8 @@ static func step_drivetrain(
 
 	# ESC punch (slew-rate / current ramp)
 	var target_esc: float = throttle_cmd - brake_cmd
+	if throttle_cmd < 0.0: # Reverse button: the motor stops pushing forward at once
+		state.esc_output = minf(state.esc_output, 0.0)
 	var punch_rate: float = lerp(4.0, 22.0, clamp(cfg.esc_punch, 0.2, 1.0))
 	state.esc_output = move_toward(state.esc_output, target_esc, punch_rate * dt)
 
@@ -68,13 +71,14 @@ static func step_drivetrain(
 	# (brake / drag brake). They are kept apart because a brake must stop a wheel, never reverse it.
 	var motor_torque: float = 0.0
 	var holding_torque: float = 0.0
-	if throttle_cmd < 0.0 and state.esc_output < 0.0:
-		# Reverse button: slows the car lightly, and backs up once it has nearly stopped
+	if throttle_cmd < 0.0:
+		# Reverse button: brakes while the car rolls forward, and backs up once it has nearly stopped
 		var wheel_speed: float = avg_wheel_omega * (r_front if driven_indices[0] < 2 else r_rear)
-		if wheel_speed < REVERSE_ENGAGE:
+		var rolling: float = -state.velocity.dot(Basis(state.orientation).z)
+		if maxf(wheel_speed, rolling) < REVERSE_ENGAGE:
 			motor_torque = state.esc_output * stall_torque * REVERSE_TORQUE * clamp(1.0 + wheel_speed / REVERSE_SPEED, 0.0, 1.0)
 		else:
-			holding_torque = brake_torque * max(cfg.esc_drag_brake, REVERSE_BRAKE)
+			holding_torque = brake_torque * max(cfg.esc_drag_brake, REVERSE_BRAKE_RWD if cfg.drivetrain == "RWD" else REVERSE_BRAKE)
 	elif state.esc_output > 0.01:
 		var back_emf_frac: float = clamp(motor_omega / max(no_load_omega, 1.0), -0.5, 1.2)
 		var raw_t: float = state.esc_output * stall_torque * (1.0 - back_emf_frac)

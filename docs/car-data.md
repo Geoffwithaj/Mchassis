@@ -12,7 +12,7 @@ What the car numbers are based on, how the cars should behave, and how to check 
 | Class rules | `data/race_classes.json` (`banned_bodies`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, default 4, optional `body_kinds`, and optional `car_setups` for starting a car differently in one class, such as `"car_setups": {"x4": {"default_front_spring": "white"}}`). Open allows 800 g and 3 mm. `max_pinion` is for Tamiya gears; a chassis with `fixed_gears` (the MG EVO's 28/80) is exempt |
 | Loading, saving and enforcing setups | `src/physics/chassis_config.gd` |
 | Setup sheet | `src/ui/setup_sheet_ui.gd` |
-| Bodies | `src/car/body_catalog.gd` (compact form, 32 cars) and `body_specs.gd` (full form, 6 cars). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, rally bodies in `rally_bodies.gd`, open-wheel cars in `formula_body.gd` |
+| Bodies | `src/car/body_catalog.gd` (compact form) and `body_specs.gd` (full form). The format is explained at the top of each. Touring and GT shells are in `touring_bodies.gd`, rally bodies in `rally_bodies.gd`, open-wheel cars in `formula_body.gd` (wings) and `tools/car_bake/formula.py` (hulls). After changing a shape, bake it again with `tools/car_bake` |
 
 Saved setups must keep loading: keep existing ids, and give new fields a default. When removing a car, add its nearest relative to `REPLACED_CHASSIS` in `chassis_config.gd`; without one, its setups load as the class's first car with default settings.
 
@@ -45,7 +45,7 @@ Checked in the sim in December 2026, in a steady corner at 5 m/s:
 | X4 with rear drive only (a test, not a real car) | Doesn't roll | Spins |
 | F1 X1 | Doesn't roll | Spins |
 
-So the order is right, but the M-05 and M-06 are only somewhat more likely to roll than the M-07 and M-08, not "far more". No car spun or rolled on lifting off the throttle.
+So the order was right, but the M-05 and M-06 were only somewhat more likely to roll than the M-07 and M-08, not "far more". That changed in version 2.2: `docs/m05-m06-roll.md`. **M-05 and M-06 figures on this page are from before it**, unless they say otherwise. No car spun or rolled on lifting off the throttle.
 
 ## Where the numbers come from
 
@@ -55,7 +55,8 @@ So the order is right, but the M-05 and M-06 are only somewhat more likely to ro
 | M-05 front weight | 57% | Owner builds at 55, 57 and 58% |
 | M-07 front weight | 55% | An owner's estimate. One owner is reported to have measured both the M-05 and the M-07 at about 55:45 |
 | M-06 front weight | 42% | **Estimate.** The only figure found was 31% on a modified long car |
-| Centre of gravity, M-05 / M-06 / M-07 | 30 / 29 / 26 mm | **Estimates** from part placement. A tilt test should tip an M-05 at about 65° and an M-07 at about 68° |
+| Centre of gravity, M-07 | 26 mm | **Estimate** from part placement. **Fits a measurement:** the owner's M-07 is 163 mm across the outside of the rear tires and balances at about 71°, so its weight sits about 28 mm up (25 to 33). The sim's is 27 mm with tires and ride height |
+| Centre of gravity, M-05 / M-06 | 32 / 31 mm | **Judgement**, set together with the tire fold so that they can traction roll as the owner describes. Version 2.2 used 36 / 35 mm. See `docs/tire-combo.md` |
 | M-06 gearing | 5.8:1 on 20T | Tamiya |
 | M-08 | 42% front, 5.776:1 on 20T | Owners on rctech.net measured 43/57 and 42/58. Ratio published for the M-08R. Centre of gravity **assumed** the same as the M-07. Pinions 17T to 24T: Tamiya is reported to list eight ratios |
 | MG EVO | 2:1 internal, 5.71:1 with 28/80 | 3Racing and the club rules. The rest is **assumed** the same as the M-07; a reviewer found it on par. Reported from the kit, not used yet: front and rear anti-roll bars of 1.1 and 1.2 mm (which end is which is unknown) and 500,000 cSt diff oil |

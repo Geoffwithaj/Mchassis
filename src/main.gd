@@ -15,11 +15,13 @@ var _solver: RCPhysicsSolver
 var _track: TrackData
 var _lap_timer: LapTimer
 var _radio: RadioInput
+var _menu_pad: MenuPad
 
 var _track_builder: TrackBuilder
 var _car_node: RCCarNode
 var _dirt_spray: DirtSpray
 var _camera: CameraRig
+var _sound: CarSound
 var _hud: MainHUD
 var _setup_ui: SetupSheetUI
 var _cal_ui: CalibrationUI
@@ -27,6 +29,7 @@ var _sun: DirectionalLight3D
 var _world_env: WorldEnvironment
 var _touch_mode: bool = false
 var _stuck_time: float = 0.0
+var _back_to_setup: bool = false   # Radio Cal was opened from the setup sheet
 var _setup_before_dirt: Dictionary = {}
 var _page_paused: bool = false      # The web page is asking the player to turn their phone
 var _page_pause_callback: JavaScriptObject # Must be kept, or the browser loses it
@@ -46,6 +49,7 @@ func _ready() -> void:
 	RadioInput.fix_web_triggers()
 	_radio = RadioInput.new()
 	_radio.load_calibration()
+	_menu_pad = MenuPad.new()
 
 	# Track & 3D Car
 	_track_builder = TrackBuilder.new()
@@ -53,6 +57,9 @@ func _ready() -> void:
 
 	_car_node = RCCarNode.new()
 	add_child(_car_node)
+
+	_sound = CarSound.new()
+	add_child(_sound)
 
 	_dirt_spray = DirtSpray.new()
 	add_child(_dirt_spray)
@@ -72,18 +79,36 @@ func _ready() -> void:
 
 	_setup_ui = SetupSheetUI.new()
 	add_child(_setup_ui)
+	_setup_ui.sound = _sound
+	_setup_ui.hud = _hud
+	_setup_ui.radio = _radio
 	_setup_ui.setup_changed.connect(_on_setup_changed)
+	_setup_ui.calibration_requested.connect(_open_calibration)
+	_setup_ui.camera_cycle_requested.connect(_cycle_camera)
+	_setup_ui.sound_toggle_requested.connect(_toggle_sound)
+	_setup_ui.reset_car_requested.connect(func():
+		_reset_car_to_grid()
+		_setup_ui.close_sheet()
+	)
 
 	_cal_ui = CalibrationUI.new()
 	add_child(_cal_ui)
+	_cal_ui.closed.connect(func():
+		if _back_to_setup:
+			_back_to_setup = false
+			_toggle_setup_sheet()
+	)
 
 	# Phones and tablets get on-screen controls at once, anything else on its first touch
 	_touch_mode = OS.has_feature("android") or _is_touch_browser()
-	_hud.touch.touched.connect(_on_first_touch, CONNECT_ONE_SHOT)
+	_hud.touch.touched.connect(_on_touch)
 	get_window().size_changed.connect(_update_layout)
 	if OS.has_feature("web"):
 		_page_pause_callback = JavaScriptBridge.create_callback(func(args: Array): _page_paused = bool(args[0]))
 		JavaScriptBridge.get_interface("window").simPause = _page_pause_callback
+
+	_camera.load_view()
+	_hud.set_sound_label(_sound.enabled)
 
 	# Load default CARCAR club circuit & M-07 225mm 60D baseline
 	_load_track("carcar_a", true)
@@ -92,6 +117,8 @@ func _ready() -> void:
 	_reset_car_to_grid()
 	_hud.update_badge(_cfg, _track)
 	_update_layout()
+	if _radio.steer_dual_rate * _cfg.steering_throw < 0.6: # Turned down in Radio Cal before the cars had their own throw
+		_hud.show_alert("This car's steering throw is %d%% and your Dual Rate %d%%.\nTurn Dual Rate up in Radio Cal." % [roundi(_cfg.steering_throw * 100.0), roundi(_radio.steer_dual_rate * 100.0)], UiTheme.ORANGE, 8.0)
 
 
 ## True when the browser's main pointer is a finger. iPads pass for a Mac, so the platform name won't do.
@@ -102,9 +129,17 @@ func _is_touch_browser() -> bool:
 	return query != null and bool(query.matches)
 
 
-func _on_first_touch() -> void:
-	_touch_mode = true
-	_update_layout()
+func _on_touch() -> void:
+	_radio.leave_pad()
+	if not _touch_mode:
+		_touch_mode = true
+		_update_layout()
+	_update_touch_controls()
+
+
+## The on-screen controls give way while a gamepad or USB radio is in use. Touching the screen brings them back.
+func _update_touch_controls() -> void:
+	_hud.touch.active = _touch_mode and not _setup_ui.visible and not _cal_ui.visible and not _radio.pad_in_use
 
 
 ## Scales the UI for the screen and picks the upright or sideways layout.
@@ -120,8 +155,8 @@ func _update_layout() -> void:
 	win.scaling_3d_scale = clamp(sqrt(MAX_TOUCH_PIXELS / max(pixels, 1.0)), 0.4, 1.0) if _touch_mode else 1.0
 	_camera.set_portrait(portrait)
 	_hud.apply_layout(portrait, _touch_mode)
-	_hud.set_camera_label(_camera.get_mode_name())
-	_setup_ui.fit_width(win.get_visible_rect().size.x)
+	_hud.set_camera_label(_camera.get_short_name())
+	_setup_ui.fit(win.get_visible_rect().size)
 	_cal_ui.fit_width(win.get_visible_rect().size.x)
 
 
@@ -149,6 +184,7 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	if apply_default_surface or _track.has_relief != _cfg.surface_data.has("loose"): # Dirt stays on the dirt lots
 		_cfg.apply_surface_preset(_track.default_surface_id)
 	_track_builder.build_track(_track, _cfg.surface_data)
+	_car_node.track = _track
 	_dirt_spray.set_surface(_cfg.surface_data)
 	_camera.configure_for_track(_track)
 
@@ -156,9 +192,9 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 	var is_outdoor: bool = _cfg.surface_id == "outdoor_asphalt" or _track.has_relief
 	if _world_env != null and _world_env.environment != null:
 		_world_env.environment.background_color = Color(0.45, 0.66, 0.90) if is_outdoor else Color(0.11, 0.13, 0.17)
-		_world_env.environment.ambient_light_energy = 0.55 if not _track.has_club_props else 0.92
-		_sun.light_energy = 1.65 if is_outdoor else (0.75 if _track.has_club_props else 1.30)
-	_track_builder.set_ceiling_visible(_camera.mode != CameraRig.Mode.OVERHEAD)
+		_world_env.environment.ambient_light_energy = 0.55 if is_outdoor else 0.92
+		_sun.light_energy = 1.65 if is_outdoor else 0.75
+	_track_builder.set_camera_mode(_camera.mode)
 
 
 func _reset_car_to_grid() -> void:
@@ -174,6 +210,7 @@ func _marshal_flip_in_place() -> void:
 	if fwd_flat.length_squared() > 0.01:
 		yaw = atan2(-fwd_flat.x, -fwd_flat.z)
 	_track.place_car(_state, _state.position.x, _state.position.z, yaw, _cfg.get_cg_height_m())
+	_lap_timer.clean = false
 	_hud.show_alert("Corner Marshal: Car back on wheels!", Color(0.45, 0.95, 0.55), 1.4)
 
 
@@ -191,17 +228,36 @@ func _unhandled_input(event: InputEvent) -> void:
 			_reset_car_to_grid()
 		elif k == KEY_M and not _setup_ui.visible and not _cal_ui.visible:
 			_toggle_sound()
-	elif event is InputEventJoypadButton and event.pressed:
-		var btn: int = event.button_index
-		if btn == JOY_BUTTON_START:
-			if _cal_ui.visible:
+
+
+func _handle_pad(dt: float) -> void:
+	_radio.watch_pads()
+	_setup_ui.pad_hint.visible = _radio.pad_in_use
+	_cal_ui.pad_hint.visible = _radio.pad_in_use
+	var presses: Array[int] = _menu_pad.get_new_presses(_radio)
+	var menu: Node = _cal_ui if _cal_ui.visible else (_setup_ui if _setup_ui.visible else null)
+	if menu == _cal_ui and menu != null and _cal_ui.take_button(presses):
+		return
+	if JOY_BUTTON_START in presses:
+		if _cal_ui.visible:
+			_back_to_setup = false
+			_cal_ui.close_wizard()
+		else:
+			_toggle_setup_sheet()
+	elif menu != null:
+		if _menu_pad.steer_menu(menu, _radio, presses, dt):
+			if menu == _cal_ui:
 				_cal_ui.close_wizard()
-			else:
-				_toggle_setup_sheet()
-		elif btn == JOY_BUTTON_Y and not _setup_ui.visible and not _cal_ui.visible:
-			_cycle_camera()
-		elif btn == JOY_BUTTON_B and not _setup_ui.visible and not _cal_ui.visible:
-			_reset_car_to_grid()
+			elif not _setup_ui.go_back():
+				_setup_ui.close_sheet()
+	else:
+		for btn in presses:
+			if btn == _radio.reverse_button:
+				continue
+			if btn == JOY_BUTTON_Y:
+				_cycle_camera()
+			elif btn == JOY_BUTTON_B:
+				_reset_car_to_grid()
 
 
 func _toggle_setup_sheet() -> void:
@@ -210,28 +266,34 @@ func _toggle_setup_sheet() -> void:
 	else:
 		if _cal_ui.visible:
 			_cal_ui.close_wizard()
-		_setup_ui.open_sheet(_cfg, _track.track_id)
+		_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
+		_setup_ui.open_sheet(_cfg, _track.track_id, _radio.pad_in_use or not _touch_mode)
 
 
 func _open_calibration() -> void:
+	_back_to_setup = _setup_ui.visible
 	if _setup_ui.visible:
 		_setup_ui.close_sheet()
 	_cal_ui.open_wizard(_radio)
 
 
 func _cycle_camera() -> void:
-	var mode_name: String = _camera.cycle_mode()
-	_track_builder.set_ceiling_visible(_camera.mode != CameraRig.Mode.OVERHEAD)
-	_hud.set_camera_label(mode_name)
-	_hud.show_alert("Camera: %s" % mode_name, Color(0.65, 0.88, 1.0), 1.3)
+	_camera.cycle_view()
+	_track_builder.set_camera_mode(_camera.mode)
+	_hud.set_camera_label(_camera.get_short_name())
+	_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
+	_hud.show_alert(_camera.get_view_name(), UiTheme.WHITE, 1.3)
 
 
 func _toggle_sound() -> void:
-	_car_node.sound_enabled = not _car_node.sound_enabled
-	_hud.set_sound_label(_car_node.sound_enabled)
+	_sound.enabled = not _sound.enabled
+	_sound.save_settings()
+	_hud.set_sound_label(_sound.enabled)
+	_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
 
 
 func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
+	_lap_timer.clean = false # The rest of this lap is on another setup
 	var new_track_id: String = _setup_ui.get_selected_track_id()
 	var switched_track: bool = new_track_id != _track.track_id
 	if switched_track or rebuild_track:
@@ -242,6 +304,7 @@ func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
 			_reset_car_to_grid()
 	if rebuild_car:
 		_car_node.rebuild_visuals(_cfg)
+		_setup_ui.show_car()
 		# Keep car settled cleanly at new ride height / wheelbase
 		_state.position.y = max(_state.position.y, _cfg.get_cg_height_m())
 		_state.update_render_pose(0.0)
@@ -266,18 +329,17 @@ func _follow_track_class() -> bool:
 
 ## Points out the reverse button once the car has been pushing against something for a moment.
 func _watch_for_stuck_car(delta: float) -> void:
-	var stuck: bool = _state.wall_contact and _state.speed_mps < 0.15 and _radio.throttle > 0.1
+	var stuck: bool = _state.wall_contact and _state.speed_mps < 0.15 and _radio.get_drive() > 0.1
 	_stuck_time = _stuck_time + delta if stuck else 0.0
 	if _stuck_time > STUCK_HINT_SECONDS:
 		_stuck_time = 0.0
-		_hud.show_alert("Stuck? Hold %s to back up" % ("Reverse" if _hud.touch.active else "X"), Color(0.65, 0.88, 1.0), 2.5)
+		_hud.show_alert("Stuck? Hold %s to back up" % ("Reverse" if _hud.touch.active else (RadioInput.get_button_name(_radio.reverse_button) if _radio.pad_in_use else "X")), Color(0.65, 0.88, 1.0), 2.5)
 
 
 func _process(delta: float) -> void:
+	_handle_pad(delta)
 	var ui_open: bool = _setup_ui.visible or _cal_ui.visible
-
-	# The on-screen controls give way to a USB radio or gamepad as soon as one is plugged in
-	_hud.touch.active = _touch_mode and not ui_open and _radio.get_connected_devices().is_empty()
+	_update_touch_controls()
 	_hud.push_touch_to_radio(_radio)
 
 	# Poll USB RC Transmitter / Keyboard / Touch
@@ -285,7 +347,7 @@ func _process(delta: float) -> void:
 
 	# Pause car physics while user is editing pit setup or calibrating radio
 	if not ui_open and not _page_paused:
-		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.get_drive(), _radio.brake, delta)
+		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.get_drive(), _radio.get_brake(), delta)
 		_watch_for_stuck_car(delta)
 		_dirt_spray.throw_dirt(_state, _cfg, simulated)
 
@@ -296,12 +358,15 @@ func _process(delta: float) -> void:
 		var lap_evt: Dictionary = _lap_timer.update(_state.position, _track, simulated)
 		if bool(lap_evt["lap_completed"]):
 			var t_str: String = LapTimer.format_time(float(lap_evt["lap_time"]))
-			if bool(lap_evt["new_best"]):
+			if bool(lap_evt["clean"]) and LapRecords.add(_track.track_id, _cfg, float(lap_evt["lap_time"])):
+				_hud.show_alert("LAP RECORD FOR THIS CAR!  %s" % t_str, UiTheme.ORANGE, 3.0)
+			elif bool(lap_evt["new_best"]):
 				_hud.show_alert("NEW BEST LAP!  %s" % t_str, Color(0.35, 1.0, 0.55), 2.5)
 			else:
 				_hud.show_alert("LAP %d:  %s" % [_lap_timer.lap_count, t_str], Color(0.95, 0.95, 1.0), 1.8)
 
 	_car_node.sync_from_state(_state, _cfg)
-	_track_builder.place_car_shadow(_track, _state)
 	_camera.update_camera(_state, delta)
+	_track_builder.update_detail(_camera)
+	_sound.update(_state, _cfg, _track, _camera, delta, not ui_open and not _page_paused)
 	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)

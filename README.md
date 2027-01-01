@@ -38,33 +38,30 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - **Rally** (Tamiya XV-02 Pro, Tamiya TT-02 Rally) in `data/chassis_rally.json`: shaft-drive 4WD with long travel, block tires and seven rally bodies
   - Kits share a `base` preset and list only what differs. Wheelbase, width, spur and internal ratio are published figures where each kit's `notes` say so; centre of gravity, inertia and suspension figures are estimates, so expect similar kits to drive alike.
 - **Motors**: Silver Can / Torque-Tuned, 2200Kv Sensorless (Vintage Mini), 21.5T Blinky (TCS), 17.5T Blinky, and 25.5T Blinky (Formula 1). Touring and formula cars are re-geared to suit when you change motor.
-- **Body Shells & Paints**: 37 M-chassis bodies, from the Classic Mini (210 mm) through the Ford RS200, Honda CR-X and Mazda roadsters (225 mm) to the VW Golf GTI, Escort Mk.II and Porsche 911 (239 mm), plus a 1:10 touring hatch, 3 touring race shells, 7 scale GT bodies for USGT (`src/car/touring_bodies.gd`) and 3 formula cars (`src/car/formula_body.gd`). The setup sheet lists the bodies that fit the chassis, and picking one sets its wheelbase. 8 paints or any custom colour. Shapes are in real-car millimetres in `src/car/body_specs.gd` and `src/car/body_catalog.gd`; add a car by adding an entry to the catalog.
+- **Body Shells & Paints**: 17 M-chassis bodies, from the Classic Mini (210 mm) through the Ford RS200, Honda CR-X and Mazda roadster (225 mm) to the VW Golf GTI, Escort Mk.II, Karmann Ghia and Porsche 911 (239 mm), plus a 1:10 touring hatch, 2 touring race shells, 4 scale GT bodies for USGT, 7 rally bodies and 3 formula cars. The setup sheet lists the bodies that fit the chassis; picking one sets its wheelbase and, unless you chose your own, its paint. 11 paints, or any custom colour with its own trim colour. Shapes are in real-car millimetres in `src/car/body_specs.gd` and the catalogs beside it. `tools/car_bake` turns each into a mesh and textures in `src/car/baked`; the notes at the top of `bake.py` say how.
 - **9 Tracks & 4 Surfaces**:
   - **CARCAR Calgary (84×36 ft / 25.6×11 m indoor CRC black carpet)** inside the Calgary Horseshoe Club hall, with four layouts (A to D) traced from club photos. Parts the photos don't show are made up; each layout's `notes` in `data/carcar_layouts.json` say which.
   - **Flowing Carpet** (120×70 ft hall, about 98 m a lap) and **Flowing Asphalt** (about 270 m a lap, with kerbs to drive over and grass instead of walls). Their lines follow real RC tracks mapped in OpenStreetMap (© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright)); the notes in `data/circuits.json` say what was changed or guessed.
   - **Dirt Lot A, B and C** (24×18 m walled squares of open dirt, for the rally cars): A has three staggered walls, B has hairpins and C has linked S-bends, and each has a small jump. Picking one puts you in a rally car on **Loose Dirt**. The layouts in `data/rally_tracks.json` are made up, and so are the dirt's grip figures.
   - Switchable surfaces for the other tracks: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.
 - **Controls & Cameras**:
-  - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
-  - **Driver's Stand (Rostrum)** with auto-zoom tracking, **Chase Cam**, and **Overhead Cam**.
+  - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo (separate for a gamepad and a radio), Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
+  - Five views, stepped through with `Y`, `C` or the View button: **Stand** and **Stand close** from the driver's stand, zoomed so the car keeps its size anywhere on the track, **Stand wide** from the same place with a fixed, wider view, only your head turning, then **Chase** and **Overhead**. The last one is remembered.
+  - **Lap Records** in Pit Setup: the best clean lap for each car on each track, kept on the device, with the setup behind it. Laps with a reset, a marshal, a setup change or a cut across the grass don't count. Each game version (`config/version` in `project.godot`, to be raised along with `export_presets.cfg`) keeps its own times.
 
 ## Shortcuts & Controls
 - **Xbox / PlayStation / Bluetooth Gamepad (Windows & Android, plug-and-play):**
-  - `Left Stick`: Steering (supports Dual Rate, Expo & Trim in **Radio Cal**)
+  - `Left Stick`: Steering (Dual Rate, Expo & Trim in **Radio Cal**, each car's Steering Throw in **Pit Setup**)
   - `RT` (Right Trigger): Proportional Throttle
   - `LT` (Left Trigger): Proportional Brake (Race Mode: Forward / Brake only by default; optional Reverse toggle in Pit Setup)
-  - `X` (hold): Reverse, to back out when you get stuck
-  - `Y`: Cycle camera · `B`: Reset car to grid · `Start / Menu`: Pit Setup Sheet
+  - `X` (hold): Reverse, to back out when you get stuck. It brakes first if the car is rolling and works with the brake held; between it and the throttle, the last one pressed wins. **Radio Cal** can move it to another button, or swap the triggers
+  - `Y`: Next view · `B`: Reset car to grid · `Start / Menu`: Pit Setup Sheet
+  - In the menus: D-pad or left stick moves, `A` selects, `B` goes back, `LB` / `RB` jump between sections, left / right change a slider or option
 - **USB RC Transmitter:** Plug in your USB adapter, open **Radio Cal**, and map wheel & trigger endpoints.
-- **Keyboard:** `W/A/S/D` or Arrow Keys + `Space` · `X` (hold): Reverse · `Tab` / `Esc`: Pit Setup · `C`: Camera · `R`: Reset · `M`: Sound
+- **Keyboard:** `W/A/S/D` or Arrow Keys + `Space` · `X` (hold): Reverse · `Tab` / `Esc`: Pit Setup · `C`: Next view · `R`: Reset · `M`: Sound
 
-## Exporting to Android
-Not tested. The browser version is the usual way to play on a phone.
-
-1. In Godot: **Editor → Manage Export Templates → Download and Install**.
-2. Install **JDK 17** and **Android SDK Command-Line Tools** (or Android Studio), and set their paths in **Editor → Editor Settings → Export → Android**.
-3. Go to **Project → Export → Add → Android** (enable `arm64-v8a`), then click **Export Project** to build an `.apk` for your Android device.
-4. Connect your RC USB adapter via a USB-C OTG dongle (or use the on-screen controls).
+## The Android App
+The app is called MRC. `docs/android.md` says how to build it.
 
 ## Running in a Browser
 1. Install the Godot 4.3 export templates (`Editor > Manage Export Templates`).
@@ -76,7 +73,13 @@ On a phone or tablet, slide the left thumb to steer and the right thumb up for t
 ## Adding a CARCAR Layout
 Club layouts live in `data/carcar_layouts.json`. Copy an entry, give it a new id and name, and it appears in the Pit Setup sheet. Coordinates are metres from the carpet centre: `+x` is right and `+z` is toward you, as seen from the driver's stand.
 
-The carpet, pipes, walls and mural are textures in `assets/track`, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow). Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
+Most pictures in `assets/track` (carpet pile, pipes, walls, mural, pit gear) are our own, painted by `python3 tools/make_track_textures.py` (needs numpy and Pillow; add names to repaint only those). The carpets of the CARCAR layouts and the plain hall (`floor_carcar_*.png`: rubbered line, seams, dust, and the light with the shade along the walls) come from `python3 tools/bake_carpet.py <godot> carcar_a ...` (also needs scipy); run it again after changing a layout or its driving line.
+
+`ground.png`, `sky.png`, `trees.png`, `asphalt.png`, `kerb.png` and `floor.png` are made from CC0 scans and photos by [Poly Haven](https://polyhaven.com), listed with their authors in `assets/track/SOURCES.md`. `tools/render_trees.gd` and `tools/make_outdoor_photos.py` make them again from the downloads.
+
+The sounds in `assets/sound` are made by `tools/make_sounds.py`; the two backgrounds use CC0 recordings, listed in `assets/sound/SOURCES.md`. `src/audio/car_sound.gd` plays them from the car's real motor speed, throttle, tire slip and knocks. Car and surroundings have their own volume at the end of the Pit Setup sheet, where the telemetry details can also be switched on or off (off to begin with on phones).
+
+Outdoor surroundings are built in `src/track/outdoor_scene.gd` and pit tables in `src/track/pit_props.gd`; all of it is still scenery and cannot be hit. The menus and on-screen display take their colours from `src/ui/ui_theme.gd`. Hall lighting and contact shadows are worked out once when the track loads (`src/render/venue_mesh.gd`), so they cost nothing while driving.
 - `pipes`: straight white barriers. `curbs`: curved red/white barriers, smoothed through their points.
 - `tarps`: covered infield (visual only), outlined by points and/or curb names.
 - Leave no pipe end bare: finish it with a closed curb, and block off corners that lead nowhere, so cars don't get caught.
