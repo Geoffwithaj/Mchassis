@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Paints the venue textures in assets/track. Needs numpy and Pillow; rerun after changing anything here."""
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -33,12 +34,6 @@ def step(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def carpet():  # Needle-punch fibre; the game multiplies this by the surface colour, 0.5 being neutral
-    fibre = 0.6 * noise(512, 512, 0.6, 20) + 0.5 * noise(512, 512, 1.0, 12, stretch=(1.0, 3.0)) + 0.25 * noise(512, 512, 2.0, 3, 20)
-    lint = step(3.0, 4.2, noise(512, 512, 0.8, 30)) * 0.25
-    save("carpet", 0.5 + 0.105 * fibre + lint)
-
-
 def grime():  # Large-scale wear: dusty patches, scuffs and tire marks
     n = 0.03 * noise(512, 512, 2.6, 1, 60)
     img = Image.new("L", (1536, 1536), 0)
@@ -55,51 +50,192 @@ def grime():  # Large-scale wear: dusty patches, scuffs and tire marks
     save("grime", 0.5 + n + 0.16 * scuff * step(-0.6, 0.8, noise(512, 512, 1.5, 4)))
 
 
-def wall():  # Painted walls and boards: nearly even, a little scuffed
-    save("wall", 0.93 + 0.018 * noise(256, 256, 2.2, 1) - 0.10 * step(1.6, 3.0, noise(256, 256, 1.6, 4, stretch=(1.0, 0.5))))
+def wall():  # Rolled paint over plaster: a fine stipple, patches where it was touched up, runs and scuffs
+    n = 512
+    img = 0.915 + 0.012 * noise(n, n, 0.6, 60) + 0.022 * noise(n, n, 2.6, 1, 12) - 0.03 * step(0.6, 0.9, noise(n, n, 2.8, 1, 5))
+    img -= 0.05 * step(1.8, 3.2, noise(n, n, 1.4, 3, stretch=(0.25, 1.6))) + 0.10 * step(2.3, 3.4, noise(n, n, 1.7, 5, stretch=(1.0, 0.5)))
+    save("wall", img)
 
 
-def pipe():  # 1.5 m of white pipe with rubber marks and a joint
-    h, w = 64, 1024
-    base = mix([0.93, 0.93, 0.91], [0.80, 0.79, 0.75], step(-0.4, 2.2, noise(h, w, 1.8, 2, stretch=(1, 0.4))))
-    marks = step(1.4, 2.9, noise(h, w, 1.9, 4, stretch=(1.0, 2.5))) * 0.65
-    base = mix(base, [0.16, 0.16, 0.17], marks)
-    base[:, :5] *= 0.45
-    return base
+def pipe():  # 1.5 m of white plastic channel: clean on top, scuffed at the height of a car's bumper, a joint
+    h, w = 128, 2048
+    y = np.abs(np.arange(h) / (h - 1) * 2 - 1)[:, None]  # 1 at the floor, 0 on top
+    img = np.array([0.90, 0.90, 0.88]) * (1 + 0.018 * noise(h, w, 2.2, 1, stretch=(0.2, 1.0)))[..., None]
+    img = mix(img, [0.70, 0.685, 0.64], 0.55 * step(0.55, 1.0, y + 0.06 * noise(h, w, 2.0, 2, stretch=(0.3, 1.0))))  # Dust settles low down
+    img = mix(img, [0.30, 0.28, 0.26], 0.6 * step(0.88, 1.02, y))
+    big = 2  # Marks are drawn larger, then shrunk, so they stay soft
+    rub, cut = Image.new("L", (w * big, h * big), 0), Image.new("L", (w * big, h * big), 0)
+    a, b = ImageDraw.Draw(rub), ImageDraw.Draw(cut)
+    for _ in range(210):
+        side = rng.choice([-1, 1])
+        x, high = rng.uniform(0, w), h / 2 + side * h / 2 * np.clip(rng.normal(0.60, 0.13), 0.25, 0.9)
+        long, turn = rng.uniform(4, 60) ** 1.0, rng.normal(0, 0.10)
+        line = [((x + k * long) * big, (high + k * long * turn) * big) for k in (0, 1)]
+        if rng.random() < 0.42:  # Tire rubber and shell paint
+            a.line(line, fill=int(rng.uniform(70, 230)), width=int(rng.integers(3, 12)))
+        else:
+            b.line(line, fill=int(rng.uniform(80, 255)), width=int(rng.integers(1, 4)))
+    shrink = lambda im, r: np.asarray(im.filter(ImageFilter.GaussianBlur(r)).resize((w, h), Image.LANCZOS)) / 255.0
+    img = mix(img, [0.17, 0.17, 0.18], shrink(rub, 2.4) * 0.62 * step(-1.6, 0.6, noise(h, w, 0.8, 8)))
+    img = mix(img, [0.50, 0.49, 0.47], shrink(cut, 0.8) * 0.55)
+    img[:, :5] *= 0.30
+    img[:, 5:9] *= 1.05
+    return img
+
+
+def fibre():  # Needle-punched carpet pile close up: slopes in red and green, shade in blue. 0.30 m per tile
+    n = 512
+    tuft = 0.55 * noise(n, n, 0.2, 90, 230) + 0.55 * noise(n, n, 0.6, 30, 140, stretch=(1.0, 0.30)) + 0.40 * noise(n, n, 0.6, 30, 140, stretch=(0.35, 1.0)) + 0.12 * noise(n, n, 1.0, 5, 30)
+    gx = (np.roll(tuft, -1, 1) - np.roll(tuft, 1, 1)) * 0.5
+    gy = (np.roll(tuft, -1, 0) - np.roll(tuft, 1, 0)) * 0.5
+    s = np.hypot(gx, gy).std() * 6
+    save("fibre", np.dstack([0.5 + gx / s, 0.5 + gy / s, 0.5 * (1 + 0.17 * tuft)]))
+
+
+def props():  # Materials of the pit gear in eight strips, 1 m long each. See PitProps
+    h, w = 256, 1024
+    y, x = np.mgrid[0:h, 0:w] / np.array([h, w])[:, None, None]
+    grey = lambda v: np.repeat(np.asarray(v)[..., None], 3, 2)
+    out = []
+    # Fabric: weave, soft creases, a seam near the top and bottom, stitches
+    weave = 0.05 * np.sin(x * w * np.pi / 2.5) * np.sin(y * h * np.pi / 2.5)
+    v = 0.84 + weave + 0.045 * noise(h, w, 2.4, 2, 40) - 0.05 * step(0.8, 2.6, np.abs(noise(h, w, 2.8, 2, 14, stretch=(0.5, 1.0))))
+    for at in (0.13, 0.86):
+        v = v - 0.24 * np.exp(-((y - at) / 0.010) ** 2) + 0.07 * np.exp(-((y - at - 0.028) / 0.012) ** 2)
+        v = v + 0.14 * np.exp(-((y - at - 0.05) / 0.006) ** 2) * (np.sin(x * w * np.pi / 7) > 0)
+    out.append(grey(v))
+    # Moulded plastic: fine grain, two ribs, scuffs and rubbed spots
+    v = 0.88 + 0.022 * noise(h, w, 0.4, 60) + 0.025 * noise(h, w, 2.4, 1, 20)
+    for at in (0.36, 0.66):
+        v = v + 0.08 * np.exp(-((y - at) / 0.014) ** 2) - 0.17 * np.exp(-((y - at - 0.035) / 0.014) ** 2)
+    v = v - 0.10 * step(1.6, 3.0, noise(h, w, 1.6, 4, stretch=(1.0, 0.4))) + 0.07 * step(1.9, 3.2, noise(h, w, 0.9, 20, stretch=(1.4, 0.3)))
+    out.append(grey(v - 0.10 * step(0.80, 1.0, y)))
+    # Painted steel, chipped
+    v = 0.88 + 0.03 * noise(h, w, 1.8, 2)
+    out.append(mix(grey(v), [0.55, 0.50, 0.46], 0.7 * step(1.9, 2.5, noise(h, w, 1.3, 8))))
+    # Laminate: pale speckle, rings and scratches
+    v = 0.90 + 0.015 * noise(h, w, 0.2, 90) + 0.022 * noise(h, w, 2.6, 1, 12)
+    for _ in range(7):
+        cx, cy, r = rng.uniform(0.05, 0.95), rng.uniform(0.15, 0.85), rng.uniform(0.028, 0.045)
+        v = v - rng.uniform(0.03, 0.09) * np.exp(-((np.hypot(x - cx, (y - cy) * 0.76) - r) / 0.003) ** 2)
+    out.append(grey(v - 0.09 * step(2.0, 3.2, noise(h, w, 1.0, 10, stretch=(1.4, 0.25)))))
+    # Wood
+    ring = noise(h, w, 2.6, 1, 60, stretch=(6.0, 0.35))
+    v = 0.80 + 0.09 * np.sin(26 * y + 5 * ring) + 0.05 * noise(h, w, 1.0, 20, stretch=(1.0, 0.15))
+    out.append(grey(v))
+    # Rubber and road cones: dull, smeared, dirty low down
+    v = 0.87 + 0.03 * noise(h, w, 1.2, 8) - 0.13 * step(0.5, 2.6, noise(h, w, 2.0, 2, 60, stretch=(1.0, 0.5)))
+    out.append(grey(v) * mix(np.ones((h, w, 3)), np.array([0.62, 0.60, 0.60]), 0.8 * step(0.62, 1.0, y + 0.06 * noise(h, w, 1.8, 3))))
+    # Printed: two screens, a keyboard, a charger display, a parts drawer
+    art = Image.new("RGB", (w, h), (20, 22, 26))
+    d = ImageDraw.Draw(art)
+    d.rectangle([0, 0, 188, h], fill=(16, 26, 44))  # Lap times
+    d.rectangle([0, 0, 188, 30], fill=(30, 80, 150))
+    for r in range(8):
+        d.rectangle([12, 48 + r * 24, 26, 60 + r * 24], fill=(255, 140, 40))
+        d.rectangle([38, 48 + r * 24, 38 + int(rng.uniform(40, 80)), 58 + r * 24], fill=(190, 205, 220))
+        d.rectangle([140, 48 + r * 24, 176, 58 + r * 24], fill=(120, 200, 150))
+    d.rectangle([190, 0, 378, h], fill=(226, 230, 234))  # A setup program
+    d.rectangle([190, 0, 378, 26], fill=(60, 66, 76))
+    d.rectangle([200, 40, 250, 240], fill=(196, 204, 214))
+    d.rectangle([262, 40, 368, 140], fill=(250, 250, 250))
+    pts = [(264 + k * 3, int(96 - 34 * np.sin(k * 0.23) * np.exp(-k * 0.03))) for k in range(35)]
+    d.line(pts, fill=(30, 110, 200), width=4)
+    for r in range(4):
+        d.rectangle([262, 156 + r * 22, 368 - r * 14, 166 + r * 22], fill=(150, 160, 172))
+    d.rectangle([380, 0, 766, h], fill=(70, 72, 78))
+    for r in range(5):
+        for c in range(14):
+            d.rectangle([392 + c * 26, 14 + r * 28, 413 + c * 26, 36 + r * 28], fill=(26, 27, 30))
+    d.rectangle([510, 172, 640, 246], fill=(88, 90, 96))
+    d.rectangle([768, 0, 888, h], fill=(70, 150, 190))
+    for r in range(3):
+        d.rectangle([782, 26 + r * 74, 782 + (90, 60, 76)[r], 66 + r * 74], fill=(14, 40, 60))
+    d.rectangle([892, 0, w, h], fill=(128, 146, 158))
+    d.rectangle([892, 0, w, 34], fill=(176, 192, 202))
+    d.rectangle([930, 60, 986, 104], fill=(70, 80, 88))
+    for _ in range(90):  # Small parts behind clear plastic
+        cx, cy = rng.integers(900, 1014), rng.integers(140, 244)
+        g = int(rng.uniform(50, 230))
+        d.ellipse([cx, cy, cx + 10, cy + 10], fill=(g, g, int(g * 0.9)))
+    out.append(np.asarray(art) / 255.0)
+    out.append(grey(np.full((h, w), 0.93) + 0.008 * noise(h, w, 2.0, 2)))
+    save("props", np.vstack(out))
+
+
+def boards():  # Brown wood panelling, 2.4 m per tile, with a rail on top and a scuffed skirting
+    h, w = 512, 1024
+    y, x = np.mgrid[0:h, 0:w] / np.array([h, w])[:, None, None]
+    plank = np.floor(x * 16).astype(int)
+    tint = rng.uniform(0.86, 1.10, 16)[plank]
+    shift = rng.uniform(0, 1, 16)[plank]
+    knot = noise(h, w, 2.4, 1, 60, stretch=(0.35, 6.0))
+    grain = 0.5 + 0.5 * np.sin(60 * (x * 16 % 1) + 7 * knot + 9 * shift + 5 * y)
+    img = mix([0.42, 0.29, 0.19], [0.60, 0.44, 0.30], 0.6 * grain + 0.25 * step(-1.5, 1.5, noise(h, w, 1.0, 20, stretch=(0.15, 1.0)))) * tint[..., None]
+    edge = np.minimum(x * 16 % 1, 1 - x * 16 % 1)
+    img *= (0.35 + 0.65 * step(0.0, 0.05, edge))[..., None]
+    img *= (1 + 0.12 * np.exp(-((edge - 0.07) / 0.02) ** 2))[..., None]
+    img[y > 0.905] = np.array([0.24, 0.20, 0.17])
+    img *= (1 - 0.35 * np.exp(-((y - 0.90) / 0.008) ** 2))[..., None]
+    img = mix(img, [0.68, 0.62, 0.54], 0.25 * step(1.7, 3.0, noise(h, w, 1.5, 6, stretch=(1.0, 0.4))) * step(0.4, 0.9, y))
+    save("boards", img)
 
 
 def pipes():
     white = pipe()
     save("pipe", white)
-    x = np.arange(1024) / 1024 * 8  # Four red and four white blocks per tile
-    red = ((x % 2) < 1).astype(float)[None, :].repeat(64, 0)
-    white[:, :5] /= 0.45
-    save("curb", mix(white, [0.80, 0.09, 0.09], red * (0.93 - 0.35 * step(1.4, 2.4, noise(64, 1024, 1.4, 6)))))
+    x = np.arange(2048) / 2048 * 8  # Four red and four white blocks per tile
+    red = ((x % 2) < 1).astype(float)[None, :].repeat(128, 0)
+    white[:, :5] /= 0.30
+    white[:, 5:9] /= 1.06
+    dark = white.mean(2, keepdims=True) / 0.88
+    plastic = np.where(red[..., None] > 0.5, np.array([0.70, 0.075, 0.07]) * dark ** 0.8 + 0.03 * (1 - dark), white)
+    plastic = plastic * (1 + 0.05 * rng.uniform(-1, 1, 8)[(x.astype(int)) % 8])[None, :, None]  # No two blocks have aged alike
+    joint = np.minimum(x % 1, 1 - x % 1)
+    plastic *= (0.42 + 0.58 * step(0.004, 0.022, joint))[None, :, None]
+    save("curb", plastic)
 
 
-def tarp():  # Creased plastic sheet, lit from above
-    height = 0.8 * noise(512, 512, 3.2, 1, 9)
-    for _ in range(4):  # Folds running different ways
-        way = rng.uniform(0.45, 1.0, 2)
-        height -= 0.5 * np.abs(noise(512, 512, 3.8, 2, 14, stretch=tuple(way))) ** 0.8
-    gy = np.roll(height, -1, 0) - np.roll(height, 1, 0)
-    gx = np.roll(height, -1, 1) - np.roll(height, 1, 1)
-    slope = gx * 0.8 + gy * 0.6
-    slope /= slope.std()
-    img = np.array([0.10, 0.60, 0.70]) * (1 + 0.10 * slope)[..., None]
-    save("tarp", mix(img, [0.80, 0.95, 0.98], step(1.8, 4.0, slope) * 0.5))
+def muddy():  # The same pipes after a few meetings on dirt: caked at the foot, splashed above that
+    h, w = 128, 2048
+    y = np.abs(np.arange(h) / (h - 1) * 2 - 1)[:, None]
+    clean = Image.open(os.path.join(OUT, "pipe.png")), Image.open(os.path.join(OUT, "curb.png"))
+    for name, picture in zip(("pipe_dirt", "curb_dirt"), clean):
+        img = np.asarray(picture.convert("RGB")) / 255.0
+        big = 2
+        spots = Image.new("L", (w * big, h * big), 0)
+        d = ImageDraw.Draw(spots)
+        for _ in range(1500):
+            high = min(rng.exponential(0.30), 0.98)
+            x, at = rng.uniform(0, w) * big, (h / 2 + rng.choice([-1, 1]) * h / 2 * (1 - high)) * big
+            r = rng.uniform(0.8, 3.4) * big * (1.25 - high)
+            for wrap in (-w * big, 0, w * big):
+                d.ellipse((x + wrap - r * 1.3, at - r, x + wrap + r * 1.3, at + r), fill=int(rng.uniform(110, 235)))
+        spots = np.asarray(spots.filter(ImageFilter.GaussianBlur(1.0)).resize((w, h), Image.LANCZOS)) / 255.0
+        rough = noise(h, w, 1.5, 3, stretch=(0.5, 1.0))
+        film = 0.55 * step(0.25, 0.95, y + 0.12 * rough)
+        caked = 0.92 * step(0.66, 0.84, y + 0.09 * noise(h, w, 1.7, 5, stretch=(0.4, 1.0)))
+        soil = np.array([0.47, 0.365, 0.265]) * (1 + 0.10 * rough)[..., None]
+        img = mix(img, soil * 1.18, film)
+        img = mix(img, soil * 0.92, np.maximum(caked, spots * step(1.0, 0.1, 1 - y)))
+        save(name, img)
 
 
-def floor():  # Hall concrete with the club's worn green paint, 8 m per tile
-    n = 512
-    img = np.array([0.62, 0.62, 0.59]) * (1 + 0.05 * noise(n, n, 2.0, 1))[..., None]
+def tarp():  # Woven plastic sheet, creased from being folded: slopes in red and green, shade in blue. 2.6 m per tile
+    n = 1024
     y, x = np.mgrid[0:n, 0:n] / n
-    lane = step(0.10, 0.11, y) * (1 - step(0.24, 0.25, y)) + step(0.60, 0.61, x) * (1 - step(0.70, 0.71, x))
-    worn = step(-0.9, 0.5, noise(n, n, 1.6, 3))
-    img = mix(img, [0.20, 0.42, 0.34], np.clip(lane, 0, 1) * worn * 0.85)
-    seam = (np.minimum(x % 0.5, 0.5 - x % 0.5) < 0.0018) | (np.minimum(y % 0.5, 0.5 - y % 0.5) < 0.0018)
-    img[seam] *= 0.6
-    save("floor", img)
+    height = 0.007 * noise(n, n, 4.0, 1, 5)
+    for _ in range(3):  # Soft wrinkles running different ways
+        height -= 0.0022 * np.abs(noise(n, n, 4.0, 1, 9, stretch=tuple(rng.uniform(0.35, 1.0, 2)))) ** 0.8
+    for k in range(4):  # The square folds it was packed in
+        for c in (x, y):
+            d = np.abs((c - k / 4 + 0.5) % 1 - 0.5)
+            height += rng.choice([-1, 1]) * 0.0040 * np.exp(-d / 0.014)
+    gy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * n / 5.2
+    gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * n / 5.2
+    weave = 0.02 * np.sign(np.sin(x * n * np.pi / 4) * np.sin(y * n * np.pi / 4))
+    shade = 0.5 * (1 + weave + 0.05 * noise(n, n, 2.2, 2) - 0.16 * step(1.4, 2.8, noise(n, n, 1.8, 4)))
+    save("tarp", np.dstack([0.5 + gx / 1.6, 0.5 + gy / 1.6, shade]))
 
 
 def ceiling():
@@ -241,5 +377,11 @@ def signs():  # Left: shields and horseshoe painted on the wall. Right: timing s
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for make in (carpet, grime, wall, pipes, tarp, floor, ceiling, windows, mural, flags, signs):
-        make()
+    chosen = sys.argv[1:]  # Names to paint; all of them without any
+    for make in (grime, wall, pipes, tarp, ceiling, windows, mural, flags, signs):
+        if not chosen or make.__name__ in chosen:
+            make()
+    for seed, make in ((103, fibre), (104, boards), (105, props), (106, muddy)):  # Each with its own numbers, so one can be repainted alone
+        rng = np.random.default_rng(seed)
+        if not chosen or make.__name__ in chosen:
+            make()

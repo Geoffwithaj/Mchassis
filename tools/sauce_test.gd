@@ -1,7 +1,7 @@
 extends SceneTree
 ## How a car behaves with sauce on part of the front tires' width. One line per width.
 ##   godot --headless --path . -s tools/sauce_test.gd -- vintage_mini m05 0.5 0,0.25,0.5,0.75,1
-## Arguments: class, chassis, sauce, widths, and "tuckfull" to leave the sidewall effect as if the whole width were sauced.
+## Arguments: class, chassis, sauce, widths, "rear=0.5" for the rear width, and "tuckfull" to leave the sidewall effect as if the whole width were sauced.
 ## Lap times come from tools/pace_test.gd with width=0.5.
 
 const DT := 0.01
@@ -30,6 +30,8 @@ func _car(a: PackedStringArray, sauce: float, width: float) -> ChassisConfig:
 	c.apply_chassis_preset(a[1])
 	c.tire_sauce = sauce
 	c.sauce_front_width = width
+	for x in a:
+		if x.begins_with("rear="): c.sauce_rear_width = float(x.trim_prefix("rear="))
 	return c
 
 

@@ -9,6 +9,7 @@ var last_lap_time: float = 0.0
 var best_lap_time: float = 0.0
 var lap_count: int = 0
 var timer_active: bool = false
+var clean: bool = true # False once the lap has had help, so it can't be a record
 
 var _next_sector_idx: int = 1
 var _prev_pos_2d: Vector2 = Vector2.ZERO
@@ -21,13 +22,14 @@ func reset(start_pos: Vector3) -> void:
 	best_lap_time = 0.0
 	lap_count = 0
 	timer_active = false
+	clean = true
 	_next_sector_idx = 1
 	_prev_pos_2d = Vector2(start_pos.x, start_pos.z)
 	_has_prev = true
 
 
 func update(pos: Vector3, track: TrackData, dt: float) -> Dictionary:
-	var event := {"lap_completed": false, "new_best": false, "lap_time": 0.0}
+	var event := {"lap_completed": false, "new_best": false, "lap_time": 0.0, "clean": false}
 	if track == null or track.timing_gates.is_empty():
 		return event
 
@@ -39,6 +41,8 @@ func update(pos: Vector3, track: TrackData, dt: float) -> Dictionary:
 
 	if timer_active:
 		current_lap_time += dt
+		if clean and track.is_off_track(cur_2d): # Cutting a corner
+			clean = false
 
 	var num_gates: int = track.timing_gates.size()
 
@@ -53,6 +57,7 @@ func update(pos: Vector3, track: TrackData, dt: float) -> Dictionary:
 	if _crossed_gate(_prev_pos_2d, cur_2d, sf["a"], sf["b"], sf["forward"]):
 		if not timer_active:
 			timer_active = true
+			clean = true
 			current_lap_time = 0.0
 			_next_sector_idx = 1
 		elif _next_sector_idx >= num_gates and current_lap_time > 2.5:
@@ -61,6 +66,8 @@ func update(pos: Vector3, track: TrackData, dt: float) -> Dictionary:
 			lap_count += 1
 			event["lap_completed"] = true
 			event["lap_time"] = last_lap_time
+			event["clean"] = clean
+			clean = true
 			if best_lap_time <= 0.0 or last_lap_time < best_lap_time:
 				best_lap_time = last_lap_time
 				event["new_best"] = true

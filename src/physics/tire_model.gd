@@ -17,6 +17,15 @@ const REF_CORNER_LOAD := 3.2   # Nominal static corner load ~3.2 N (1.3 kg * 9.8
 # Where the load sits across the tire, for sauce on part of its width. Estimates, not measured. See docs/sauce-width.md
 const EDGE_LOAD_PER_G := 0.40       # Shift toward the edge on the outside of the turn, per unit of side force over load
 const EDGE_LOAD_PER_DEG := 0.15     # Shift toward the outer edge per degree of positive camber
+const EDGE_FOLD_MOST_DEG := 3.0      # Leaning further folds it no more
+# Glue on the outer sidewall: none, part way, just short of the tread (the usual one), to the edge. Even steps
+const GLUE_BITE: Array[float] = [1.0, 0.71, 0.42, 0.13]
+const GLUE_SHARP: Array[float] = [1.0, 0.94, 0.88, 0.82]
+const GLUE_GRIP: Array[float] = [1.0, 0.97, 0.94, 0.91]
+# How much one step of insert changes a tire. Judgements, not measured
+const INSERT_FOLD := 0.06
+const INSERT_SHARP := 0.02
+const INSERT_GRIP := 0.01
 const EDGE_BAND := 0.25             # Outermost share of the width that digs in when the sidewall tucks under
 
 ## The tuck-under effect follows the grip of the edge that digs in, so a dry edge digs in less. False = only the grip changes
@@ -40,6 +49,7 @@ var _kappa_ref: float
 var _tan_alpha_ref: float
 var _lat_scale: float
 var _jacking_gain: float
+var _edge_fold: float = 0.0
 var _part_sauced: bool = false
 var _sauce_width: float
 var _sauce_gain: float
@@ -54,7 +64,7 @@ var _loose_shape: float
 var _plow: float
 
 
-func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: float, is_front: bool, sidewall_glued: bool, sauce_grip: float, sauce_width: float = 1.0) -> void:
+func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: float, is_front: bool, glue: float, sauce_grip: float, sauce_width: float = 1.0, insert: float = 1.0) -> void:
 	_radius = tire_radius
 	_mu = float(surface_data.get("mu_base", 1.25)) * float(tire_data.get("grip_multiplier", 1.0)) * sauce_grip
 	_sauce_width = clamp(sauce_width, 0.0, 1.0)
@@ -67,6 +77,8 @@ func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: flo
 		_sauce_gain = sauce_grip - 1.0
 		_dry_mu = _mu / sauce_grip
 		_edge_sauce_out = clamp((_sauce_width - (1.0 - EDGE_BAND)) / EDGE_BAND, 0.0, 1.0)
+		if not is_front: # Unglued rears fold over more of their width, so the edge dries out gradually
+			_edge_sauce_out = _sauce_width * _sauce_width
 		_edge_sauce_in = clamp(_sauce_width / EDGE_BAND, 0.0, 1.0)
 	_b = float(tire_data.get("pacejka_b", 1.35)) * float(surface_data.get("cornering_stiffness_scale", 1.0))
 	_c = float(tire_data.get("pacejka_c", 1.48))
@@ -78,10 +90,17 @@ func configure(tire_data: Dictionary, surface_data: Dictionary, tire_radius: flo
 	# Front sidewall CA glue rounds off the initial carpet bite spike and prevents sidewall tuck-under
 	var sidewall_bite: float = float(tire_data.get("sidewall_bite_factor", 1.0))
 	_lat_scale = 1.0
-	if sidewall_glued and is_front:
-		sidewall_bite *= 0.42
-		_b *= 0.88
-		_lat_scale = 0.94
+	if glue > 0.0 and is_front:
+		var step: int = clampi(roundi(glue), 0, 3)
+		sidewall_bite *= GLUE_BITE[step]
+		_b *= GLUE_SHARP[step]
+		_lat_scale = GLUE_GRIP[step]
+	var firmer: float = insert - 1.0 # Insert: 0 soft, 1 medium, 2 hard
+	sidewall_bite *= 1.0 - INSERT_FOLD * firmer
+	_b *= 1.0 + INSERT_SHARP * firmer
+	_mu *= 1.0 - INSERT_GRIP * firmer
+	_dry_mu *= 1.0 - INSERT_GRIP * firmer
+	_edge_fold = float(tire_data.get("edge_fold", 0.0))
 	_jacking_gain = 0.072 * sidewall_bite * float(surface_data.get("traction_roll_bite", 1.0)) * (1.25 if is_front else 0.70)
 
 
@@ -172,6 +191,8 @@ func compute_forces(fz: float, v_long: float, v_lat: float, wheel_omega: float, 
 		lat_g_local *= (1.0 + _sauce_gain * edge) / sauce_mu
 	var tuck_onset: float = max(0.0, lat_g_local - 1.04)
 	sidewall_jacking = sign(fy) * tuck_onset * fz * _jacking_gain
+	if _edge_fold > 0.0 and (fy > 0.0) == is_left: # The outside tire folds further the more it leans on its outer edge
+		sidewall_jacking *= 1.0 + _edge_fold * clamp(camber_deg, 0.0, EDGE_FOLD_MOST_DEG)
 
 	_damp_standstill(fz, v_long, v_lat, v_wheel)
 

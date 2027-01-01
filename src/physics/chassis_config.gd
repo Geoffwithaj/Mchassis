@@ -89,6 +89,7 @@ var pinion_options: Array = [16, 18, 20, 22, 24]
 var internal_gear_numerator: float = 115.56
 var body_color: Color = Color(0.90, 0.20, 0.18)
 var body_color_id: String = "rally_red"
+var body_trim_color: String = "" # "#rrggbb", only with a custom body colour. "" picks one that stands out
 var body_style: String = "vw_golf"
 
 # Tunable geometry & mass (setup sheet)
@@ -124,6 +125,7 @@ var toe_rear_deg: float = 2.5         # positive = toe-in
 var swaybar_front: float = 0.45       # 0.0 (none) to 1.0 (stiff)
 var swaybar_rear: float = 0.30
 var max_steer_deg: float = 30.0
+var steering_throw: float = 1.0       # Share of max_steer_deg that full steering gives
 var ackermann: float = 0.40
 var camber_gain_deg_per_mm: float = 0.28
 
@@ -141,9 +143,16 @@ var esc_reverse_enabled: bool = false # False = true RC Race Mode (Forward / Bra
 var servo_speed_s60: float = 0.08     # seconds per 60 degrees
 
 # Tire options
-var front_sidewall_glue: bool = true # CA glue on front outer sidewall (reduces carpet traction roll)
+## How far up the outside of the front sidewalls the glue reaches: 0 none, 1 part way, 2 just short of the tread, 3 to the edge
+var front_glue: float = 2.0
+var front_sidewall_glue: bool:
+	get: return front_glue > 0.0
+	set(on): front_glue = (front_glue if front_glue > 0.0 else 2.0) if on else 0.0
+var front_insert: float = 1.0 # 0 soft, 1 medium, 2 hard
+var rear_insert: float = 1.0
 var tire_sauce: float = 0.5  # 0 = none / not working, 1 = working well
-var sauce_front_width: float = 1.0 # Share of the front tires sauced, from the inside edge. Rears are always full width
+var sauce_front_width: float = 1.0 # Share of the front tires sauced, from the inside edge
+var sauce_rear_width: float = 1.0  # The same for the rear tires
 
 # Cached active dictionaries
 var motor_data: Dictionary = {}
@@ -266,7 +275,11 @@ func get_legal_bodies() -> Array:
 
 
 ## Fits a body, setting the wheelbase it is made for (or the nearest the chassis has).
+## Paint changes with it, unless the driver has picked their own.
 func apply_body(id: String) -> void:
+	var usual: Dictionary = BodyBuilder.USUAL_PAINT
+	if body_color_id in [usual.get(body_style, ""), str(chassis_catalog.get(chassis_id, {}).get("body_color_id", ""))]:
+		body_color_id = usual.get(BodyBuilder.resolve_body(id), body_color_id)
 	body_style = BodyBuilder.resolve_body(id)
 	if is_formula: # Formula bodies are trimmed to suit any wheelbase
 		return
@@ -363,14 +376,19 @@ func apply_chassis_preset(id: String) -> void:
 	front_diff_spool = bool(d.get("default_front_diff_spool", false))
 	diff_preload_nm = float(d.get("default_diff_preload_nm", 0.02))
 	max_steer_deg = float(d.get("max_steer_deg", 28.0))
+	steering_throw = float(d.get("steering_throw", 1.0))
 	ackermann = float(d.get("ackermann", 0.38))
 	camber_gain_deg_per_mm = float(d.get("camber_gain_deg_per_mm", 0.25))
-	front_sidewall_glue = true
+	front_glue = 2.0
+	front_insert = 1.0
+	rear_insert = 1.0
 	sauce_front_width = float(d.get("default_sauce_front_width", 1.0))
+	sauce_rear_width = 1.0
 
 	var col: Array = d.get("body_color", [0.85, 0.2, 0.2])
 	body_color = Color(float(col[0]), float(col[1]), float(col[2]))
 	body_color_id = str(d.get("body_color_id", "rally_red"))
+	body_trim_color = ""
 	body_style = str(d.get("body_style", "vw_golf"))
 
 	var def_tire: String = str(d.get("default_tire_preset", "tamiya_60d_sgrip"))
@@ -477,6 +495,10 @@ func get_wheelbase_m() -> float:
 	return wheelbase_mm * 0.001
 
 
+func get_steer_lock_deg() -> float:
+	return max_steer_deg * steering_throw
+
+
 func get_track_width_m() -> float:
 	return track_width_mm * 0.001
 
@@ -533,6 +555,11 @@ func get_cg_height_m() -> float:
 ## Carpet tires are sauced and have glued front sidewalls; tires marked "no_prep" have neither.
 func uses_tire_prep() -> bool:
 	return not front_tire_data.get("no_prep", false)
+
+
+## Inserts are a choice for the Mini tires only; the others keep the medium they were tuned with
+func has_inserts(is_front: bool) -> bool:
+	return uses_tire_prep() and (front_tire_data if is_front else rear_tire_data).has("edge_fold")
 
 
 func get_sauce_grip() -> float:
@@ -654,11 +681,17 @@ func to_setup_dict() -> Dictionary:
 		"esc_brake_strength": esc_brake_strength,
 		"esc_reverse_enabled": esc_reverse_enabled,
 		"servo_speed_s60": servo_speed_s60,
+		"steering_throw": steering_throw,
 		"front_sidewall_glue": front_sidewall_glue,
+		"front_glue": front_glue,
+		"front_insert": front_insert,
+		"rear_insert": rear_insert,
 		"tire_sauce": tire_sauce,
 		"sauce_front_width": sauce_front_width,
+		"sauce_rear_width": sauce_rear_width,
 		"body_style": body_style,
-		"body_color_id": body_color_id
+		"body_color_id": body_color_id,
+		"body_trim_color": body_trim_color
 	}
 
 
@@ -729,9 +762,25 @@ func from_setup_dict(d: Dictionary) -> void:
 	esc_brake_strength = float(d.get("esc_brake_strength", esc_brake_strength))
 	esc_reverse_enabled = bool(d.get("esc_reverse_enabled", esc_reverse_enabled))
 	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
+	steering_throw = clamp(float(d.get("steering_throw", 1.0)), 0.5, 1.0) # Full throw in setups saved before it could be changed
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
+	if d.has("front_glue"):
+		front_glue = clamp(float(d["front_glue"]), 0.0, 3.0)
+	front_insert = clamp(float(d.get("front_insert", front_insert)), 0.0, 2.0)
+	rear_insert = clamp(float(d.get("rear_insert", rear_insert)), 0.0, 2.0)
 	tire_sauce = clamp(float(d.get("tire_sauce", tire_sauce)), 0.0, 1.0)
 	sauce_front_width = clamp(float(d.get("sauce_front_width", sauce_front_width)), 0.0, 1.0) # Older setups: the car's default
-	body_style = BodyBuilder.resolve_body(str(d.get("body_style", body_style)))
+	sauce_rear_width = clamp(float(d.get("sauce_rear_width", sauce_rear_width)), 0.0, 1.0)
 	body_color_id = str(d.get("body_color_id", body_color_id))
+	body_trim_color = str(d.get("body_trim_color", ""))
+	var saved_body: String = str(d.get("body_style", body_style))
+	saved_body = BodyBuilder.BODY_ALIASES.get(saved_body, saved_body)
+	if BodySpecs.has(saved_body):
+		body_style = saved_body
+	elif not is_formula and absf(BodySpecs.get_fit_mm(body_style) - wheelbase_mm) > 1.0:
+		# The body has since been removed. The chassis's usual one doesn't suit this wheelbase, so fit one that does
+		for id in get_legal_bodies():
+			if absf(BodySpecs.get_fit_mm(id) - wheelbase_mm) < 1.0:
+				body_style = id
+				break
 	_enforce_class()

@@ -45,7 +45,7 @@ var front_load_pct: float = 59.0
 var diff_delta_rpm: float = 0.0
 var roll_deg: float = 0.0
 var pitch_deg: float = 0.0
-var traction_roll_warning: float = 0.0   # 0..1 (1 = inside wheel lifted)
+var is_tipping: bool = false             # Cornering on the outside wheels alone
 var is_flipped: bool = false
 var flipped_timer: float = 0.0
 var wall_contact: bool = false
@@ -80,7 +80,7 @@ func reset(spawn_pos: Vector3, spawn_yaw_rad: float, cg_height_m: float) -> void
 	diff_delta_rpm = 0.0
 	roll_deg = 0.0
 	pitch_deg = 0.0
-	traction_roll_warning = 0.0
+	is_tipping = false
 	is_flipped = false
 	flipped_timer = 0.0
 	wall_contact = false

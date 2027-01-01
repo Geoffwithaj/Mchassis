@@ -37,7 +37,7 @@
     "bump_amplitude_mm": 0.45,
     "surface_color": [0.22, 0.23, 0.24],
     "stripe_color": [0.95, 0.82, 0.20],
-    "infield_color": [0.20, 0.34, 0.18],
+    "infield_color": [0.365, 0.415, 0.195],
     "roughness": 0.88,
     "notes": "Lower-grip outdoor tarmac with slight surface undulations. Rewards heavy front diff oil, throttle finesse, and softer springs."
   },
@@ -53,9 +53,9 @@
     },
     "rolling_resistance": 0.045,
     "bump_amplitude_mm": 0.4,
-    "surface_color": [0.50, 0.37, 0.25],
+    "surface_color": [0.47, 0.375, 0.275],
     "stripe_color": [0.90, 0.88, 0.82],
-    "infield_color": [0.24, 0.33, 0.15],
+    "infield_color": [0.365, 0.415, 0.195],
     "roughness": 1.0,
     "notes": "Hard-packed dirt with a loose top. Every number is an estimate. Grip rises with slip and levels off instead of peaking, so the cars slide a long way before letting go. Tires use their loose_grip here, not grip_multiplier, and sauce does nothing."
   }
