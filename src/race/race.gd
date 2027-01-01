@@ -2,7 +2,7 @@ class_name Race
 extends RefCounted
 
 ## A race by the clock: grid, countdown, positions and results. As at a club, when the time is up every car finishes the lap
-## it is on. Most laps wins, then the shortest time. The player starts last.
+## it is on. Most laps wins, then the shortest time.
 
 enum Stage { COUNTDOWN, RUNNING, OVER }
 
@@ -11,7 +11,6 @@ const ROW := 0.6                # Between cars on the grid (m)
 const ASIDE := 0.17             # Left and right of the line (m)
 const LAST_LAPS := 2.5          # Waits this many of the leader's average laps for the rest to finish, at most
 const CLEARLY := 0.12            # A place changes hands once the car behind is this far in front (m), so it doesn't flicker side by side
-const COLORS: Array[String] = ["rally_red", "tamiya_blue", "fluoro_yellow", "champ_white", "racing_green", "tangerine", "purple"]
 const NAMES := {"rally_red": "Red", "tamiya_blue": "Blue", "fluoro_yellow": "Yellow", "champ_white": "White", "racing_green": "Green", "tangerine": "Orange", "purple": "Purple"}
 
 var field := RaceField.new()
@@ -28,44 +27,60 @@ var _line: RaceLine
 var _start_at: int              # Point of the line at the finish line
 
 
-## setup is the player's car. low and high are the skills of the slowest and the best of the others.
-func _init(track: TrackData, setup: ChassisConfig, count: int, minutes: float, low: float, high: float, seed: int = 0) -> void:
+## "grid" has one entrant for each car, from the front: name, cfg, skill and number (see RaceCar). One of them is the player,
+## with RaceCar.NO_DRIVER as the skill.
+func _init(track: TrackData, grid: Array, minutes: float, seed: int = 0) -> void:
 	length = minutes * 60.0
 	_line = RaceLine.for_track(track.track_id)
 	var gate: Dictionary = track.timing_gates[0]
 	_start_at = _line.find((gate["a"] + gate["b"]) * 0.5, 0, true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var cars: Array = setup.get_class_rules()["chassis"]
-	var colors: Array = _pick_colors(setup)
-	for k in range(count - 1): # The best in front
-		var skill: float = lerpf(high, low, float(k) / maxi(count - 2, 1) if count > 2 else 0.5)
-		var cfg := ChassisConfig.new()
-		cfg.load_catalogs()
-		cfg.apply_class(setup.class_id)
-		cfg.apply_chassis_preset(cars[(cars.find(setup.chassis_id) + k + 1) % cars.size()])
-		cfg.apply_surface_preset(setup.surface_id)
-		var bodies: Array = cfg.get_legal_bodies()
-		if not bodies.is_empty() and not cfg.is_formula:
-			bodies = bodies.filter(func(b): return absf(BodySpecs.get_fit_mm(b) - cfg.wheelbase_mm) < 1.0) # The wheelbase changes how a car drives
-			if not bodies.is_empty():
-				cfg.apply_body(bodies[rng.randi() % bodies.size()])
-		cfg.body_color_id = colors[k % colors.size()]
-		cfg.body_trim_color = ""
-		var car := RaceCar.new(track, cfg, skill, rng.randi() % 10000)
-		car.reaction = rng.randf_range(0.02, 0.09) + 0.07 * (1.0 - skill) # The countdown tells them when, as it does the player
-		_enter(car, NAMES[cfg.body_color_id])
-	player = RaceCar.new(track, setup, RaceCar.NO_DRIVER)
-	_enter(player, "You")
-	for k in range(count):
-		field.cars[k].place(ROW * k, ASIDE if k % 2 == 0 else -ASIDE)
+	for k in range(grid.size()):
+		var e: Dictionary = grid[k]
+		var car := RaceCar.new(track, e["cfg"], e["skill"], e["number"])
+		if e["skill"] == RaceCar.NO_DRIVER:
+			player = car
+		else: # The countdown tells them when, as it does the player
+			car.reaction = rng.randf_range(0.02, 0.09) + 0.07 * (1.0 - e["skill"])
+		field.cars.append(car)
+		entries.append({"car": car, "name": e["name"], "done": false, "laps": 0, "best": 0.0, "time": 0.0, "distance": 0.0})
+		car.place(ROW * k, ASIDE if k % 2 == 0 else -ASIDE)
 		_measure(entries[k])
 	order = entries.duplicate()
 
 
-func _enter(car: RaceCar, name: String) -> void:
-	field.cars.append(car)
-	entries.append({"car": car, "name": name, "done": false, "laps": 0, "best": 0.0, "time": 0.0, "distance": 0.0})
+## The grid of a single race. setup is the player's car. low and high are the skills of the slowest and the best of the others.
+## The best start in front, and the player last.
+static func make_grid(setup: ChassisConfig, count: int, low: float, high: float, seed: int = 0) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var grid: Array = []
+	var colors: Array = pick_colors(setup, NAMES.keys())
+	for k in range(count - 1):
+		var skill: float = lerpf(high, low, float(k) / maxi(count - 2, 1) if count > 2 else 0.5)
+		var cfg: ChassisConfig = make_rival(setup, k, colors[k % colors.size()], rng)
+		grid.append({"name": NAMES[cfg.body_color_id], "cfg": cfg, "skill": skill, "number": rng.randi() % 10000})
+	grid.append({"name": "You", "cfg": setup, "skill": RaceCar.NO_DRIVER, "number": 0})
+	return grid
+
+
+## The nth other car in a race against "setup": one of its class, going round the chassis there are, as it comes from the kit.
+static func make_rival(setup: ChassisConfig, nth: int, color: String, rng: RandomNumberGenerator) -> ChassisConfig:
+	var cars: Array = setup.get_class_rules()["chassis"]
+	var cfg := ChassisConfig.new()
+	cfg.load_catalogs()
+	cfg.apply_class(setup.class_id)
+	cfg.apply_chassis_preset(cars[(cars.find(setup.chassis_id) + nth + 1) % cars.size()])
+	cfg.apply_surface_preset(setup.surface_id)
+	var bodies: Array = cfg.get_legal_bodies()
+	if not bodies.is_empty() and not cfg.is_formula:
+		bodies = bodies.filter(func(b): return absf(BodySpecs.get_fit_mm(b) - cfg.wheelbase_mm) < 1.0) # The wheelbase changes how a car drives
+		if not bodies.is_empty():
+			cfg.apply_body(bodies[rng.randi() % bodies.size()])
+	cfg.body_color_id = color
+	cfg.body_trim_color = ""
+	return cfg
 
 
 ## Moves everything on. The player's controls go into player.steer, drive and brake first.
@@ -130,6 +145,15 @@ func _is_past(a: Dictionary, b: Dictionary) -> bool:
 	return a["distance"] > b["distance"] + (0.0 if a["done"] or b["done"] else CLEARLY)
 
 
+## For the results: most laps, then the shortest time. Of those on the same lap, whoever finished it in time comes first.
+static func is_better(a: Dictionary, b: Dictionary) -> bool:
+	if a["laps"] != b["laps"]:
+		return a["laps"] > b["laps"]
+	if a["done"] != b["done"]:
+		return a["done"]
+	return a["time"] < b["time"]
+
+
 func get_time_left() -> float:
 	return clampf(length - maxf(clock, 0.0), 0.0, length)
 
@@ -158,11 +182,11 @@ func _measure(e: Dictionary) -> void:
 
 
 ## The paints for the others: all but the two most like the player's.
-static func _pick_colors(setup: ChassisConfig) -> Array:
+static func pick_colors(setup: ChassisConfig, from: Array) -> Array:
 	var mine: Color = BodyBuilder.get_paint(setup.body_color_id, setup.body_trim_color)["main"]
-	var near: Array = COLORS.duplicate()
+	var near: Array = from.duplicate()
 	near.sort_custom(func(a, b): return _apart(mine, a) < _apart(mine, b))
-	return COLORS.filter(func(c): return not c in near.slice(0, 2))
+	return from.filter(func(c): return not c in near.slice(0, 2))
 
 
 static func _apart(mine: Color, paint: String) -> float:

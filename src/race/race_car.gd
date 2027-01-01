@@ -8,7 +8,7 @@ extends RefCounted
 const MARSHAL_AFTER := 1.4      # Seconds on its roof before someone turns the car over
 const GIVE_UP_AFTER := 6.0      # Seconds without getting on before someone puts it back on the line
 const GOT_ON := 1.0             # m
-const NO_DRIVER := -2.0         # As the skill of the player's car
+const NO_DRIVER := -99.0        # As the skill of the player's car
 const CLEAR_SPACE := 0.5        # Nobody is put down closer than this to another car (m)
 
 var cfg: ChassisConfig

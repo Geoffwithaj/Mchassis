@@ -2,7 +2,7 @@ class_name MainMenu
 extends CanvasLayer
 
 ## The first screen: practice, race, lap records and settings. The track shows behind it.
-## Home, Race, Settings and a race's pause and results are pages of the same panel; lap records and controls have screens of their own.
+## Home, Race, Race Meeting, Settings and a race's pause and results are pages of the same panel; lap records and controls have screens of their own.
 
 signal practice_requested()
 signal race_requested(race: Dictionary)
@@ -10,18 +10,26 @@ signal records_requested()
 signal controls_requested()
 signal resume_requested()
 signal leave_race_requested()
+signal meeting_requested(race: Dictionary)
+signal heat_requested()
+signal heat_done_requested()
 
 const LOGO: Texture2D = preload("res://icon.svg")
 const MAX_CARS := 5
+const PLACES: Array[String] = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th"]
 const MINUTES: Array[int] = [2, 3, 5, 8, 10]
 ## How good the other drivers are, as [label, skill of the slowest, skill of the best]
-const LEVELS: Array = [["New to it", -1.15, -0.75], ["Beginners", -0.75, -0.4], ["Club racers", -0.35, 0.2], ["Front runners", 0.6, 1.0], ["A mix of everyone", -1.15, 1.0]]
+const LEVELS: Array = [["New to it", -1.0, -0.7], ["Beginners", -0.7, -0.35], ["Club racers", -0.35, 0.2], ["Front runners", 0.6, 1.0], ["A mix of everyone", -1.0, 1.0]]
 
 var pad_hint: Label
 var sound: CarSound
 var hud: MainHUD
 ## The race being set up: track, class, car ("now" = as it is, "saved:<name>" or "kit:<chassis>"), cars (with the player's), minutes and level (an index into LEVELS)
 var race: Dictionary = {"track": "", "class": "", "car": "now", "cars": MAX_CARS, "minutes": 5, "level": 1}
+
+## The race day under way, or the last one, until a new one is started
+var meeting: Meeting
+var in_heat: bool = false        # The race being driven is one of its heats
 
 var _cfg: ChassisConfig
 var _shown_race: Race           # For the results
@@ -89,6 +97,11 @@ func open_results(done: Race, highlight: bool) -> void:
 	_show_page("results", highlight)
 
 
+func open_meeting(highlight: bool) -> void:
+	visible = true
+	_show_page("meeting", highlight)
+
+
 func is_showing_results() -> bool:
 	return visible and _page == "results"
 
@@ -130,10 +143,15 @@ func go_back() -> bool:
 		resume_requested.emit()
 		return true
 	if _page == "results":
-		leave_race_requested.emit()
+		if in_heat:
+			heat_done_requested.emit()
+		else:
+			leave_race_requested.emit()
 		return true
-	var from: String = _page
-	_show_page("home", get_viewport().gui_get_focus_owner() != null, from)
+	if _page == "new_meeting" and meeting != null:
+		_show_page("meeting", _is_highlighted(), "new")
+		return true
+	_show_page("home", _is_highlighted(), "meeting" if _page == "new_meeting" else _page)
 	return true
 
 
@@ -144,12 +162,16 @@ func show_notice(text: String) -> void:
 func _show_page(page: String, highlight: bool, came_from: String = "") -> void:
 	_page = page
 	_came_from = came_from
+	if page == "meeting" and came_from == "":
+		_came_from = "new" if meeting.over else "heat"
 	for c in _page_vb.get_children():
 		_page_vb.remove_child(c)
 		c.queue_free()
 	match page:
 		"home": _build_home()
 		"race": _build_race()
+		"new_meeting": _build_new_meeting()
+		"meeting": _build_meeting()
 		"settings": _build_settings()
 		"paused": _build_pause()
 		"results": _build_results()
@@ -167,6 +189,7 @@ func _size_logo() -> void:
 func _build_home() -> void:
 	UiTheme.make_primary(_add_button("Practice", "practice", func(): practice_requested.emit()))
 	_add_button("Race", "race", func(): _show_page("race", _is_highlighted()))
+	_add_button("Race Meeting", "meeting", func(): _show_page("new_meeting" if meeting == null else "meeting", _is_highlighted()))
 	_add_button("Lap Records", "records", func():
 		_came_from = "records"
 		records_requested.emit()
@@ -178,6 +201,15 @@ func _build_home() -> void:
 
 func _build_race() -> void:
 	_add_heading("Race")
+	_add_car_choices()
+	_add_choice("Cars", range(2, MAX_CARS + 1).map(func(n): return "You and %d other%s" % [n - 1, "" if n == 2 else "s"]), int(race["cars"]) - 2, func(i: int): race["cars"] = i + 2)
+	_add_choice("Length", MINUTES.map(func(m): return "%d minutes" % m), MINUTES.find(race["minutes"]), func(i: int): race["minutes"] = MINUTES[i])
+	_add_choice("Other drivers", LEVELS.map(func(l): return l[0]), race["level"], func(i: int): race["level"] = i)
+	UiTheme.make_primary(_add_button("Start Race", "start", func(): race_requested.emit(race)))
+	_put_back_beside()
+
+
+func _add_car_choices() -> void:
 	var rules: Dictionary = _fit_race_to_track()
 	_add_choice("Track", _tracks.map(func(t): return t["label"]), _find_track(), func(i: int):
 		race["track"] = _tracks[i]["id"]
@@ -190,16 +222,62 @@ func _build_race() -> void:
 	)
 	var cars: Array = rules["cars"]
 	_add_choice("Your car", cars.map(func(c): return c[1]), cars.map(func(c): return c[0]).find(race["car"]), func(i: int): race["car"] = cars[i][0])
-	_add_choice("Cars", range(2, MAX_CARS + 1).map(func(n): return "You and %d other%s" % [n - 1, "" if n == 2 else "s"]), int(race["cars"]) - 2, func(i: int): race["cars"] = i + 2)
-	_add_choice("Length", MINUTES.map(func(m): return "%d minutes" % m), MINUTES.find(race["minutes"]), func(i: int): race["minutes"] = MINUTES[i])
-	_add_choice("Other drivers", LEVELS.map(func(l): return l[0]), race["level"], func(i: int): race["level"] = i)
-	UiTheme.make_primary(_add_button("Start Race", "start", func(): race_requested.emit(race)))
+
+
+func _build_new_meeting() -> void:
+	_add_heading("Race Meeting")
+	_add_car_choices()
+	_add_text("A club race day with 12 drivers. Three rounds of %d minutes, in two heats of 6. Your best round counts: most laps, then the shortest time. The top 6 go to the A main and the rest to the B main, %d minutes each." % [Meeting.HEAT_MINUTES, Meeting.MAIN_MINUTES], UiTheme.SOFT)
+	UiTheme.make_primary(_add_button("Start Meeting", "start", func(): meeting_requested.emit(race)))
 	_put_back_beside()
+
+
+## The standings, and the way to the next heat.
+func _build_meeting() -> void:
+	var m: Meeting = meeting
+	var ranking: Array = m.get_ranking()
+	var place: int = ranking.find(m.you) + 1
+	if m.over:
+		_add_heading("Meeting over: you are %s of %d" % [PLACES[place - 1], ranking.size()])
+	elif not m.is_qualifying():
+		_add_heading("Qualified %s: you are in the %s main" % [PLACES[place - 1], m.get_main(m.you)])
+	elif m.rounds_done > 0:
+		_add_heading("After round %d of %d: you are %s" % [m.rounds_done, Meeting.ROUNDS, PLACES[place - 1]])
+	else:
+		_add_heading("Race Meeting: the heats")
+	var grid: GridContainer = _add_grid(6, 1)
+	for title in ["", "", "", "Main" if not m.is_qualifying() else "Heat", "Result" if m.over else "Last round", "Best lap" if m.over else "Best round"]:
+		_add_cell(grid, title, UiTheme.SOFT)
+	for i in range(ranking.size()):
+		var d: Dictionary = ranking[i]
+		var color: Color = UiTheme.ORANGE if d == m.you else UiTheme.WHITE
+		_add_cell(grid, str(i + 1) if m.rounds_done > 0 else "", color)
+		_add_swatch(grid, d["cfg"])
+		_add_cell(grid, d["name"], color).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_add_cell(grid, m.get_main(d) if not m.is_qualifying() else str(d["heat"] + 1), color)
+		_add_cell(grid, _describe_result(d["last"]), color)
+		_add_cell(grid, LapTimer.format_time(d["last"]["best"]) if m.over else _describe_result(d["round"]), color)
+	if m.over:
+		UiTheme.make_primary(_add_button("New Meeting", "new", func(): _show_page("new_meeting", _is_highlighted())))
+		_put_back_beside()
+		return
+	UiTheme.make_primary(_add_button("Start %s" % m.describe_next(), "heat", func(): heat_requested.emit()))
+	_put_back_beside()
+	_add_button("Start a New Meeting", "new", func(): _show_page("new_meeting", _is_highlighted()))
+	if m.rounds_done == 0:
+		_add_text("You can practice or change your setup between heats, from the main menu.", UiTheme.SOFT)
+
+
+static func _describe_result(r: Dictionary) -> String:
+	return "%d / %s" % [r["laps"], LapTimer.format_time(r["time"])] if r["laps"] > 0 else "-"
 
 
 func _build_pause() -> void:
 	_add_heading("Race paused")
 	UiTheme.make_primary(_add_button("Carry On", "resume", func(): resume_requested.emit()))
+	if in_heat:
+		_add_button("Retire from This Race", "retire", func(): heat_done_requested.emit())
+		return
 	_add_button("Start Again", "again", func(): race_requested.emit(race))
 	_add_button("Leave Race", "leave", func(): leave_race_requested.emit())
 
@@ -207,28 +285,42 @@ func _build_pause() -> void:
 func _build_results() -> void:
 	var mine: Dictionary = _shown_race.get_entry(_shown_race.player)
 	var place: int = _shown_race.get_place(_shown_race.player)
-	_add_heading("You finished %s" % ["1st", "2nd", "3rd", "4th", "5th"][place - 1] if mine["done"] else "You didn't finish")
-	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 6)
-	_page_vb.add_child(grid)
+	_add_heading("You finished %s" % PLACES[place - 1] if mine["done"] else "You didn't finish")
+	if in_heat:
+		_add_text(meeting.describe_next(), UiTheme.SOFT)
+	var grid: GridContainer = _add_grid(6, 6)
 	for title in ["", "", "", "Laps", "Time", "Best lap"]:
 		_add_cell(grid, title, UiTheme.SOFT)
 	for i in range(_shown_race.order.size()):
 		var e: Dictionary = _shown_race.order[i]
 		var color: Color = UiTheme.ORANGE if e == mine else UiTheme.WHITE
 		_add_cell(grid, str(i + 1), color)
-		var dot: Control = RaceBoard.make_swatch()
-		RaceBoard.paint_swatch(dot, e)
-		grid.add_child(dot)
+		_add_swatch(grid, e["car"].cfg)
 		_add_cell(grid, e["name"], color).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_add_cell(grid, str(e["laps"]), color)
 		var over: bool = _shown_race.stage == Race.Stage.OVER
 		_add_cell(grid, LapTimer.format_time(e["time"]) if e["done"] else ("Not finished" if over else "Last lap"), color)
 		_add_cell(grid, LapTimer.format_time(e["best"]), color)
+	if in_heat:
+		UiTheme.make_primary(_add_button("Continue", "continue", func(): heat_done_requested.emit()))
+		return
 	UiTheme.make_primary(_add_button("Race Again", "again", func(): race_requested.emit(race)))
 	_add_button("Main Menu", "leave", func(): leave_race_requested.emit())
+
+
+func _add_grid(columns: int, gap: int) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", gap)
+	_page_vb.add_child(grid)
+	return grid
+
+
+func _add_swatch(grid: GridContainer, cfg: ChassisConfig) -> void:
+	var dot: Control = RaceBoard.make_swatch()
+	RaceBoard.paint_swatch(dot, cfg)
+	grid.add_child(dot)
 
 
 func _add_cell(grid: GridContainer, text: String, color: Color) -> Label:

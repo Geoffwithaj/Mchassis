@@ -48,7 +48,7 @@ func show_race(race: Race, dt: float) -> void:
 	for i in range(race.order.size()):
 		var e: Dictionary = race.order[i]
 		_rows.get_child(i * 4).text = str(i + 1)
-		paint_swatch(_rows.get_child(i * 4 + 1), e)
+		paint_swatch(_rows.get_child(i * 4 + 1), e["car"].cfg)
 		var name: Label = _rows.get_child(i * 4 + 2)
 		name.text = e["name"]
 		name.add_theme_color_override("font_color", UiTheme.ORANGE if e["car"] == race.player else UiTheme.WHITE)
@@ -69,13 +69,8 @@ static func make_swatch() -> Control:
 	return hold
 
 
-static func paint_swatch(swatch: Control, e: Dictionary) -> void:
-	swatch.get_child(0).get_theme_stylebox("panel").bg_color = get_color(e)
-
-
-static func get_color(e: Dictionary) -> Color:
-	var cfg: ChassisConfig = e["car"].cfg
-	return BodyBuilder.get_paint(cfg.body_color_id, cfg.body_trim_color)["main"]
+static func paint_swatch(swatch: Control, cfg: ChassisConfig) -> void:
+	swatch.get_child(0).get_theme_stylebox("panel").bg_color = BodyBuilder.get_paint(cfg.body_color_id, cfg.body_trim_color)["main"]
 
 
 func _add_label(parent: Control, font_size: int, color: Color) -> Label:

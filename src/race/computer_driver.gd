@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## "skill" runs from 1, smooth and quick, to 0, rough and slow. A rough driver isn't slowed down. They look at the car less often,
 ## so they steer in jerks, misjudge where to brake and turn in, and snatch at the wheel. The time they lose comes from that.
-## Below 0, down to -1.5, are beginners: as rough as 0 or nearly, and they also drive well inside what the car can do.
+## Below 0, down to -2, are beginners: as rough as 0 or nearly, and they also drive well inside what the car can do, not at the
+## same pace through every corner, and now and then they get one badly wrong.
 
 const SHORTEST_LOOK := 0.30     # How far down the line to steer for (m), plus a share of the speed
 const LOOK_TIME := 0.085        # s
@@ -17,6 +18,9 @@ const LOOK_AWAY := 0.07         # The roughest driver: seconds between looks at 
 const SNATCH := 0.35            # and how much too far they turn the wheel
 const STUCK_AFTER := 0.5        # s without getting anywhere
 const BEGINNER_PACE := 0.72     # Share of the speed the car could do that skill -1 uses. Below -1 it goes on falling
+const BEGINNER_MOOD := 0.05     # How much skill -1 varies its pace, a few corners at a time
+const BEGINNER_SLIPS := 0.06    # Chance that skill -1 gets a corner badly wrong, which starts at SLIPS_FROM
+const SLIPS_FROM := 0.4
 const BEGINNER_ROUGH := 0.75    # Their roughness. Slower driving needs fewer corrections
 
 # Controls, to be fed to the solver as RadioInput's are
@@ -27,7 +31,11 @@ var reverse: bool = false
 
 var skill: float
 var _rough: float               # 0 to 1. Nobody is perfectly smooth
-var _pace: float                # Share of the planned speeds a beginner dares to use. 1 from skill 0 up
+var _usual_pace: float          # Share of the planned speeds a beginner dares to use. 1 from skill 0 up
+var _pace: float                # The same for this corner
+var _mood: float = 0.0
+var _slips: float               # Chance of getting a corner badly wrong
+var _gone: float = 0.0          # Seconds left of not looking, with the controls left as they were
 var boldness: float             # Style: -1 careful .. +1 takes chances on the brakes
 var at: int = 0                 # Nearest point of the line
 var side: float = 0.0           # How far right of the line the car is (m)
@@ -58,9 +66,10 @@ func _init(line: RaceLine, cfg: ChassisConfig, how_skilled: float, number: int =
 	_line = line
 	_cfg = cfg
 	_dirt = cfg.surface_data.has("loose")
-	skill = clampf(how_skilled, -1.5, 1.0)
+	skill = clampf(how_skilled, -2.0, 1.0)
 	_rough = lerpf(1.0, 0.14, skill) if skill >= 0.0 else lerpf(1.0, BEGINNER_ROUGH, minf(-skill, 1.0))
-	_pace = lerpf(1.0, BEGINNER_PACE, maxf(-skill, 0.0))
+	_usual_pace = lerpf(1.0, BEGINNER_PACE, maxf(-skill, 0.0))
+	_slips = BEGINNER_SLIPS * maxf(-skill - SLIPS_FROM, 0.0) / (1.0 - SLIPS_FROM)
 	_rng.seed = 7919 * (number + 1)
 	boldness = _rng.randf_range(-1.0, 1.0)
 	_brake_power = maxf(float(cfg.motor_data["brake_torque_nm"]) * cfg.esc_brake_strength * cfg.get_fdr() * Drivetrain.DRIVE_EFFICIENCY / cfg.get_tire_radius_m(cfg.drivetrain == "FWD") / cfg.mass_kg, 1.0)
@@ -86,6 +95,11 @@ func drive(car: VehicleState, others: Array, dt: float) -> void:
 		at = _line.find(p, at, true)
 	_until_look -= dt
 	if _watch_stuck(car, p, dt):
+		return
+	if _gone > 0.0:
+		_gone -= dt
+		throttle = maxf(throttle, 0.35)
+		brake = 0.0
 		return
 	if _until_look > 0.0: # Rough drivers leave the controls as they were for a moment
 		return
@@ -152,6 +166,12 @@ func _judge_corner() -> void:
 	_miss_brake = _rough * (0.07 + 0.03 * boldness + 0.08 * _rng.randfn())
 	_trust = minf(_trust + 0.0015, 1.0)
 	_miss_line = clampf(_rough * 0.26 * _rng.randfn(), -0.45, 0.45)
+	_pace = _usual_pace
+	if skill < 0.0:
+		_mood = 0.8 * _mood + 0.6 * _rng.randfn()
+		_pace *= clampf(1.0 - skill * BEGINNER_MOOD * _mood, 0.8, 1.2)
+		if _rng.randf() < _slips:
+			_gone = _rng.randf_range(0.5, 1.3)
 
 
 func _watch_stuck(car: VehicleState, p: Vector2, dt: float) -> bool:
@@ -175,6 +195,7 @@ func _watch_stuck(car: VehicleState, p: Vector2, dt: float) -> bool:
 		return false
 	# Back out with the tail swinging away from where the nose should go, longer each time
 	_stuck_for = 0.0
+	_gone = 0.0
 	_tries += 1
 	var nose := Vector2(-Basis(car.orientation).z.x, -Basis(car.orientation).z.z)
 	var i: int = _on(at, 0.8)

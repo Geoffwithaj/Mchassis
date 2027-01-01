@@ -16,7 +16,7 @@ func _initialize() -> void:
 	cfg.apply_class(o["class"])
 	cfg.apply_chassis_preset(o["chassis"])
 	cfg.apply_surface_preset(track.default_surface_id)
-	var race := Race.new(track, cfg, int(o["cars"]), float(o["minutes"]), float(o["low"]), float(o["high"]), int(o["seed"]))
+	var race := Race.new(track, Race.make_grid(cfg, int(o["cars"]), float(o["low"]), float(o["high"]), int(o["seed"])), float(o["minutes"]), int(o["seed"]))
 	if o["player"] != "none":
 		race.player.hand_over(float(o["player"]), 99)
 		race.player.reaction = 0.3

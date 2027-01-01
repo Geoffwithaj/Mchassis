@@ -29,6 +29,8 @@ var _cal_ui: CalibrationUI
 var _menu: MainMenu
 var _demo: RaceCar                  # Goes round behind the main menu
 var _race: Race                     # While racing. _state, _solver and _lap_timer are then the player's car in it
+var _meeting: Meeting               # While a race day is on. Its races are run as _race, one after the other
+var _others: Array[RaceCar] = []    # The cars in the race but the player's, and for each its looks and sound
 var _rivals: Array[RCCarNode] = []
 var _voices: Array[RivalSound] = []
 var _marker: Label3D                # Over the player's car at the start, to find it on the grid
@@ -135,6 +137,9 @@ func _ready() -> void:
 	_menu.race_requested.connect(_start_race)
 	_menu.resume_requested.connect(func(): _menu.visible = false)
 	_menu.leave_race_requested.connect(_open_menu)
+	_menu.meeting_requested.connect(_start_meeting)
+	_menu.heat_requested.connect(_start_heat)
+	_menu.heat_done_requested.connect(_finish_heat)
 	_menu.records_requested.connect(func():
 		_leave_menu_for_now()
 		_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
@@ -201,10 +206,14 @@ func _leave_menu_for_now() -> void:
 ## Takes everything the race page of the main menu holds.
 func _start_race(wanted: Dictionary) -> void:
 	_clear_race()
-	_use_menu_view(false)
-	_menu.visible = false
-	_hud.visible = true
-	_demo = null
+	_pick_race_car(wanted)
+	var level: Array = MainMenu.LEVELS[wanted["level"]]
+	var seed: int = randi()
+	_go_to_grid(Race.new(_track, Race.make_grid(_cfg, wanted["cars"], level[1], level[2], seed), wanted["minutes"], seed))
+
+
+## Gets the track and the player's car ready, as picked in the main menu.
+func _pick_race_car(wanted: Dictionary) -> void:
 	if wanted["track"] != _track.track_id:
 		_load_track(wanted["track"], true)
 		_follow_track_class()
@@ -221,17 +230,57 @@ func _start_race(wanted: Dictionary) -> void:
 		if kind == "kit":
 			_cfg.apply_chassis_preset(which)
 			SavedCars.current = ""
+
+
+func _start_meeting(wanted: Dictionary) -> void:
+	_pick_race_car(wanted)
+	_show_car()
+	_meeting = Meeting.new(_track, _cfg, randi())
+	_meeting.setup = _cfg.to_setup_dict()
+	_menu.meeting = _meeting
+	_open_menu()
+	_menu.open_meeting(_wants_highlight())
+
+
+## The player may have been elsewhere since the last heat, or in another car. Changes to the setup count.
+func _start_heat() -> void:
+	_clear_race()
+	if _cfg.class_id != _meeting.setup["class_id"]:
+		_cfg.from_setup_dict(_meeting.setup)
+		SavedCars.current = ""
+	if _track.track_id != _meeting.track_id or _cfg.surface_id != _meeting.surface_id:
+		_cfg.apply_surface_preset(_meeting.surface_id)
+		_load_track(_meeting.track_id)
+		_setup_before_dirt = {}
+	_meeting.setup = _cfg.to_setup_dict()
+	_menu.in_heat = true
+	_go_to_grid(_meeting.make_race(_track))
+
+
+## Also when the player has had enough of it: then the rest of them finish by themselves.
+func _finish_heat() -> void:
+	_meeting.finish(_race)
+	_open_menu()
+	_menu.open_meeting(_wants_highlight())
+
+
+func _show_car() -> void:
 	_car_node.rebuild_visuals(_cfg)
 	_hud.update_badge(_cfg, _track)
 
-	var level: Array = MainMenu.LEVELS[wanted["level"]]
-	_race = Race.new(_track, _cfg, wanted["cars"], wanted["minutes"], level[1], level[2], randi())
+
+func _go_to_grid(race: Race) -> void:
+	_use_menu_view(false)
+	_menu.visible = false
+	_hud.visible = true
+	_demo = null
+	_show_car()
+	_race = race
 	_state = _race.player.state
 	_solver = _race.player.solver
 	_lap_timer = _race.player.timer
-	for car in _race.field.cars:
-		if car == _race.player:
-			continue
+	_others = _race.field.cars.filter(func(c): return c != _race.player)
+	for car in _others:
 		var node := RCCarNode.new()
 		add_child(node)
 		node.track = _track
@@ -259,8 +308,10 @@ func _start_race(wanted: Dictionary) -> void:
 
 func _clear_race() -> void:
 	_race = null
+	_menu.in_heat = false
 	for node in _rivals:
 		node.queue_free()
+	_others.clear()
 	_rivals.clear()
 	_voices.clear()
 	if _marker != null:
@@ -412,7 +463,7 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 func _reset_car_to_grid() -> void:
 	if _race != null: # Put back on the line near where it is, from a standstill
 		if _race.stage == Race.Stage.RUNNING and _race.player.driver == null:
-			_race.player.marshal(_race.field.cars.filter(func(c): return c != _race.player))
+			_race.player.marshal(_others)
 		return
 	_track.place_car(_state, _track.spawn_pos.x, _track.spawn_pos.z, _track.spawn_yaw_rad, _cfg.get_cg_height_m())
 	_lap_timer.reset(_state.position)
@@ -608,18 +659,12 @@ func _process(delta: float) -> void:
 		if _menu.visible and not _page_paused:
 			_demo.step([], delta)
 	_car_node.sync_from_state(shown, _cfg)
-	var nth: int = 0
-	if _race != null:
-		for car in _race.field.cars:
-			if car != _race.player:
-				_rivals[nth].sync_from_state(car.state, car.cfg)
-				nth += 1
+	for k in range(_others.size()):
+		_rivals[k].sync_from_state(_others[k].state, _others[k].cfg)
 	_camera.update_camera(shown, delta)
-	nth = 0
-	for voice in _voices:
-		var car: RaceCar = _race.field.cars[nth] # The player's is the last
-		voice.update(car.state, car.cfg, _camera, delta, running, car.knock if running and _sound.bump <= 0.0 else 0.0)
-		nth += 1
+	for k in range(_others.size()):
+		var car: RaceCar = _others[k]
+		_voices[k].update(car.state, car.cfg, _camera, delta, running, car.knock if running and _sound.bump <= 0.0 else 0.0)
 	if _demo != null and _menu.visible: # Look past the car, to have it beside or above the panel
 		_camera.rotate_object_local(Vector3.RIGHT if _menu.upright else Vector3.UP, -0.34 if _menu.upright else 0.27)
 	_track_builder.update_detail(_camera)
