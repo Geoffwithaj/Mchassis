@@ -39,6 +39,41 @@ How a body is made: shape numbers in `src/car/body_specs.gd` or a catalog beside
 
 Reference photos: Wikimedia Commons category pages and 500 px previews (the originals refuse automated fetches). Not kept in the repo.
 
+## Car data and classes
+
+Full detail and sources: `docs/car-data.md`. Read it before changing a number.
+
+**Files**
+- Chassis: `data/chassis_presets.json` (Minis and the front-drive touring car), `chassis_touring.json`, `chassis_formula.json`, `chassis_rally.json`. A kit names a `base` and lists only what differs.
+- `data/motor_presets.json`, `tire_presets.json`, `race_classes.json`, `rear_pods.json`. Loading and rule enforcement: `src/physics/chassis_config.gd`.
+
+**Where figures came from** (table in `car-data.md`)
+- Published or from the makers: Mini track width (138 mm tread; 165 mm overall is not track), M-06 and M-08 gearing, touring spurs and ratios where a kit's `notes` say so, some kit oils, wheelbase and width of the Tamiyas, X1 and Icon 2.
+- From owners: M-05 front weight 57%, M-07 55%, M-08 42%.
+- Estimates or judgement: M-06 front weight, every centre of gravity (Minis too), spring rates, steering angle, roll centres, touring and F1 balance and suspension (so similar kits drive almost alike), touring, USGT and F1 tyre grip, sauce strength, most rally numbers. Never checked: `fwd_tc`, 17.5T, silver can.
+- "Reported" means from the owner's research document, original page not opened.
+
+**Class weights and rules** (the club's rules, as the owner supplied them)
+- Minis 1200 g: Vintage 2200 Kv, 20T max; Modern 21.5T, 24T max. Tamiya gears only (MG EVO 28/80), no direct drive, 55 or 60 series tyres, no touring bodies.
+- Touring Stock 1300 g and USGT 1350 g (both confirmed by the owner), front-drive touring 1200 g, all 21.5T and 5 mm ride height. F1 25.5T, 1050 g, 4 mm.
+- Rally (1400 g, 6 mm) is our own class, not the club's.
+
+**Left out or trimmed, and why**
+- M-03 and M-04: club legal, but the owner says M-05 and M-06 are the oldest anyone runs, and data is thin (git 5792093).
+- Touring Modified and 1/12: the owner wants Touring Stock, USGT, M-chassis and F1 (Modified is in git history).
+- 21 touring and 8 formula kits removed at the owner's request: estimates that drove almost alike (git 056b462). `REPLACED_CHASSIS` maps their setups.
+
+**Owner corrections and feel that the data must keep**
+- M-05 and M-06 are "far more likely to roll" than M-07 and M-08. Their raised centre of gravity is judgement set to get this (`docs/m05-m06-roll.md`, `docs/tire-combo.md`), so don't "correct" it without a new roll check. Touring and F1 should rarely roll.
+- The M-07 and M-08 are "very closely matched" in good hands; the rear-motor M-06 should be much less forgiving than the mid-motor M-08.
+- Steering throw 70% on the M-05 (80% other Minis) is the owner's baseline.
+
+**Add a chassis:** add it to the right chassis file with a `base` and only the differences, note sources and guesses in `notes`, list it in its classes and `open` in `race_classes.json`, and give it a default body and paint that exist. Keep existing ids; when removing one, add its nearest relative to `REPLACED_CHASSIS`.
+
+**Add a class:** add an entry to `race_classes.json` with the same fields as the others (`chassis`, `motors`, `tires`, `max_pinion`, `min_weight_g`, optional `min_ride_height_mm`, `body_kinds`, `banned_bodies`, `car_setups`).
+
+**Test:** `car_check.gd` (BAD=0), then `tools/lap_test.gd -- class=... chassis=...` for a clean lap, `tools/pace_test.gd` and `tools/spin_test.gd` for behaviour, `tools/roll_test.gd` if weight or height changed. Tell the coordinator when a change affects handling, so lap times get re-tested.
+
 ## Decisions and dead ends
 
 - 2026-12: Added Touring Stock, USGT and Formula 1 classes with their chassis, from the club's rules.
