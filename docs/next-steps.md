@@ -70,7 +70,7 @@ Idea: keep "how well it works" as one slider, and add a front width choice (none
 
 - Character trial: give each car the feel owners describe. Leave chassis flex out (trial on the `-flex` branch).
 - M-05 and M-06 should be "far more likely to roll" than the M-07 and M-08. In a steady corner they now roll from 60% sauce, the others from 80%. The owner hasn't yet said whether to change this.
-- The FWD touring car is 5% behind Touring Stock; the club shows 12%.
+- The FWD touring car is about 7% behind Touring Stock; the club shows 12% (from only 2 events).
 - Done in 2.1: the orange "Inside Wheel Lift" alert is now a small mark that shows only on two wheels.
 - Tilt test and circle test at the club would replace the biggest guesses.
 
