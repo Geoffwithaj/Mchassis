@@ -73,7 +73,7 @@ All start with `claude/awesome-albattani-g6wexd`.
 | Branch | State |
 |---|---|
 | (no ending) | The main branch, version 2.4 |
-| `-polish` | The branch 2.4 was made on, now the newest notes and release tools. **Unmerged: notes and tools only** |
+| `-polish` | The branch 2.4 was made on. Merged, notes and release tools included |
 | `-race` | **Unmerged work, parked:** computer drivers and main menu, plus everything on `-polish` |
 | `-flex`, `-tireroll` | Dropped trials, not merged. Kept for `docs/chassis-flex.md` and `docs/strip-tire.md` |
 | `-circuits`, `-endswap`, `-f1-rear`, `-forces`, `-fullstick`, `-rally`, `-sauce`, `-tirecombo` | Finished, fully merged |
