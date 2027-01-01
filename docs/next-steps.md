@@ -8,7 +8,7 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 2. **Test concepts** with scripts first. A trial app only when the owner needs to feel the difference.
 3. **Build** one release from what worked, with every check run on the finished version.
 
-**Current app: MRC 2.4** (3823c94 on the `-polish` branch), for Android and Windows. `main` still holds the version from before the visual rework. The owner hasn't been asked for a final yes to merging, only told it is the next step.
+**Current app: MRC 2.4** (3823c94), for Android and Windows. Merged into the main branch on January 1, 2027.
 
 **2.3, Tires:** Mini tires that fold more as the car leans, front glue in four steps, soft, medium and hard inserts, rear sauce width. The full tire simulation in strips was tried and dropped (`docs/strip-tire.md` on `-tireroll`): it only rolled with a sidewall folding further than a real one can.
 
@@ -29,7 +29,7 @@ The owner on 2.4: "dual rates to 100, steering throw to 70 worked very well. Tha
 
 For when it resumes:
 - Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
-- The drivers need an easier level. The owner's best with the M-07 is about 15 s; on CARCAR A the roughest driver averages 14.7 s.
+- The drivers need an easier level. The roughest one is still quicker than the owner.
 - Measure five cars on the owner's phone before building the race.
 
 Five cars' physics took 2.3 to 2.9 ms per frame on the test machine, of 16.7 available. Walls, contact and the driving come on top, and a phone is slower.
