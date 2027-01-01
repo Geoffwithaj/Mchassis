@@ -41,7 +41,9 @@ The owner: "Let's build contact first. I'm more interested in running it on PC t
 - Pick a saved car before a race.
 - The other cars are slow to get going at the start.
 
-**Later: a whole race meeting.** Qualifying heats and A and B mains, with drivers of every level. Perhaps 3 minute heats and a 5 minute main.
+**Now: a whole race meeting.** 12 drivers including the player: three 3 minute qualifying rounds in two heats of six, ranked by best round, then an A and a B main of 5 minutes.
+
+Level patterns for Minis, from one club day, as time per lap behind the A winner: front of A within 1%, rest of A 8 to 10%, front of B about 12%, middle of B 25 to 40%, back of B 45 to 75%. Laps vary 0.25 to 1 s at the front and 2 to 5 s at the back. The owner allows real times for tuning; only patterns like these go in the repository.
 
 Notes from before:
 - Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
