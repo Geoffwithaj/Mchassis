@@ -37,7 +37,7 @@ func _init(track: TrackData, setup: ChassisConfig, count: int, minutes: float, l
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var cars: Array = setup.get_class_rules()["chassis"]
-	var colors: Array = COLORS.filter(func(c): return c != _closest_color(setup))
+	var colors: Array = _pick_colors(setup)
 	for k in range(count - 1): # The best in front
 		var skill: float = lerpf(high, low, float(k) / maxi(count - 2, 1) if count > 2 else 0.5)
 		var cfg := ChassisConfig.new()
@@ -103,6 +103,17 @@ func get_place(car: RaceCar) -> int:
 	return order.find(get_entry(car)) + 1
 
 
+## How far behind the leader, in time at the leader's usual pace or in laps. Empty until there is a pace to go by.
+func describe_gap(e: Dictionary) -> String:
+	var gap: float = order[0]["distance"] - e["distance"]
+	if order[0]["laps"] == 0:
+		return ""
+	if gap >= _line.length:
+		var laps: int = int(gap / _line.length)
+		return "+%d lap%s" % [laps, "" if laps == 1 else "s"]
+	return "+%.1f" % maxf(gap / _line.length * _get_usual_lap(), 0.0)
+
+
 func _sort() -> void:
 	for i in range(1, order.size()):
 		for k in range(i, 0, -1):
@@ -146,14 +157,14 @@ func _measure(e: Dictionary) -> void:
 	e["distance"] = e["laps"] * _line.length + on
 
 
-static func _closest_color(setup: ChassisConfig) -> String:
+## The paints for the others: all but the two most like the player's.
+static func _pick_colors(setup: ChassisConfig) -> Array:
 	var mine: Color = BodyBuilder.get_paint(setup.body_color_id, setup.body_trim_color)["main"]
-	var best: String = COLORS[0]
-	for c in COLORS:
-		if _apart(mine, BodyBuilder.get_paint(c)["main"]) < _apart(mine, BodyBuilder.get_paint(best)["main"]):
-			best = c
-	return best
+	var near: Array = COLORS.duplicate()
+	near.sort_custom(func(a, b): return _apart(mine, a) < _apart(mine, b))
+	return COLORS.filter(func(c): return not c in near.slice(0, 2))
 
 
-static func _apart(a: Color, b: Color) -> float:
-	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+static func _apart(mine: Color, paint: String) -> float:
+	var other: Color = BodyBuilder.get_paint(paint)["main"]
+	return Vector3(mine.r - other.r, mine.g - other.g, mine.b - other.b).length()

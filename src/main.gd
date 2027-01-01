@@ -28,6 +28,12 @@ var _setup_ui: SetupSheetUI
 var _cal_ui: CalibrationUI
 var _menu: MainMenu
 var _demo: RaceCar                  # Goes round behind the main menu
+var _race: Race                     # While racing. _state, _solver and _lap_timer are then the player's car in it
+var _rivals: Array[RCCarNode] = []
+var _marker: Label3D                # Over the player's car at the start, to find it on the grid
+var _race_rolls: int = 0
+var _race_knows: Dictionary = {}    # What the player has been told so far
+var _results_in: float = 0.0        # Seconds until the results come up
 var _view_in_game: int = -1          # The player's own view while the menu has its own
 var _under_menu: bool = false       # The screen on show was opened from the main menu
 var _sun: DirectionalLight3D
@@ -125,7 +131,9 @@ func _ready() -> void:
 	_menu.sound = _sound
 	_menu.hud = _hud
 	_menu.practice_requested.connect(_start_practice)
-	_menu.race_requested.connect(func(_race: Dictionary): _menu.show_notice("Races aren't ready yet: they come in the next step. Practice works."))
+	_menu.race_requested.connect(_start_race)
+	_menu.resume_requested.connect(func(): _menu.visible = false)
+	_menu.leave_race_requested.connect(_open_menu)
 	_menu.records_requested.connect(func():
 		_leave_menu_for_now()
 		_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
@@ -159,6 +167,7 @@ func _ready() -> void:
 
 
 func _open_menu() -> void:
+	_clear_race()
 	_hud.visible = false
 	_demo = RaceCar.new(_track, _cfg, 0.85)
 	_demo.place(0.0)
@@ -186,6 +195,110 @@ func _leave_menu_for_now() -> void:
 	_use_menu_view(false)
 	_menu.visible = false
 	_under_menu = true
+
+
+## Everything the race page of the main menu holds. The player keeps their own setup if they race the car they have.
+func _start_race(wanted: Dictionary) -> void:
+	_clear_race()
+	_use_menu_view(false)
+	_menu.visible = false
+	_hud.visible = true
+	_demo = null
+	if wanted["track"] != _track.track_id:
+		_load_track(wanted["track"], true)
+		_follow_track_class()
+	_cfg.change_class(wanted["class"])
+	if _cfg.chassis_id != wanted["chassis"]:
+		_cfg.apply_chassis_preset(wanted["chassis"])
+	_car_node.rebuild_visuals(_cfg)
+	_hud.update_badge(_cfg, _track)
+
+	var level: Array = MainMenu.LEVELS[wanted["level"]]
+	_race = Race.new(_track, _cfg, wanted["cars"], wanted["minutes"], level[1], level[2], randi())
+	_state = _race.player.state
+	_solver = _race.player.solver
+	_lap_timer = _race.player.timer
+	for car in _race.field.cars:
+		if car == _race.player:
+			continue
+		var node := RCCarNode.new()
+		add_child(node)
+		node.track = _track
+		node.rebuild_visuals(car.cfg)
+		_rivals.append(node)
+	_marker = Label3D.new()
+	_marker.text = "YOU"
+	_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_marker.fixed_size = true
+	_marker.pixel_size = 0.0004
+	_marker.no_depth_test = true
+	_marker.modulate = UiTheme.ORANGE
+	_marker.outline_size = 10
+	add_child(_marker)
+	_race_rolls = 0
+	_race_knows = {}
+	_results_in = 0.0
+	_stuck_time = 0.0
+	_hud.set_racing(true)
+
+
+func _clear_race() -> void:
+	_race = null
+	for node in _rivals:
+		node.queue_free()
+	_rivals.clear()
+	if _marker != null:
+		_marker.queue_free()
+		_marker = null
+	_hud.set_racing(false)
+
+
+## One frame of the race, and what the player should hear about it.
+func _run_race(delta: float) -> void:
+	var me: RaceCar = _race.player
+	if me.driver == null:
+		me.steer = _radio.steer
+		me.drive = _radio.get_drive()
+		me.brake = _radio.get_brake()
+	_race.step(delta)
+	_sound.knocked = me.knock > 0.0
+	_marker.visible = _race.clock < 2.5
+	_marker.position = me.state.render_position + Vector3(0.0, 0.17, 0.0)
+	_hud.show_count(str(ceili(-_race.clock)) if _race.clock < 0.0 and _race.clock > -3.0 else ("GO!" if _race.clock >= 0.0 and _race.clock < 1.0 else ""))
+	if _race.stage == Race.Stage.COUNTDOWN:
+		return
+	_dirt_spray.throw_dirt(_state, _cfg, me.simulated)
+	if me.rolls > _race_rolls:
+		_race_rolls = me.rolls
+		_hud.show_alert("Corner Marshal: Car back on wheels!", Color(0.45, 0.95, 0.55), 1.4)
+
+	var mine: Dictionary = _race.get_entry(me)
+	if me.driver == null:
+		_watch_for_stuck_car(delta)
+		if me.lap.get("lap_completed", false):
+			var t: float = me.lap["lap_time"]
+			var record: bool = me.lap["clean"] and LapRecords.add(_track.track_id, _cfg, t)
+			_hud.show_alert("LAP RECORD FOR THIS CAR!  %s" % LapTimer.format_time(t) if record else "LAP %d:  %s" % [mine["laps"], LapTimer.format_time(t)], UiTheme.ORANGE if record else UiTheme.WHITE, 2.0)
+		if mine["done"]:
+			_hud.show_alert("FINISHED!", UiTheme.ORANGE, 3.0)
+			me.hand_over(0.5) # Out of the others' way until they have finished too
+			_results_in = 2.5
+		elif _race.clock >= _race.length and not _race_knows.has("time"):
+			_race_knows["time"] = true
+			_hud.show_alert("TIME! Finish this lap", UiTheme.ORANGE, 4.0)
+	_results_in -= delta
+	if mine["done"] and _results_in > 0.0:
+		return
+	var finished: int = _race.entries.filter(func(e): return e["done"]).size() + int(_race.stage == Race.Stage.OVER)
+	if (mine["done"] or _race.stage == Race.Stage.OVER) and finished != _race_knows.get("finished", -1):
+		var first: bool = not _menu.visible
+		_race_knows["finished"] = finished
+		_menu.open_results(_race, _wants_highlight() if first else get_viewport().gui_get_focus_owner() != null)
+
+
+func _pause_race() -> void:
+	if not _menu.visible:
+		_menu.open_pause(_wants_highlight())
 
 
 func _start_practice() -> void:
@@ -281,6 +394,10 @@ func _load_track(track_id: String, apply_default_surface: bool = false) -> void:
 
 
 func _reset_car_to_grid() -> void:
+	if _race != null: # Put back on the line near where it is, from a standstill
+		if _race.stage == Race.Stage.RUNNING and _race.player.driver == null:
+			_race.player.marshal(_race.field.cars.filter(func(c): return c != _race.player))
+		return
 	_track.place_car(_state, _track.spawn_pos.x, _track.spawn_pos.z, _track.spawn_yaw_rad, _cfg.get_cg_height_m())
 	_lap_timer.reset(_state.position)
 	_car_node.sync_from_state(_state, _cfg)
@@ -355,6 +472,11 @@ func _handle_pad(dt: float) -> void:
 
 
 func _toggle_setup_sheet() -> void:
+	if _race != null:
+		if _cal_ui.visible:
+			_cal_ui.close_wizard()
+		_pause_race()
+		return
 	if _setup_ui.visible:
 		_setup_ui.close_sheet()
 	else:
@@ -441,7 +563,11 @@ func _process(delta: float) -> void:
 	_radio.poll(delta, ui_open)
 
 	# Pause car physics while user is editing pit setup or calibrating radio
-	if not ui_open and not _page_paused:
+	var running: bool = not _page_paused and (not ui_open or (_race != null and _menu.is_showing_results()))
+	_sound.knocked = false
+	if running and _race != null:
+		_run_race(delta)
+	elif running:
 		var simulated: float = _solver.step(_state, _cfg, _track, _radio.steer, _radio.get_drive(), _radio.get_brake(), delta)
 		_watch_for_stuck_car(delta)
 		_dirt_spray.throw_dirt(_state, _cfg, simulated)
@@ -466,9 +592,18 @@ func _process(delta: float) -> void:
 		if _menu.visible and not _page_paused:
 			_demo.step([], delta)
 	_car_node.sync_from_state(shown, _cfg)
+	var nth: int = 0
+	if _race != null:
+		for car in _race.field.cars:
+			if car != _race.player:
+				_rivals[nth].sync_from_state(car.state, car.cfg)
+				nth += 1
 	_camera.update_camera(shown, delta)
-	if _menu.visible: # Look past the car, to have it beside or above the panel
+	if _demo != null and _menu.visible: # Look past the car, to have it beside or above the panel
 		_camera.rotate_object_local(Vector3.RIGHT if _menu.upright else Vector3.UP, -0.34 if _menu.upright else 0.27)
 	_track_builder.update_detail(_camera)
-	_sound.update(shown, _cfg, _track, _camera, delta, not ui_open and not _page_paused)
+	_sound.update(shown, _cfg, _track, _camera, delta, running)
+	if _race != null:
+		_hud.visible = not _menu.visible
+		_hud.board.show_race(_race, delta)
 	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)

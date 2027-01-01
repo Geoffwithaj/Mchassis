@@ -2,18 +2,20 @@ class_name MainMenu
 extends CanvasLayer
 
 ## The first screen: practice, race, lap records and settings. The track shows behind it.
-## Home, Race and Settings are pages of the same panel; lap records and controls have screens of their own.
+## Home, Race, Settings and a race's pause and results are pages of the same panel; lap records and controls have screens of their own.
 
 signal practice_requested()
 signal race_requested(race: Dictionary)
 signal records_requested()
 signal controls_requested()
+signal resume_requested()
+signal leave_race_requested()
 
 const LOGO: Texture2D = preload("res://icon.svg")
 const MAX_CARS := 5
 const MINUTES: Array[int] = [2, 3, 5, 8, 10]
 ## How good the other drivers are, as [label, skill of the slowest, skill of the best]
-const LEVELS: Array = [["Beginners", 0.0, 0.3], ["Club racers", 0.25, 0.65], ["Front runners", 0.65, 1.0], ["A mix of everyone", 0.0, 1.0]]
+const LEVELS: Array = [["New to it", -1.0, -0.6], ["Beginners", -0.6, 0.0], ["Club racers", 0.0, 0.5], ["Front runners", 0.6, 1.0], ["A mix of everyone", -1.0, 1.0]]
 
 var pad_hint: Label
 var sound: CarSound
@@ -22,6 +24,7 @@ var hud: MainHUD
 var race: Dictionary = {"track": "", "class": "", "chassis": "", "cars": MAX_CARS, "minutes": 5, "level": 1}
 
 var _cfg: ChassisConfig
+var _shown_race: Race           # For the results
 var _tracks: Array[Dictionary] = TrackData.list_tracks()
 var _panel: PanelContainer
 var _page_vb: VBoxContainer
@@ -67,12 +70,27 @@ func _ready() -> void:
 ## Touch users get no highlight until a pad or keyboard asks for one.
 func open(cfg: ChassisConfig, track_id: String, highlight: bool) -> void:
 	_cfg = cfg
-	if race["track"] == "":
-		race["track"] = track_id
-		race["class"] = cfg.class_id
-		race["chassis"] = cfg.chassis_id
+	race["track"] = track_id
+	race["class"] = cfg.class_id
+	race["chassis"] = cfg.chassis_id
 	visible = true
 	_show_page("home", highlight)
+
+
+func open_pause(highlight: bool) -> void:
+	visible = true
+	_show_page("paused", highlight)
+
+
+## Also brings the results up to date, as cars finish.
+func open_results(done: Race, highlight: bool) -> void:
+	_shown_race = done
+	visible = true
+	_show_page("results", highlight)
+
+
+func is_showing_results() -> bool:
+	return visible and _page == "results"
 
 
 ## Shows the menu again after one of the other screens, on the button that led there.
@@ -104,10 +122,16 @@ func focus_first() -> void:
 		first.grab_focus()
 
 
-## Back to the first page. False if that is the one on show.
+## Back to the first page, or out of a race's pages. False on the first page.
 func go_back() -> bool:
 	if _page == "home":
 		return false
+	if _page == "paused":
+		resume_requested.emit()
+		return true
+	if _page == "results":
+		leave_race_requested.emit()
+		return true
 	var from: String = _page
 	_show_page("home", get_viewport().gui_get_focus_owner() != null, from)
 	return true
@@ -127,6 +151,8 @@ func _show_page(page: String, highlight: bool, came_from: String = "") -> void:
 		"home": _build_home()
 		"race": _build_race()
 		"settings": _build_settings()
+		"paused": _build_pause()
+		"results": _build_results()
 	_notice = _add_text("", UiTheme.ORANGE)
 	_size_logo()
 	if highlight:
@@ -169,6 +195,49 @@ func _build_race() -> void:
 	_add_choice("Other drivers", LEVELS.map(func(l): return l[0]), race["level"], func(i: int): race["level"] = i)
 	UiTheme.make_primary(_add_button("Start Race", "start", func(): race_requested.emit(race)))
 	_put_back_beside()
+
+
+func _build_pause() -> void:
+	_add_heading("Race paused")
+	UiTheme.make_primary(_add_button("Carry On", "resume", func(): resume_requested.emit()))
+	_add_button("Start Again", "again", func(): race_requested.emit(race))
+	_add_button("Leave Race", "leave", func(): leave_race_requested.emit())
+
+
+func _build_results() -> void:
+	var mine: Dictionary = _shown_race.get_entry(_shown_race.player)
+	var place: int = _shown_race.get_place(_shown_race.player)
+	_add_heading("You finished %s" % ["1st", "2nd", "3rd", "4th", "5th"][place - 1] if mine["done"] else "You didn't finish")
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 6)
+	_page_vb.add_child(grid)
+	for title in ["", "", "", "Laps", "Time", "Best lap"]:
+		_add_cell(grid, title, UiTheme.SOFT)
+	for i in range(_shown_race.order.size()):
+		var e: Dictionary = _shown_race.order[i]
+		var color: Color = UiTheme.ORANGE if e == mine else UiTheme.WHITE
+		_add_cell(grid, str(i + 1), color)
+		var dot: Control = RaceBoard.make_swatch()
+		RaceBoard.paint_swatch(dot, e)
+		grid.add_child(dot)
+		_add_cell(grid, e["name"], color).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_add_cell(grid, str(e["laps"]), color)
+		var over: bool = _shown_race.stage == Race.Stage.OVER
+		_add_cell(grid, LapTimer.format_time(e["time"]) if e["done"] else ("Not finished" if over else "Last lap"), color)
+		_add_cell(grid, LapTimer.format_time(e["best"]), color)
+	UiTheme.make_primary(_add_button("Race Again", "again", func(): race_requested.emit(race)))
+	_add_button("Main Menu", "leave", func(): leave_race_requested.emit())
+
+
+func _add_cell(grid: GridContainer, text: String, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_font_size_override("font_size", 15)
+	grid.add_child(l)
+	return l
 
 
 ## Dirt tracks have their own class, and the others don't allow it. Returns what there is to choose from.

@@ -15,6 +15,7 @@ const SILENT := 0.0015
 const EAR := 4.0            # Full loudness up to this far away (m)
 
 var enabled: bool = true
+var knocked: bool = false      # Another car hit this one since the last frame
 var car_volume: float = 0.8
 var place_volume: float = 0.6
 
@@ -112,7 +113,7 @@ func update(state: VehicleState, cfg: ChassisConfig, track: TrackData, camera: C
 	if running:
 		var jolt: Vector3 = state.velocity - _before
 		var hit: float = Vector2(jolt.x, jolt.z).length()
-		if state.wall_contact and hit > 0.25 and _quiet_for <= 0.0:
+		if (state.wall_contact or knocked) and hit > 0.25 and _quiet_for <= 0.0:
 			var hard: float = clampf(hit / 5.0, 0.0, 1.0)
 			_strike((_dry_knocks if outdoors else _knocks)[randi() % 3], near * (0.10 + 0.90 * hard), lerpf(1.12, 0.92, hard) * randf_range(0.96, 1.04))
 			_quiet_for = 0.09
