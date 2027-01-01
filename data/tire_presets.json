@@ -11,6 +11,7 @@
     "pacejka_c": 1.48,
     "pacejka_e": -0.25,
     "sidewall_bite_factor": 1.08,
+    "edge_fold": 0.3,
     "load_sensitivity": 0.1,
     "cg_offset_mm": 1.2,
     "notes": "Tall sidewall 60D rubber. Progressive slip angle with strong mechanical bite; taller profile slightly raises effective CG and roll."
@@ -27,6 +28,7 @@
     "pacejka_c": 1.42,
     "pacejka_e": -0.35,
     "sidewall_bite_factor": 0.95,
+    "edge_fold": 0.3,
     "load_sensitivity": 0.09,
     "cg_offset_mm": 1.2,
     "notes": "Forgiving medium-compound 60D. Popular on high-bite carpet fronts or warm asphalt to calm steering and resist traction roll."
@@ -43,6 +45,7 @@
     "pacejka_c": 1.38,
     "pacejka_e": -0.45,
     "sidewall_bite_factor": 0.86,
+    "edge_fold": 0.3,
     "load_sensitivity": 0.08,
     "cg_offset_mm": 1.2,
     "notes": "Harder 60D compound ideal for preventing traction roll on black carpet (especially front axle on M-05)."
@@ -59,6 +62,7 @@
     "pacejka_c": 1.55,
     "pacejka_e": -0.1,
     "sidewall_bite_factor": 1.02,
+    "edge_fold": 0.2,
     "load_sensitivity": 0.11,
     "cg_offset_mm": 0.0,
     "notes": "Lower-profile 55mm slick (Ride/Sweep style). Shorter rollout (-8.3%), lower CG, sharper turn-in, and narrower peak slip window."
@@ -75,6 +79,7 @@
     "pacejka_c": 1.48,
     "pacejka_e": -0.2,
     "sidewall_bite_factor": 0.92,
+    "edge_fold": 0.2,
     "load_sensitivity": 0.1,
     "cg_offset_mm": 0.0,
     "notes": "Balanced 55D carpet/asphalt slick. Crisp response with reduced traction-roll tendency compared to tall 60D tires."

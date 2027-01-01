@@ -1,7 +1,7 @@
 extends SceneTree
 ## Holds a steady corner on flat, open carpet, then opens the throttle, and prints how far the car slides.
 ##   godot --headless --path . -s tools/spin_test.gd -- class=formula1 chassis=x1 steer=0.6 speed=5 throttle=1.0
-## Options: sauce=0.5  motor=<id>. Steering winds on from 1.5 to 2.5 s; the throttle opens at 4 s and stays open for 2 s.
+## Options: sauce=0.5  motor=<id>  surface=outdoor_asphalt. Steering winds on from 1.5 to 2.5 s; the throttle opens at 4 s and stays open for 2 s.
 ## Steer and throttle are fractions of full travel. Slide is the angle between where the car points and where it goes.
 
 const STEP := 0.01
@@ -17,6 +17,7 @@ func _initialize() -> void:
 	cfg.apply_chassis_preset(o["chassis"])
 	if o.has("motor"): cfg.apply_motor_preset(o["motor"])
 	cfg.tire_sauce = float(o["sauce"])
+	if o.has("surface"): cfg.apply_surface_preset(o["surface"])
 
 	var car := VehicleState.new()
 	car.reset(Vector3.ZERO, 0.0, cfg.get_cg_height_m())

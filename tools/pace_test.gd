@@ -5,7 +5,7 @@ extends SceneTree
 ## Options: pinion=<teeth>  sauce=0.5  body, motor, front_tire, rear_tire=<id>  show=1 (every attempt)
 ##          grip=1.1 (what if the tires had 10% more grip?)  tuck=0.5 (half the sidewall roll-over effect)  diff=<cSt>
 ##          width=0.5 (share of the front tires sauced, from the inside edge; the car's own default if left out)
-##          front=1.1 (10% more grip at the front only, on top of grip=)
+##          set=<ChassisConfig property>:<value>,...  front=1.1 (10% more grip at the front only, on top of grip=)
 ## Every car follows the same line with the same driver, so compare cars with each other, not with real seconds.
 ## The line is for carcar_a at 84 x 36 ft (see lap_test.gd). Takes about half a minute a car.
 
@@ -39,6 +39,8 @@ func _initialize() -> void:
 	cfg._enforce_class()
 	cfg.tire_sauce = float(o["sauce"])
 	if o.has("width"): cfg.sauce_front_width = float(o["width"])
+	for change in o.get("set", "").split(",", false):
+		cfg.set(change.get_slice(":", 0), float(change.get_slice(":", 1)))
 	if o.has("diff"): cfg.diff_oil_cst = float(o["diff"])
 	if o.has("grip") or o.has("tuck") or o.has("front"):
 		cfg.front_tire_data = cfg.front_tire_data.duplicate()
@@ -153,7 +155,7 @@ func _drive(cfg: ChassisConfig, corner: float, push: float) -> Dictionary:
 		var turn: Basis = Basis(car.orientation).inverse()
 		var to: Vector3 = turn * Vector3(_pts[aim].x - p.x, 0.0, _pts[aim].y - p.y)
 		var bend: float = 2.0 * to.x / max(to.length_squared(), 0.01)
-		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps + car.angular_velocity.y)) / deg_to_rad(cfg.max_steer_deg) * 1.3, -1.0, 1.0)
+		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps + car.angular_velocity.y)) / deg_to_rad(cfg.get_steer_lock_deg()) * 1.3, -1.0, 1.0)
 
 		# Follow the planned speed, easing off when the tail slides
 		var soon: int = (at + 1 + int(car.speed_mps * 0.05 / _gap[at])) % n

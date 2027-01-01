@@ -11,3 +11,4 @@
 # Android build template and local export credentials
 /android/
 export_credentials.cfg
+__pycache__/
