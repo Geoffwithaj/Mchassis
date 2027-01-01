@@ -51,6 +51,10 @@ var _quick: HFlowContainer
 var _showroom: CarShowroom
 var _new_section: bool = false # The next control added starts a section
 var _building: bool = false
+var _board_open: bool = false # Showing the lap records instead of the setup
+var _board_track: String = ""
+var _board_class: String = "" # "" = all
+var _board_row: int = -1 # The record that's opened up
 
 
 func _ready() -> void:
@@ -64,6 +68,7 @@ func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) ->
 	_cfg = cfg
 	_current_track_id = track_id
 	_show_notice("")
+	_board_open = false
 	visible = true
 	_rebuild_controls()
 	show_car()
@@ -75,7 +80,7 @@ func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) ->
 
 
 func focus_first() -> void:
-	_focus_row("class:" + _cfg.class_id)
+	_focus_row("board:back" if _board_open else "class:" + _cfg.class_id)
 
 
 ## Loudness and what is on the screen. These belong to the player, not to the car's setup.
@@ -178,6 +183,7 @@ func _build_shell() -> void:
 	_btn_sound = _add_quick(quick, func(): sound_toggle_requested.emit())
 	_add_quick(quick, func(): reset_car_requested.emit()).text = "Put Car on the Grid"
 	_add_quick(quick, func(): calibration_requested.emit()).text = "Radio Cal"
+	_add_quick(quick, _open_board).text = "Lap Records"
 
 	_lbl_summary = Label.new()
 	_lbl_summary.add_theme_font_size_override("font_size", 13)
@@ -236,6 +242,10 @@ func _rebuild_controls() -> void:
 		c.queue_free()
 
 	_update_summary()
+	if _board_open:
+		_build_board()
+		_building = false
+		return
 
 	# --- 1. CLASS & CAR ---
 	_add_section("1. Racing Class")
@@ -365,14 +375,22 @@ func _rebuild_controls() -> void:
 			_cfg.body_color_id = BodyBuilder.PAINT_ORDER[idx]
 		else: # Start from the current paint
 			_cfg.body_color_id = "#" + (BodyBuilder.get_paint(_cfg.body_color_id)["main"] as Color).to_html(false)
+			_cfg.body_trim_color = ""
 		_rebuild_controls()
 		setup_changed.emit(true, false)
 	)
 	if custom_paint:
-		_add_color_picker("Custom Colour", BodyBuilder.get_paint(_cfg.body_color_id)["main"], func(c: Color):
+		var paint: Dictionary = BodyBuilder.get_paint(_cfg.body_color_id, _cfg.body_trim_color)
+		var pickers: Array[ColorPickerButton] = []
+		pickers.append(_add_color_picker("Main Colour", paint["main"], func(c: Color):
 			_cfg.body_color_id = "#" + c.to_html(false)
+			pickers[1].color = BodyBuilder.get_paint(_cfg.body_color_id, _cfg.body_trim_color)["accent"] # Follows until it's chosen
 			setup_changed.emit(true, false)
-		)
+		))
+		pickers.append(_add_color_picker("Trim Colour", paint["accent"], func(c: Color):
+			_cfg.body_trim_color = "#" + c.to_html(false)
+			setup_changed.emit(true, false)
+		))
 
 	for is_front in [true, false]:
 		var tire_ids: Array = _cfg.get_legal_tires(is_front)
@@ -551,6 +569,118 @@ func _rebuild_controls() -> void:
 
 	_add_screen_and_sound()
 	_building = false
+
+
+func _open_board() -> void:
+	_board_open = true
+	_board_track = _current_track_id
+	_board_class = ""
+	_board_row = -1
+	_show_notice("")
+	_rebuild_controls()
+	_to_top()
+
+
+## Leaves the lap records. False if they weren't open.
+func go_back() -> bool:
+	if not _board_open:
+		return false
+	_board_open = false
+	_rebuild_controls()
+	_to_top()
+	return true
+
+
+func _to_top() -> void:
+	for _i in range(2): # After the rebuilt sheet has put itself back where it was
+		await get_tree().process_frame
+	_scroll.scroll_vertical = 0
+	focus_first()
+
+
+## The quickest clean laps on one track.
+func _build_board() -> void:
+	_add_section("Lap Records")
+	_add_wide_button("Back to Pit Setup", "board:back", go_back)
+	var names: Array[String] = []
+	var at: int = 0
+	for i in range(_tracks.size()):
+		names.append(_tracks[i]["label"])
+		if _tracks[i]["id"] == _board_track:
+			at = i
+	_add_dropdown("Track", names, at, func(idx: int):
+		_board_track = _tracks[idx]["id"]
+		_board_row = -1
+		_rebuild_controls()
+	)
+	var classes: Array = [""] + _cfg.class_catalog.keys()
+	var titles: Array[String] = ["All classes"]
+	for id in _cfg.class_catalog:
+		titles.append(str(_cfg.class_catalog[id]["title"]))
+	_add_dropdown("Class", titles, classes.find(_board_class), func(idx: int):
+		_board_class = classes[idx]
+		_board_row = -1
+		_rebuild_controls()
+	)
+	var board: Array = LapRecords.get_board(_board_track, _board_class)
+	if board.is_empty():
+		_add_help("No laps yet. Each car's best clean lap is kept here, on this device only.")
+		return
+	for i in range(board.size()):
+		var lap: Dictionary = board[i]
+		var car: String = str(_cfg.chassis_catalog.get(lap["chassis"], {}).get("name", lap["chassis"]))
+		var b: Button = _add_wide_button("%d.  %s   %s   %s\n%s  |  %s  |  %s  |  v%s" % [i + 1, LapTimer.format_time(lap["time"]),
+			"quickest" if i == 0 else "+%.3f" % (lap["time"] - board[0]["time"]), car,
+			_cfg.class_catalog.get(lap["class"], {}).get("title", lap["class"]), _cfg.motor_catalog.get(lap["motor"], {}).get("name", lap["motor"]),
+			lap.get("date", ""), lap["version"]], "board:%d" % i, func():
+				_board_row = -1 if _board_row == i else i
+				_rebuild_controls()
+		)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 14)
+		if lap["version"] != LapRecords.get_version():
+			b.modulate = Color(1, 1, 1, 0.65)
+		if _board_row == i:
+			_add_help(_describe(lap["setup"]))
+			_add_wide_button("Use this setup on this track", "board:use", func(): _use_record(lap))
+	_add_help("Best clean lap for each car, on this device only. Laps with a reset, a marshal's help, a setup change or a cut across the grass don't count. Times from other versions of the game are dimmed: the cars drove differently.")
+
+
+## The parts of a setup that matter most to a lap time.
+func _describe(setup: Dictionary) -> String:
+	var parts: Array[String] = [
+		str(_cfg.surface_catalog.get(setup.get("surface_id", ""), {}).get("name", "")),
+		"%d g" % roundi(float(setup.get("mass_kg", 0.0)) * 1000.0),
+		"%dT pinion" % int(setup.get("pinion_teeth", 0)),
+		"front %s" % _cfg.tire_catalog.get(setup.get("front_tire_id", ""), {}).get("name", "?"),
+		"rear %s" % _cfg.tire_catalog.get(setup.get("rear_tire_id", ""), {}).get("name", "?"),
+		"sauce %d%%" % roundi(float(setup.get("tire_sauce", 0.0)) * 100.0)]
+	return "  |  ".join(parts.filter(func(p): return p != ""))
+
+
+func _use_record(lap: Dictionary) -> void:
+	_board_open = false
+	if _current_track_id != _board_track: # First, because a dirt lot changes the car
+		_current_track_id = _board_track
+		setup_changed.emit(false, true)
+	_cfg.from_setup_dict(lap["setup"])
+	_rebuild_controls()
+	setup_changed.emit(true, true)
+	_show_notice("Setup from the %s lap." % LapTimer.format_time(lap["time"]))
+	_to_top()
+
+
+func _add_wide_button(text: String, row: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(0, 54 if "\n" in text else 40)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS # Lets a drag that starts on a button scroll the sheet
+	b.set_meta("row", row)
+	b.pressed.connect(cb)
+	_content_vb.add_child(b)
+	_mark(b)
+	return b
 
 
 func _add_spring_dropdown(label_text: String, which: String, field: String) -> void:
@@ -771,7 +901,7 @@ func _add_slider(label_text: String, mn: float, mx: float, step_val: float, curr
 	)
 
 
-func _add_color_picker(label_text: String, current: Color, cb: Callable) -> void:
+func _add_color_picker(label_text: String, current: Color, cb: Callable) -> ColorPickerButton:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
 	_content_vb.add_child(hb)
@@ -789,6 +919,7 @@ func _add_color_picker(label_text: String, current: Color, cb: Callable) -> void
 	picker.color_changed.connect(cb)
 	picker.set_meta("row", label_text)
 	hb.add_child(picker)
+	return picker
 
 
 func _add_checkbox(label_text: String, checked: bool, cb: Callable) -> void:

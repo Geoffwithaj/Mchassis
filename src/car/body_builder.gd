@@ -59,12 +59,14 @@ static func resolve_body(id: String) -> String:
 	return id if BodySpecs.has(id) else "ford_rs200"
 
 
-## Paint colours for a PAINT_COLORS id, or for any custom colour given as "#rrggbb".
-static func get_paint(id: String) -> Dictionary:
+## Paint colours for a PAINT_COLORS id, or for any custom colour given as "#rrggbb", with its own trim colour if given.
+static func get_paint(id: String, trim_color: String = "") -> Dictionary:
 	if not id.begins_with("#"):
 		return PAINT_COLORS.get(id, PAINT_COLORS["rally_red"])
 	var main := Color.from_string(id, Color.WHITE)
 	var trim: Color = Color(0.10, 0.12, 0.16) if main.get_luminance() > 0.45 else Color(0.96, 0.96, 0.98)
+	if trim_color.begins_with("#"):
+		trim = Color.from_string(trim_color, trim)
 	return {"name": "Custom", "main": main, "accent": trim, "rim": Color(0.94, 0.94, 0.95)}
 
 
@@ -80,7 +82,7 @@ static func build_body_shell(parent: Node3D, cfg: ChassisConfig) -> Dictionary:
 	var style: String = resolve_body(cfg.body_style)
 	var spec: Dictionary = BodySpecs.get_spec(style)
 	var map := ShellMap.new(spec, cfg)
-	var paint: Dictionary = get_paint(cfg.body_color_id)
+	var paint: Dictionary = get_paint(cfg.body_color_id, cfg.body_trim_color)
 	var open_wheel: bool = BodySpecs.get_kind(style) == "formula"
 
 	var baked: ArrayMesh = load(BAKED % [style, "shell.res"])
@@ -455,7 +457,7 @@ const RIMS := {
 static func build_wheel_mesh(parent: Node3D, cfg: ChassisConfig, is_front: bool, side: float) -> void:
 	var t_rad: float = cfg.get_tire_radius_m(is_front)
 	var hw: float = cfg.get_tire_width_m(is_front) * 0.5 * side # Outward
-	var paint: Dictionary = get_paint(cfg.body_color_id)
+	var paint: Dictionary = get_paint(cfg.body_color_id, cfg.body_trim_color)
 	var tire_mat := _make_material(Color(0.115, 0.115, 0.12), 0.68, 0.0)
 	tire_mat.set_meta("dirt", 1.0)
 	var wall_mat := _make_material(Color(0.15, 0.15, 0.155), 0.55, 0.0)

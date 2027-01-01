@@ -512,6 +512,11 @@ func set_active_region(x: float, z: float, reach: float) -> void:
 	_near_bounds = abs(x) + reach > half_width - 0.1 or abs(z) + reach > half_depth - 0.1
 
 
+## True with the whole car past the kerbs, on a track that only has grass beside it. Walls keep it on the others.
+func is_off_track(p: Vector2) -> bool:
+	return has_grass and _follow_lane(p) > lane_half_width + KERB_WIDTH + 0.1
+
+
 ## Finds the centre line point nearest the car, looking near the last one first. Returns the distance to the line.
 func _follow_lane(p: Vector2) -> float:
 	var n: int = centre_line.size()
