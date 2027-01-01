@@ -43,6 +43,11 @@ Reference photos: Wikimedia Commons category pages and 500 px previews (the orig
 
 Full detail and sources: `docs/car-data.md`. Read it before changing a number.
 
+**Who changes which numbers** (full table in `docs/threads/physics.md`): Physics decides how a car grips, rolls and steers; Cars decides what a car is.
+- Physics: all grip and shape figures in `tire_presets.json`, `surface_presets.json`, `cg_height_mm` and `steering_throw` in the chassis files, `rear_pods.json`, glue and insert scales. It tells the coordinator, so Cars can keep `car-data.md` right.
+- Cars: bodies, paint, tire sizes, names and fitment, motors, race classes, everything from a kit (gears, sizes, weight and split, springs, kit settings) and starting setups, including `max_steer_deg`.
+- A new kit takes the tires and `cg_height_mm` of its nearest relative. Never both threads in one data file at once: the coordinator says whose turn it is.
+
 **Files**
 - Chassis: `data/chassis_presets.json` (Minis and the front-drive touring car), `chassis_touring.json`, `chassis_formula.json`, `chassis_rally.json`. A kit names a `base` and lists only what differs.
 - `data/motor_presets.json`, `tire_presets.json`, `race_classes.json`, `rear_pods.json`. Loading and rule enforcement: `src/physics/chassis_config.gd`.
@@ -64,7 +69,7 @@ Full detail and sources: `docs/car-data.md`. Read it before changing a number.
 - 21 touring and 8 formula kits removed at the owner's request: estimates that drove almost alike (git 056b462). `REPLACED_CHASSIS` maps their setups.
 
 **Owner corrections and feel that the data must keep**
-- M-05 and M-06 are "far more likely to roll" than M-07 and M-08. Their raised centre of gravity is judgement set to get this (`docs/m05-m06-roll.md`, `docs/tire-combo.md`), so don't "correct" it without a new roll check. Touring and F1 should rarely roll.
+- M-05 and M-06 are "far more likely to roll" than M-07 and M-08. Their raised centre of gravity is judgement set to get this (`docs/m05-m06-roll.md`, `docs/tire-combo.md`); it is Physics' number now. Touring and F1 should rarely roll.
 - The M-07 and M-08 are "very closely matched" in good hands; the rear-motor M-06 should be much less forgiving than the mid-motor M-08.
 - Steering throw 70% on the M-05 (80% other Minis) is the owner's baseline.
 
