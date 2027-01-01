@@ -5,11 +5,12 @@ Covers the solver (`src/physics/`), tire model, surface grip and physics tests. 
 ## Now (January 1, 2027, version 2.4)
 
 - No job running. The owner drove 2.4 and is happy: "dual rates to 100, steering throw to 70 worked very well. That should be the new baseline." 2.4 already starts the M-05 there.
-- **Open:** the M-06 rolls from mistakes more than the M-05 (12 against 5 of 480 on CARCAR). The owner hasn't said if that's right.
-- **Open:** limited front droop makes Minis roll more in the sim. Drivers say less.
-- **If asked for more rolling at full stick** at the M-05's starting setup: Mini `pacejka_c` x0.75 and `pacejka_b` raised by the same factor, at 70% throw. 0.14 s a lap slower, twice the rolls from mistakes (`docs/full-stick-rolling.md`).
-- Touring, USGT, FWD and F1 tires don't have the edge fold, glue steps or inserts. Front-wheel-drive touring is known to be too quick (about 7% behind touring stock, the club shows 12%).
-- Nothing unmerged is wanted. Two branches hold dropped trials, kept for their write-ups: `-tireroll` (strip tire) and `-flex` (twisting chassis).
+- **Open:** the M-06 rolls from mistakes more than the M-05 (2.4: 12 against 5 of 480 on CARCAR, normal pace, 50% sauce). Flooring it mid-corner causes 9 of the M-06's 12, flicks all of the M-05's. The owner hasn't said if that's right.
+- **Open:** limited front droop makes Minis roll more in the sim. Drivers say less. Never diagnosed, and measured only on open carpet in 2.3 (`docs/tire-combo.md`). Untested guess: the inside front runs out of travel, so the outside front takes the load sooner. Start by logging the four wheel loads through one roll, with and without.
+- **If asked for more rolling at full stick** at the M-05's starting setup: Mini `pacejka_c` x0.75 and `pacejka_b` raised by the same factor, at 70% throw. 0.14 s a lap slower, twice the rolls from mistakes (`docs/full-stick-rolling.md`). Measured only, no branch to merge: change each Mini tire in `tire_presets.json`, then recheck everything.
+- The edge fold and inserts are Mini only. Glue steps work on every carpet car, so a change to the `GLUE_*` scales changes every class except rally. Extending fold and inserts isn't wanted so far.
+- Front-wheel-drive touring is known to be too quick: about 7% behind touring stock in 2.4, the club shows 12% from only 2 events. The 4% and 5% in other documents are older.
+- Nothing unmerged is wanted. Two branches hold dropped trials, kept for their write-ups: `-tireroll` (strip tire) and `-flex` (twisting chassis). The Mini tire study (`docs/mini-tire-balance.md`) is an idea, not a pending decision, and its figures predate 2.2 to 2.4. Its one untried part: glue's flat grip loss may be counted twice with the dry outer edge.
 
 ## Setup
 
@@ -32,7 +33,7 @@ Covers the solver (`src/physics/`), tire model, surface grip and physics tests. 
 
 ## Who changes which numbers
 
-The rule: **Physics decides how a car grips, rolls and steers; Cars decides what a car is.** Where both could apply, Physics changes the number and tells the coordinator, so Cars can keep `docs/car-data.md` right.
+The rule: **Physics decides how a car grips, rolls and steers; Cars decides what a car is.** Where both could apply, Physics changes the number and tells the coordinator, so Cars can keep `docs/car-data.md` right. Cars tuned the grip figures in `tire_presets.json` and has agreed that Physics owns them now.
 
 | Physics changes | Cars changes |
 |---|---|

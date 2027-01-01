@@ -14,7 +14,7 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 
 **To settle after the owner drives 2.3**
 
-- At CARCAR the M-06 now rolls more than the M-05: 20 against 3 of 480 single mistakes at normal pace. Right or too much?
+- At CARCAR the M-06 rolls more than the M-05: 12 against 5 of 480 single mistakes at normal pace (2.4). Right or too much?
 - Limited front droop makes rolling worse in the sim. Drivers say it helps.
 - Touring, USGT, FWD and F1 still have the old tires.
 - Windows works, controller included, when built with Godot 4.6.3. Godot 4.3 didn't see the owner's Bluetooth Xbox controller. Keep building Windows with the newer one.
@@ -29,7 +29,7 @@ The owner on 2.4: "dual rates to 100, steering throw to 70 worked very well. Tha
 
 For when it resumes:
 - Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
-- The drivers need an easier level. The roughest one is still quicker than the owner.
+- The drivers need an easier level.
 - Measure five cars on the owner's phone before building the race.
 
 Five cars' physics took 2.3 to 2.9 ms per frame on the test machine, of 16.7 available. Walls, contact and the driving come on top, and a phone is slower.
@@ -70,7 +70,7 @@ Idea: keep "how well it works" as one slider, and add a front width choice (none
 
 - Character trial: give each car the feel owners describe. Leave chassis flex out (trial on the `-flex` branch).
 - M-05 and M-06 should be "far more likely to roll" than the M-07 and M-08. In a steady corner they now roll from 60% sauce, the others from 80%. The owner hasn't yet said whether to change this.
-- The FWD touring car is 5% behind Touring Stock; the club shows 12%.
+- The FWD touring car is about 7% behind Touring Stock; the club shows 12% (from only 2 events).
 - Done in 2.1: the orange "Inside Wheel Lift" alert is now a small mark that shows only on two wheels.
 - Tilt test and circle test at the club would replace the biggest guesses.
 
@@ -172,4 +172,4 @@ The owner has also heard that the M-07 and M-08 are "very closely matched if bot
 
 The owner has heard that "the rear motor on the m06 makes it much less forgiving than the midmotor m08". The sim gives both the same 42% front weight, although the M-06's motor sits behind the rear axle. The trial now includes the M-06: weight placement estimated from where the parts sit, and a check of which car is harder to save.
 
-**Status, December 31, 2026:** the new M-07 and M-08 setups are live (2feaa8c). The Mini tire study is done (`docs/mini-tire-balance.md` at 42acde9 on `claude/dreamy-babbage-wsjdow`, not merged). One change to front glue and how tires hold on in a slide helps the M-07 turn (half turn at full throttle 5.3 to 4.0 m) and lets the M-08 spin, but not the M-05 swapping ends or the M-06 being less forgiving. Next: the owner drives the live cars, then decides whether to try it.
+**Status, December 31, 2026:** the new M-07 and M-08 setups are live (2feaa8c). The Mini tire study is done (`docs/mini-tire-balance.md`; not adopted, superseded by the later tire work). One change to front glue and how tires hold on in a slide helps the M-07 turn (half turn at full throttle 5.3 to 4.0 m) and lets the M-08 spin, but not the M-05 swapping ends or the M-06 being less forgiving.
