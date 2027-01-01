@@ -17,7 +17,7 @@ enum Mode {
 const VIEWS: Array[Dictionary] = [
 	{"name": "Stand", "short": "Stand", "mode": Mode.ROSTRUM, "frame": 2.35},
 	{"name": "Stand close", "short": "Close", "mode": Mode.ROSTRUM, "frame": 1.65},
-	{"name": "Stand wide", "short": "Wide", "mode": Mode.ROSTRUM, "fov": 40.0},
+	{"name": "Stand wide", "short": "Wide", "mode": Mode.ROSTRUM, "fov": 55.0},
 	{"name": "Chase", "short": "Chase", "mode": Mode.CHASE},
 	{"name": "Overhead", "short": "Top", "mode": Mode.OVERHEAD},
 ]
@@ -37,7 +37,10 @@ const HEAD_PULL := 0.7         # 1/s
 const HEAD_CHASE := 3.0        # Added to that as the car nears the edge of the screen, 1/s
 const HEAD_REST := Vector2(0.1, 0.6) # How far off the middle the car may be before the head gets going, as a share of the way to the edge
 const HEAD_LAG := 0.2          # Seconds it takes to start and stop turning
-const HEAD_EDGE := Vector2(0.86, 0.72) # The car never gets closer to the edge than this
+const HEAD_EDGE := Vector2(0.86, 0.80) # The car never gets closer to the edge than this
+const HEAD_NOD := 0.15         # How far the head tips with the car, from looking at the middle of the track. The eyes do the rest
+const HEAD_NOD_PULL := 4.0     # 1/s
+const HEAD_NOD_ROOM := 0.68    # Past this share of the way to the top or bottom edge, the head tips with the car after all
 const HEAD_STEP := 0.01        # Seconds
 
 # Chase
@@ -194,24 +197,38 @@ func _turn_head(car: Vector3, dt: float, fresh: bool) -> void:
 	var side: float = tan(deg_to_rad(fov) * 0.5)
 	var half := Vector2(atan(side), atan(side / aspect)) if upright else Vector2(atan(side * aspect), atan(side))
 	var at := _angles(Vector3(car.x, _height, car.z) - _rostrum_pos)
+	# The head stays near one tilt: a car near the stand runs down the screen instead of pulling the whole view down
+	var rest: float = _angles(-_rostrum_pos).y
+	var room: float = half.y * HEAD_NOD_ROOM
+	var down: float = at.y if fresh else _seen_tilt(at)
+	var low: float = (down - rest) * (1.0 - HEAD_NOD)
+	var wanted := Vector2(at.x, down - low / pow(1.0 + pow(absf(low) / room, 4.0), 0.25))
 	if fresh:
-		_head = at
+		_head = wanted
 		_head_speed = Vector2.ZERO
 	else:
 		var steps: int = maxi(1, ceili(dt / HEAD_STEP))
 		var h: float = dt / steps
 		var ease_in: float = 1.0 - exp(-h / HEAD_LAG)
 		for _i in range(steps):
-			var off := Vector2(wrapf(at.x - _head.x, -PI, PI), at.y - _head.y)
+			var off := Vector2(wrapf(wanted.x - _head.x, -PI, PI), wanted.y - _head.y)
 			for k in range(2):
 				var share: float = absf(off[k]) / half[k]
 				var pull: float = HEAD_PULL * share / (share + HEAD_REST[k]) + HEAD_CHASE * smoothstep(0.4, HEAD_EDGE[k], share)
+				if k == 1:
+					pull = HEAD_NOD_PULL
 				_head_speed[k] = lerpf(_head_speed[k], off[k] * pull, ease_in)
 				_head[k] += _head_speed[k] * h
-		var left := Vector2(wrapf(at.x - _head.x, -PI, PI), at.y - _head.y)
-		_head = at - left.clamp(-half * HEAD_EDGE, half * HEAD_EDGE)
+	_head.x = at.x - clampf(wrapf(at.x - _head.x, -PI, PI), -half.x * HEAD_EDGE.x, half.x * HEAD_EDGE.x)
+	down = _seen_tilt(at)
+	_head.y = down - clampf(down - _head.y, -half.y * HEAD_EDGE.y, half.y * HEAD_EDGE.y)
 	var look := Vector3(sin(_head.x) * cos(_head.y), sin(_head.y), -cos(_head.x) * cos(_head.y))
 	look_at_from_position(_rostrum_pos, _rostrum_pos + look, Vector3.UP)
+
+
+## How far up or down the car is for a head turned as it is now: off to one side, something below the eyes sits lower on the screen.
+func _seen_tilt(at: Vector2) -> float:
+	return atan2(tan(at.y), maxf(cos(at.x - _head.x), 0.05))
 
 
 static func _angles(to: Vector3) -> Vector2:

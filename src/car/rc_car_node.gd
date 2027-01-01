@@ -68,7 +68,7 @@ func rebuild_visuals(cfg: ChassisConfig) -> void:
 
 
 	_build_shadow(cfg)
-	var look: Array = [cfg.chassis_id, cfg.body_style, cfg.body_color_id]
+	var look: Array = [cfg.chassis_id, cfg.body_style, cfg.body_color_id, cfg.body_trim_color]
 	set_dirt(_dirt if look == _look else 0.0)
 	_look = look
 	var outdoor: bool = cfg.surface_id == "outdoor_asphalt" or cfg.surface_data.has("loose")

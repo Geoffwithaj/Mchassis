@@ -207,6 +207,7 @@ func _marshal_flip_in_place() -> void:
 	if fwd_flat.length_squared() > 0.01:
 		yaw = atan2(-fwd_flat.x, -fwd_flat.z)
 	_track.place_car(_state, _state.position.x, _state.position.z, yaw, _cfg.get_cg_height_m())
+	_lap_timer.clean = false
 	_hud.show_alert("Corner Marshal: Car back on wheels!", Color(0.45, 0.95, 0.55), 1.4)
 
 
@@ -244,7 +245,7 @@ func _handle_pad(dt: float) -> void:
 		if _menu_pad.steer_menu(menu, _radio, presses, dt):
 			if menu == _cal_ui:
 				_cal_ui.close_wizard()
-			else:
+			elif not _setup_ui.go_back():
 				_setup_ui.close_sheet()
 	else:
 		for btn in presses:
@@ -289,6 +290,7 @@ func _toggle_sound() -> void:
 
 
 func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
+	_lap_timer.clean = false # The rest of this lap is on another setup
 	var new_track_id: String = _setup_ui.get_selected_track_id()
 	var switched_track: bool = new_track_id != _track.track_id
 	if switched_track or rebuild_track:
@@ -353,7 +355,9 @@ func _process(delta: float) -> void:
 		var lap_evt: Dictionary = _lap_timer.update(_state.position, _track, simulated)
 		if bool(lap_evt["lap_completed"]):
 			var t_str: String = LapTimer.format_time(float(lap_evt["lap_time"]))
-			if bool(lap_evt["new_best"]):
+			if bool(lap_evt["clean"]) and LapRecords.add(_track.track_id, _cfg, float(lap_evt["lap_time"])):
+				_hud.show_alert("LAP RECORD FOR THIS CAR!  %s" % t_str, UiTheme.ORANGE, 3.0)
+			elif bool(lap_evt["new_best"]):
 				_hud.show_alert("NEW BEST LAP!  %s" % t_str, Color(0.35, 1.0, 0.55), 2.5)
 			else:
 				_hud.show_alert("LAP %d:  %s" % [_lap_timer.lap_count, t_str], Color(0.95, 0.95, 1.0), 1.8)

@@ -89,6 +89,7 @@ var pinion_options: Array = [16, 18, 20, 22, 24]
 var internal_gear_numerator: float = 115.56
 var body_color: Color = Color(0.90, 0.20, 0.18)
 var body_color_id: String = "rally_red"
+var body_trim_color: String = "" # "#rrggbb", only with a custom body colour. "" picks one that stands out
 var body_style: String = "vw_golf"
 
 # Tunable geometry & mass (setup sheet)
@@ -385,6 +386,7 @@ func apply_chassis_preset(id: String) -> void:
 	var col: Array = d.get("body_color", [0.85, 0.2, 0.2])
 	body_color = Color(float(col[0]), float(col[1]), float(col[2]))
 	body_color_id = str(d.get("body_color_id", "rally_red"))
+	body_trim_color = ""
 	body_style = str(d.get("body_style", "vw_golf"))
 
 	var def_tire: String = str(d.get("default_tire_preset", "tamiya_60d_sgrip"))
@@ -681,7 +683,8 @@ func to_setup_dict() -> Dictionary:
 		"sauce_front_width": sauce_front_width,
 		"sauce_rear_width": sauce_rear_width,
 		"body_style": body_style,
-		"body_color_id": body_color_id
+		"body_color_id": body_color_id,
+		"body_trim_color": body_trim_color
 	}
 
 
@@ -761,6 +764,7 @@ func from_setup_dict(d: Dictionary) -> void:
 	sauce_front_width = clamp(float(d.get("sauce_front_width", sauce_front_width)), 0.0, 1.0) # Older setups: the car's default
 	sauce_rear_width = clamp(float(d.get("sauce_rear_width", sauce_rear_width)), 0.0, 1.0)
 	body_color_id = str(d.get("body_color_id", body_color_id))
+	body_trim_color = str(d.get("body_trim_color", ""))
 	var saved_body: String = str(d.get("body_style", body_style))
 	saved_body = BodyBuilder.BODY_ALIASES.get(saved_body, saved_body)
 	if BodySpecs.has(saved_body):
