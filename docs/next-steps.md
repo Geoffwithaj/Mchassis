@@ -23,7 +23,16 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 
 The M-05 wouldn't roll at full stick in 2.3 because the front slid first. The owner found that less throw and more sauce made it "flip easily", and that 70% throw with 50% expo was well mannered, so the tires stayed as they were. Stronger tires that hold on in a slide are measured and ready if the owner wants it livelier (`docs/full-stick-rolling.md`).
 
-Nothing is planned yet for the release after this. Waiting for the owner's drive in 2.4.
+The owner on 2.4: "dual rates to 100, steering throw to 70 worked very well. That should be the new baseline."
+
+**Next: races against computer drivers.** The goal is a 5 car heat of 5 minutes.
+
+| Step | State |
+|---|---|
+| 1. Computer drivers that lap every track for 5 minutes and recover by themselves (scripts only), and a main menu with Practice and Race | Started on the `-race` branch |
+| 2. Car to car contact, start, race clock, results by laps and time, drivers of different levels with made-up names | After the owner has seen what step 1 costs |
+
+Five cars' physics took 2.3 to 2.9 ms per frame on the test machine, of 16.7 available. Walls, contact and the driving come on top, and a phone is slower.
 
 Other sims with tires split across the width: [Speed](https://github.com/philippkaser/Speed) (3 ribs, load shifts with camber and cornering; no license shown) and [LibreCorsa](https://github.com/librecorsa/librecorsa) (3 strips; AGPL 3.0). Learn from the ideas, don't copy code. None found models inserts or sidewall glue.
 
@@ -102,9 +111,9 @@ Existing projects to look at first (from search results on December 30, 2026; no
 
 No open source RC sim with dirt turned up.
 
-## 4. Parked: other cars with computer drivers
+## 4. Other cars with computer drivers (started January 1, 2027, see section 0)
 
-The owner's idea: race against other cars, with drivers based on the real timing of different club drivers but given different names. Parked, so don't start until they ask.
+The owner's idea: race against other cars, with drivers based on the real timing of different club drivers but given different names.
 
 - Drivers: built from patterns, not from anyone's own lap times (the owner's direction: "about who drives how"). Group results by level, such as A-main podium, A-main midfield, B-main and C-main, and find what is typical of each: gap to the winner, how much laps vary, how often a lap goes wrong and how much it costs, how the first laps compare with the last.
 - Each computer driver is then a made-up person drawn from one of those levels, with a style on top: smooth, aggressive, slow starter, fades late. Lap times show pace and consistency, but not style such as lines or braking, so those are the owner's knowledge or invention.
