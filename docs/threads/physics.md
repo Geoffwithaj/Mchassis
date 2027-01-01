@@ -33,7 +33,7 @@ Covers the solver (`src/physics/`), tire model, surface grip and physics tests. 
 
 ## Who changes which numbers
 
-The rule: **Physics decides how a car grips, rolls and steers; Cars decides what a car is.** Where both could apply, Physics changes the number and tells the coordinator, so Cars can keep `docs/car-data.md` right. This split is a proposal: Cars tuned the grip figures in `tire_presets.json`, so check with the coordinator that Cars has agreed before changing them.
+The rule: **Physics decides how a car grips, rolls and steers; Cars decides what a car is.** Where both could apply, Physics changes the number and tells the coordinator, so Cars can keep `docs/car-data.md` right. Cars tuned the grip figures in `tire_presets.json` and has agreed that Physics owns them now.
 
 | Physics changes | Cars changes |
 |---|---|
