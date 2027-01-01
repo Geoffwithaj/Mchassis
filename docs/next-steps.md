@@ -25,12 +25,12 @@ The M-05 wouldn't roll at full stick in 2.3 because the front slid first. The ow
 
 The owner on 2.4: "dual rates to 100, steering throw to 70 worked very well. That should be the new baseline."
 
-**Next: races against computer drivers.** The goal is a 5 car heat of 5 minutes.
+**Races against computer drivers: parked by the owner (January 1, 2027) after step 1.** Step 1 (computer drivers and main menu) is on the `-race` branch, not merged or released. See `docs/computer-drivers.md` there.
 
-| Step | State |
-|---|---|
-| 1. Computer drivers that lap every track for 5 minutes and recover by themselves (scripts only), and a main menu with Practice and Race | Started on the `-race` branch |
-| 2. Car to car contact, start, race clock, results by laps and time, drivers of different levels with made-up names | After the owner has seen what step 1 costs |
+For when it resumes:
+- Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
+- The drivers need an easier level. The owner's best with the M-07 is about 15 s; on CARCAR A the roughest driver averages 14.7 s.
+- Measure five cars on the owner's phone before building the race.
 
 Five cars' physics took 2.3 to 2.9 ms per frame on the test machine, of 16.7 available. Walls, contact and the driving come on top, and a phone is slower.
 
