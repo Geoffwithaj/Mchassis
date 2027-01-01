@@ -2,16 +2,22 @@ extends SceneTree
 ## Which mistakes roll a car, on flat, open carpet. Every move is made at several speeds and steering angles.
 ##   godot --headless --path . -s tools/roll_test.gd -- class=vintage_mini chassis=m05 sauces=0.5,0.75,1
 ## Options: width=1 (front sauce width; the car's own if left out)  glue=0  front_tire=<id>  set=<ChassisConfig property>:<value>,...
-##          show=1 (every move that rolled)
+##          stick=1 (only the second line)  show=1 (every move that rolled)
 ## Moves: "hold" = turn in and keep the steering and throttle there, "flick" = hard left, then right,
 ##        "power" = turn in off the throttle, then floor it 0.4 s later, "ease" = as hold, but the steering is halved as
 ##        soon as the mark in the lap panel would come on.
+## The second line is a pad or radio thrown hard: full throttle, the stick moved in STICK_TIME through the game's usual expo,
+##        "stick" = turn in and stay there, "throw" = one way, then the other. Rolls of 6 speeds, at each stick position.
 ## Each count is moves that rolled out of moves made. "lift" counts the ones that got onto two wheels.
 
 const STEP := 1.0 / 60.0
 const SPEEDS: Array[float] = [4.0, 5.5, 7.0, 8.5]
 const STEERS: Array[float] = [0.3, 0.45, 0.6, 0.8, 1.0]
 const MARK_DELAY := 0.06
+const STICK_SPEEDS: Array[float] = [4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
+const STICKS: Array[float] = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+const STICK_TIME := 0.1
+const EXPO := 0.2 # RadioInput's starting value
 
 
 func _initialize() -> void:
@@ -33,7 +39,7 @@ func _initialize() -> void:
 		var out: Array[String] = []
 		var rolled_moves: Array[String] = []
 		var warned: Array[float] = []
-		for move in ["hold", "flick", "power", "ease", "late"]:
+		for move in (["hold", "flick", "power", "ease", "late"] if not o.has("stick") else []):
 			var made: int = 0
 			var rolled: int = 0
 			var lifted: int = 0
@@ -52,6 +58,18 @@ func _initialize() -> void:
 		warned.sort()
 		print("ROLL %s w%.2f sauce %3d%% %s| %s | mark to roll %s" % [o["chassis"], cfg.sauce_front_width, sauce * 100.0, o["set"] + " ", "  ".join(out),
 			"%.2f s least, %.2f s typical" % [warned[0], warned[warned.size() / 2]] if not warned.is_empty() else "-"])
+		var line: String = "STICK %s w%.2f sauce %3d%% %s| stick 40..100%%" % [o["chassis"], cfg.sauce_front_width, sauce * 100.0, o["set"] + " "]
+		for move in ["stick", "throw"]:
+			line += " | %s" % move
+			for stick in STICKS:
+				var count: int = 0
+				for v in STICK_SPEEDS:
+					var r: Vector2 = _drive(cfg, move, v, stick, 1.0)
+					count += int(r.x >= 0.0)
+					if r.x >= 0.0:
+						rolled_moves.append("%s %.1f m/s %d%% stick at %.2f s" % [move, v, stick * 100.0, r.x])
+				line += " %d" % count
+		print(line)
 		if o.has("show"):
 			print("  " + "\n  ".join(rolled_moves))
 	quit()
@@ -67,11 +85,16 @@ func _drive(cfg: ChassisConfig, move: String, v: float, steer: float, throttle: 
 	var solver := RCPhysicsSolver.new()
 	var tipping: float = 0.0
 	var mark: float = -1.0
+	var at: float = 0.0
 	for k in range(int(2.4 / STEP)):
 		var t: float = k * STEP - 0.2
 		var wheel: float = steer if t >= 0.0 else 0.0
 		var gas: float = throttle if t >= 0.0 else 0.4
-		if move == "flick" and t < 0.3:
+		if move == "stick" or move == "throw":
+			var way: float = -1.0 if move == "throw" and t < 0.3 else 1.0
+			at = move_toward(at, steer * way if t >= 0.0 else 0.0, STEP / STICK_TIME)
+			wheel = lerpf(at, at * at * at, EXPO)
+		elif move == "flick" and t < 0.3:
 			wheel = -wheel
 		elif move == "power":
 			gas = throttle if t >= 0.4 else 0.0
