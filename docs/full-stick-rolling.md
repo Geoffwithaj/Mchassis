@@ -1,50 +1,51 @@
-# Rolling when pushed hard
+# Rolling when pushed hard: steering throw
 
-January 1, 2027. **Trial, not in a release.** The owner, after driving 2.3: "The m05 won't traction roll even when I push it really really hard." They were right, and the tests had missed it: most of their moves used part steering.
+January 1, 2027. **Trial, not in a release.** The owner, after driving 2.3: "The m05 won't traction roll even when I push it really really hard", and later: "dialing back the dr and saucing made it flip easily."
 
-**Cause:** past its best slip angle a Mini tire lost too much grip, so at full steering the front washed out and nothing could tip the car.
+**Cause:** past its best slip angle a Mini tire loses grip. In 2.3 full steering turned the front wheels so far that the front washed out and nothing could tip the car. It rolled at 40 to 60% steering, not at 100%.
 
-**Change:** Mini tires hold on better in a slide. `pacejka_c` x0.75 and `pacejka_b` /0.75, for all five Mini tires, front and rear. The response to small steering stays the same. A judgement, not a measurement; the idea is from `docs/mini-tire-balance.md`. x0.85 left the M-05 safe at full steering at 50% sauce, and x0.8 nearly so.
+**Change:** each car has a **Steering Throw** in Pit Setup, a share of its full steering lock, saved with the setup. The M-05 starts at 70%; the M-06, M-07, M-08, MG Evo and M-07 on vintage tires at 80%. Every other car, and every setup saved before, stays at 100%. **The tires are as in 2.3.**
 
-## The new test
+Dual Rate in Radio Cal still works on top of it. The setup screen shows the two combined, and the game says so at the start if together they leave less than 60%.
 
-`tools/roll_test.gd` now also moves the steering like a thumb on a pad: full throttle, 0.1 s from centre to where it's going, through the game's usual expo. Rolls out of 6 speeds from 4 to 9 m/s, at 40, 50, 60, 70, 80, 90 and 100% stick:
+Steering expo in Radio Cal is now separate for a gamepad and for an RC radio. New players start at 40% and 20%. Saved calibrations keep their value for both.
 
-| | Version 2.3 | Trial |
+## Full stick
+
+`tools/roll_test.gd` moves the steering like a thumb on a pad: full throttle, 0.1 s from centre to where it's going, 40% expo. Rolls out of 6 speeds from 4 to 9 m/s in turn in and hold, at 40, 50, 60, 70, 80, 90 and 100% stick. 2.3 was measured with 20% expo, its starting value.
+
+| | 2.3 | Trial |
 |---|---|---|
-| M-05, turn in and hold, 50% sauce | 4 5 2 0 0 0 0 | 0 2 3 3 3 2 1 |
-| M-05, left then right, 50% | 6 6 5 0 0 0 0 | 0 5 6 6 6 6 5 |
-| M-05, hold, 100% | 6 6 6 3 0 0 0 | 0 5 6 6 6 6 5 |
-| M-05, left then right, 100% | 6 6 6 6 0 0 0 | 0 6 6 6 6 6 6 |
-| M-06, hold, 50% | 1 2 1 0 0 0 0 | none |
-| M-06, left then right, 50% | 3 3 2 0 0 0 0 | 0 1 1 0 0 0 0 |
-| M-07 and M-08, 50 and 100%, own width | none | none |
+| M-05, 50% sauce | 4 5 2 0 0 0 0 | 0 0 3 6 3 0 0 |
+| M-05, 100% sauce | 6 6 6 3 0 0 0 | 0 0 6 6 6 6 0 |
+| M-05, 100%, 3/4 width | not run | 0 0 6 6 6 6 6 |
+| M-06, 50% sauce | 1 2 1 0 0 0 0 | 0 0 1 2 0 0 0 |
+| M-06, 100% sauce | not run | 0 0 1 6 2 0 0 |
+| M-06, 100%, 3/4 width | not run | 0 0 6 6 6 3 0 |
+| M-07, M-08, 50 and 100%, 1/2 width | none | none |
+| M-07, 100%, full width | not run | 0 0 6 6 6 6 1 |
+| M-08, 100%, full width | not run | 0 2 6 6 6 6 0 |
 
-Without working sauce the M-05 never rolls: it pushes.
+So the M-05 now rolls at full stick with a grippy setup. At the starting setup it still washes out at 90 and 100%.
 
 ## On track
 
-One mistake on a CARCAR lap at normal pace, rolls of 480: **M-05 3 to 22, M-06 20 to 13,** M-07 and M-08 0. So the M-05 is the easiest to roll again. None of the four rolled at its starting setup in the reference laps. Steering halved 0.3 s after the mark still saves about a third of the M-05's holds (16 down to 11), as in 2.3.
+- One mistake on a CARCAR lap at normal pace, rolls of 480, 2.3 to trial: M-05 3 to 5, M-06 20 to 12, M-07 and M-08 0.
+- Quickest clean lap at the starting setup, 2.3 to trial (s): M-05 13.45 to 13.40, M-06 14.29 to 14.19, M-07 13.64 to 13.61, M-08 13.88 to 13.79.
+- Tight corners: all four Minis get round CARCAR layouts A to D at 60, 70, 80 and 100% throw, within 0.1 s of full throw from 70% up. At 60% there is lock to spare: at a careful pace the M-05 and M-07 touched nothing. From 70% up the test driver brushes the inside barrier on B, C and D, as it does at full throw, where it mostly does so more. At 60% and a quicker pace the M-05 and M-06 run 0.3 m off the line on C.
+- Half turn at full lock, slow: about 0.5 m wider for the M-05 at 70% (2.9 to 3.4 m), 0.3 m for the M-07 at 80%.
+- 38 reference laps: only Minis changed.
 
-## Grip trade-off, 100% sauce
+## Tried and left out
 
-Quickest clean lap (s), then rolls in turn in and hold, of 80:
+Holding on better in a slide (`pacejka_c` lower, `pacejka_b` higher by the same factor), at 70% throw and 50% expo. M-05, turn in and hold, 70 to 100% stick:
 
-| Front width | M-05 | M-06 | M-07 | M-08 |
-|---|---|---|---|---|
-| 1/4 | 13.52, 4 | 14.46, 0 | 13.67, 0 | 14.08, 0 |
-| 1/2 | 13.39, 37 | 14.40, 1 | 13.46, 0 | 13.78, 0 |
-| 3/4 | **13.36**, 50 | 13.89, 22 | **13.22**, 0 | 13.51, 0 |
-| Full | 13.56, 61 | **13.82**, 74 | 13.23, 46 | **13.26**, 39 |
+| | 50% sauce | 100% sauce |
+|---|---|---|
+| 2.3 tire | 6 4 0 0 | 6 6 6 0 |
+| x0.9 | 4 4 3 0 | 6 6 6 6 |
+| x0.85 | 2 4 3 3 | 6 6 6 6 |
 
-The M-06 no longer gets slower at full width.
-
-## Starting setup, 2.3 to trial
-
-| | M-05 | M-06 | M-07 | M-08 |
-|---|---|---|---|---|
-| Quickest clean lap, s | 13.45 to 13.46 | 14.29 to 14.37 | 13.64 to 13.65 | 13.88 to 13.94 |
-
-The M-05 still pushes a little on throttle, but its full-throttle half turn is tighter: 5.8 to 5.0 m. Glue to the edge still stops it rolling at 50% sauce. On asphalt the M-06 and M-08 now hold a steady corner and spin only when floored; in 2.3 they spun in the steady corner too. Of 38 reference laps, only Minis changed.
+x0.9 would make the M-05 roll at full stick without a wider front, but rolls from a mistake on track go from 5 to 21 of 480. It is the next step if the throw isn't enough. An earlier version of this trial used x0.75 and no throw.
 
 Nobody has driven it.

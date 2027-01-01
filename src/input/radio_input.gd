@@ -56,6 +56,7 @@ var deadzone: float = 0.045
 var steer_trim: float = 0.0      # -0.15 .. +0.15
 var steer_dual_rate: float = 1.0 # 0.40 .. 1.00
 var steer_expo: float = 0.20     # -0.50 .. +0.50 (positive = softer around center)
+var pad_steer_expo: float = 0.40 # The same for a gamepad: a thumbstick moves far less than a steering wheel
 var throttle_expo: float = 0.0
 
 # Optional Android touch inputs set by MainHUD
@@ -108,6 +109,7 @@ func load_calibration() -> void:
 	steer_trim = float(d.get("steer_trim", steer_trim))
 	steer_dual_rate = float(d.get("steer_dual_rate", steer_dual_rate))
 	steer_expo = float(d.get("steer_expo", steer_expo))
+	pad_steer_expo = float(d.get("pad_steer_expo", steer_expo)) # Once there was one value for both
 	throttle_expo = float(d.get("throttle_expo", throttle_expo))
 
 
@@ -132,6 +134,7 @@ func save_calibration() -> void:
 		"steer_trim": steer_trim,
 		"steer_dual_rate": steer_dual_rate,
 		"steer_expo": steer_expo,
+		"pad_steer_expo": pad_steer_expo,
 		"throttle_expo": throttle_expo
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -363,7 +366,7 @@ func _read_controls(dt: float, ui_blocking_keyboard: bool) -> void:
 				raw_stick = -raw_stick
 			var norm_s: float = _apply_deadzone(clamp(raw_stick, -1.0, 1.0), max(deadzone, 0.06))
 			norm_s = clamp(norm_s + steer_trim, -1.0, 1.0)
-			steer = _apply_expo(norm_s, steer_expo) * steer_dual_rate
+			steer = _apply_expo(norm_s, pad_steer_expo) * steer_dual_rate
 
 			var pulls: Vector2 = get_triggers(dev)
 			throttle = _apply_expo_unipolar(_apply_deadzone(pulls.x, 0.03), throttle_expo)

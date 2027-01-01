@@ -6,7 +6,7 @@ extends SceneTree
 ## Moves: "hold" = turn in and keep the steering and throttle there, "flick" = hard left, then right,
 ##        "power" = turn in off the throttle, then floor it 0.4 s later, "ease" = as hold, but the steering is halved as
 ##        soon as the mark in the lap panel would come on.
-## The second line is a pad or radio thrown hard: full throttle, the stick moved in STICK_TIME through the game's usual expo,
+## The second line is a pad or radio thrown hard: full throttle, the stick moved in STICK_TIME through the game's usual expo for a pad (or expo=0.5),
 ##        "stick" = turn in and stay there, "throw" = one way, then the other. Rolls of 6 speeds, at each stick position.
 ## Each count is moves that rolled out of moves made. "lift" counts the ones that got onto two wheels.
 
@@ -17,7 +17,7 @@ const MARK_DELAY := 0.06
 const STICK_SPEEDS: Array[float] = [4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
 const STICKS: Array[float] = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
 const STICK_TIME := 0.1
-const EXPO := 0.2 # RadioInput's starting value
+var _expo: float = 0.4 # RadioInput's starting value for a gamepad
 
 
 func _initialize() -> void:
@@ -34,6 +34,7 @@ func _initialize() -> void:
 	if o.has("glue"): cfg.front_sidewall_glue = o["glue"] != "0"
 	for change in o["set"].split(",", false):
 		cfg.set(change.get_slice(":", 0), float(change.get_slice(":", 1)))
+	if o.has("expo"): _expo = float(o["expo"])
 	for sauce in o["sauces"].split_floats(","):
 		cfg.tire_sauce = sauce
 		var out: Array[String] = []
@@ -93,7 +94,7 @@ func _drive(cfg: ChassisConfig, move: String, v: float, steer: float, throttle: 
 		if move == "stick" or move == "throw":
 			var way: float = -1.0 if move == "throw" and t < 0.3 else 1.0
 			at = move_toward(at, steer * way if t >= 0.0 else 0.0, STEP / STICK_TIME)
-			wheel = lerpf(at, at * at * at, EXPO)
+			wheel = RadioInput._apply_expo(at, _expo)
 		elif move == "flick" and t < 0.3:
 			wheel = -wheel
 		elif move == "power":

@@ -46,6 +46,7 @@ var _btn_camera: Button
 var _btn_sound: Button
 var sound: CarSound
 var hud: MainHUD
+var radio: RadioInput
 var _split: BoxContainer
 var _quick: HFlowContainer
 var _showroom: CarShowroom
@@ -494,6 +495,13 @@ func _rebuild_controls() -> void:
 		_cfg.servo_speed_s60 = v
 		setup_changed.emit(false, false)
 	)
+	var throw_help: Array[Label] = []
+	_add_slider("Steering Throw", 50.0, 100.0, 5.0, _cfg.steering_throw * 100.0, "%", func(v: float):
+		_cfg.steering_throw = v * 0.01
+		throw_help[0].text = _describe_throw()
+		setup_changed.emit(false, false)
+	)
+	throw_help.append(_add_help(_describe_throw()))
 	_add_checkbox("Allow ESC Reverse (off = Race Mode: Forward / Brake only)", _cfg.esc_reverse_enabled, func(on: bool):
 		_cfg.esc_reverse_enabled = on
 		setup_changed.emit(false, false)
@@ -683,6 +691,13 @@ func _add_wide_button(text: String, row: String, cb: Callable) -> Button:
 	return b
 
 
+func _describe_throw() -> String:
+	var text: String = "How far full steering turns the front wheels. At speed, more than about 70% mostly slides the front."
+	if radio != null and radio.steer_dual_rate < 0.995:
+		text += " Your Dual Rate in Radio Cal is %d%%, so full steering gives %d%% of the lock." % [roundi(radio.steer_dual_rate * 100.0), roundi(radio.steer_dual_rate * _cfg.steering_throw * 100.0)]
+	return text
+
+
 func _add_spring_dropdown(label_text: String, which: String, field: String) -> void:
 	var options: Array = _cfg.get_spring_options(which)
 	var labels: Array[String] = []
@@ -807,13 +822,14 @@ func _mark(c: Control) -> void:
 		_new_section = false
 
 
-func _add_help(text: String) -> void:
+func _add_help(text: String) -> Label:
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.modulate = Color(1, 1, 1, 0.65)
 	_content_vb.add_child(lbl)
+	return lbl
 
 
 func _add_dropdown(label_text: String, items: Array[String], selected_idx: int, cb: Callable) -> void:

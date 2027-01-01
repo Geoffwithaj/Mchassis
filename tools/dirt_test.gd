@@ -104,7 +104,7 @@ func _drive(corner: float, look: float) -> Dictionary:
 		var bend: float = 2.0 * to.x / max(to.length_squared(), 0.01)
 		var local_v: Vector3 = turn * _car.velocity
 		var slide: float = atan2(local_v.x, max(-local_v.z, 1.0))
-		var steer: float = clamp((atan(bend * _cfg.wheelbase_mm * 0.001) + slide * 0.6 + 0.05 * (bend * _car.speed_mps + _car.angular_velocity.y)) / deg_to_rad(_cfg.max_steer_deg) * 1.2, -1.0, 1.0)
+		var steer: float = clamp((atan(bend * _cfg.wheelbase_mm * 0.001) + slide * 0.6 + 0.05 * (bend * _car.speed_mps + _car.angular_velocity.y)) / deg_to_rad(_cfg.get_steer_lock_deg()) * 1.2, -1.0, 1.0)
 		var want: float = v[(at + 1 + int(_car.speed_mps * 0.1 / SPACING)) % n] - _car.speed_mps
 		var ease_off: float = clamp(1.0 - 2.0 * (absf(slide) - 0.35), 0.2, 1.0)
 		solver.step(_car, _cfg, _track, steer, clamp(want * 0.7 + 0.15, 0.0, 1.0) * ease_off, clamp(-want * 0.35 - 0.1, 0.0, 0.6) * ease_off, STEP)

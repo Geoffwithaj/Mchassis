@@ -81,6 +81,7 @@ func _ready() -> void:
 	add_child(_setup_ui)
 	_setup_ui.sound = _sound
 	_setup_ui.hud = _hud
+	_setup_ui.radio = _radio
 	_setup_ui.setup_changed.connect(_on_setup_changed)
 	_setup_ui.calibration_requested.connect(_open_calibration)
 	_setup_ui.camera_cycle_requested.connect(_cycle_camera)
@@ -116,6 +117,8 @@ func _ready() -> void:
 	_reset_car_to_grid()
 	_hud.update_badge(_cfg, _track)
 	_update_layout()
+	if _radio.steer_dual_rate * _cfg.steering_throw < 0.6: # Turned down in Radio Cal before the cars had their own throw
+		_hud.show_alert("This car's steering throw is %d%% and your Dual Rate %d%%.\nTurn Dual Rate up in Radio Cal." % [roundi(_cfg.steering_throw * 100.0), roundi(_radio.steer_dual_rate * 100.0)], UiTheme.ORANGE, 8.0)
 
 
 ## True when the browser's main pointer is a finger. iPads pass for a Mac, so the platform name won't do.

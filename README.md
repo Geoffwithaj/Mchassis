@@ -45,13 +45,13 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - **Dirt Lot A, B and C** (24×18 m walled squares of open dirt, for the rally cars): A has three staggered walls, B has hairpins and C has linked S-bends, and each has a small jump. Picking one puts you in a rally car on **Loose Dirt**. The layouts in `data/rally_tracks.json` are made up, and so are the dirt's grip figures.
   - Switchable surfaces for the other tracks: **CRC Black Carpet (High Bite)**, **Grey Carpet (Med)**, **Outdoor Asphalt (Low–Med)**.
 - **Controls & Cameras**:
-  - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo, Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
+  - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo (separate for a gamepad and a radio), Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
   - Five views, stepped through with `Y`, `C` or the View button: **Stand** and **Stand close** from the driver's stand, zoomed so the car keeps its size anywhere on the track, **Stand wide** from the same place with a fixed, wider view, only your head turning, then **Chase** and **Overhead**. The last one is remembered.
   - **Lap Records** in Pit Setup: the best clean lap for each car on each track, kept on the device, with the setup behind it. Laps with a reset, a marshal, a setup change or a cut across the grass don't count. Each game version (`config/version` in `project.godot`, to be raised along with `export_presets.cfg`) keeps its own times.
 
 ## Shortcuts & Controls
 - **Xbox / PlayStation / Bluetooth Gamepad (Windows & Android, plug-and-play):**
-  - `Left Stick`: Steering (supports Dual Rate, Expo & Trim in **Radio Cal**)
+  - `Left Stick`: Steering (Dual Rate, Expo & Trim in **Radio Cal**, each car's Steering Throw in **Pit Setup**)
   - `RT` (Right Trigger): Proportional Throttle
   - `LT` (Left Trigger): Proportional Brake (Race Mode: Forward / Brake only by default; optional Reverse toggle in Pit Setup)
   - `X` (hold): Reverse, to back out when you get stuck. It brakes first if the car is rolling and works with the brake held; between it and the throttle, the last one pressed wins. **Radio Cal** can move it to another button, or swap the triggers

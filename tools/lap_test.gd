@@ -80,7 +80,7 @@ func _initialize() -> void:
 		var to: Vector3 = Basis(car.orientation).inverse() * Vector3(pts[aim].x - p.x, 0.0, pts[aim].y - p.y)
 		var bend: float = 2.0 * to.x / max(to.length_squared(), 0.01)
 		var yaw_rate: float = -car.angular_velocity.y
-		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps - yaw_rate)) / deg_to_rad(cfg.max_steer_deg) * 1.3, -1.0, 1.0)
+		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps - yaw_rate)) / deg_to_rad(cfg.get_steer_lock_deg()) * 1.3, -1.0, 1.0)
 		if o.has("yank"): # A driver who snatches at the wheel and holds more of it than the corner needs
 			steer = clamp(steer * float(o["yank"]), -1.0, 1.0)
 		var want: float = min(plan[(at + 1) % n], plan[(at + 2) % n])

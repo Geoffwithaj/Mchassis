@@ -178,7 +178,7 @@ func _substep(
 	dt: float
 ) -> void:
 	# 1. Servo transit speed (rate-limited steering)
-	var max_steer_rad: float = deg_to_rad(cfg.max_steer_deg)
+	var max_steer_rad: float = deg_to_rad(cfg.get_steer_lock_deg())
 	var rad_per_sec: float = deg_to_rad(60.0) / max(cfg.servo_speed_s60, 0.02)
 	var norm_rate: float = rad_per_sec / max(max_steer_rad, 0.1)
 	state.steer_angle_norm = move_toward(state.steer_angle_norm, clamp(steer_cmd, -1.0, 1.0), norm_rate * dt)

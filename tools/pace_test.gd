@@ -155,7 +155,7 @@ func _drive(cfg: ChassisConfig, corner: float, push: float) -> Dictionary:
 		var turn: Basis = Basis(car.orientation).inverse()
 		var to: Vector3 = turn * Vector3(_pts[aim].x - p.x, 0.0, _pts[aim].y - p.y)
 		var bend: float = 2.0 * to.x / max(to.length_squared(), 0.01)
-		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps + car.angular_velocity.y)) / deg_to_rad(cfg.max_steer_deg) * 1.3, -1.0, 1.0)
+		var steer: float = clamp((atan(bend * cfg.wheelbase_mm * 0.001) + 0.05 * (bend * car.speed_mps + car.angular_velocity.y)) / deg_to_rad(cfg.get_steer_lock_deg()) * 1.3, -1.0, 1.0)
 
 		# Follow the planned speed, easing off when the tail slides
 		var soon: int = (at + 1 + int(car.speed_mps * 0.05 / _gap[at])) % n

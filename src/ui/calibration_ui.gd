@@ -290,7 +290,14 @@ func _build_ui() -> void:
 
 	# --- Transmitter Dual Rate / Expo / Trim / Deadzone ---
 	_add_tuning_slider(vb, "Steering Dual Rate (D/R)", 40.0, 100.0, 1.0, "steer_dual_rate")
-	_add_tuning_slider(vb, "Steering Expo (+ = softer center)", -50.0, 50.0, 5.0, "steer_expo")
+	_add_tuning_slider(vb, "Steering Expo, Gamepad", -50.0, 50.0, 5.0, "pad_steer_expo")
+	_add_tuning_slider(vb, "Steering Expo, RC Radio", -50.0, 50.0, 5.0, "steer_expo")
+	var help := Label.new()
+	help.text = "More expo is softer around the center. The RC Radio value is also used for touch and keys. These settings are yours and apply to every car. Each car also has its own Steering Throw in Pit Setup, and Dual Rate comes on top of it: 70% of 70% leaves only 49%."
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.add_theme_font_size_override("font_size", 13)
+	help.modulate = Color(1, 1, 1, 0.65)
+	vb.add_child(help)
 	_add_tuning_slider(vb, "Steering Trim", -15.0, 15.0, 1.0, "steer_trim")
 	_add_tuning_slider(vb, "Throttle Expo", -40.0, 40.0, 5.0, "throttle_expo")
 	_add_tuning_slider(vb, "Deadzone", 0.0, 12.0, 0.5, "deadzone")

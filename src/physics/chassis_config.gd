@@ -125,6 +125,7 @@ var toe_rear_deg: float = 2.5         # positive = toe-in
 var swaybar_front: float = 0.45       # 0.0 (none) to 1.0 (stiff)
 var swaybar_rear: float = 0.30
 var max_steer_deg: float = 30.0
+var steering_throw: float = 1.0       # Share of max_steer_deg that full steering gives
 var ackermann: float = 0.40
 var camber_gain_deg_per_mm: float = 0.28
 
@@ -375,6 +376,7 @@ func apply_chassis_preset(id: String) -> void:
 	front_diff_spool = bool(d.get("default_front_diff_spool", false))
 	diff_preload_nm = float(d.get("default_diff_preload_nm", 0.02))
 	max_steer_deg = float(d.get("max_steer_deg", 28.0))
+	steering_throw = float(d.get("steering_throw", 1.0))
 	ackermann = float(d.get("ackermann", 0.38))
 	camber_gain_deg_per_mm = float(d.get("camber_gain_deg_per_mm", 0.25))
 	front_glue = 2.0
@@ -491,6 +493,10 @@ func apply_surface_preset(id: String) -> void:
 
 func get_wheelbase_m() -> float:
 	return wheelbase_mm * 0.001
+
+
+func get_steer_lock_deg() -> float:
+	return max_steer_deg * steering_throw
 
 
 func get_track_width_m() -> float:
@@ -675,6 +681,7 @@ func to_setup_dict() -> Dictionary:
 		"esc_brake_strength": esc_brake_strength,
 		"esc_reverse_enabled": esc_reverse_enabled,
 		"servo_speed_s60": servo_speed_s60,
+		"steering_throw": steering_throw,
 		"front_sidewall_glue": front_sidewall_glue,
 		"front_glue": front_glue,
 		"front_insert": front_insert,
@@ -755,6 +762,7 @@ func from_setup_dict(d: Dictionary) -> void:
 	esc_brake_strength = float(d.get("esc_brake_strength", esc_brake_strength))
 	esc_reverse_enabled = bool(d.get("esc_reverse_enabled", esc_reverse_enabled))
 	servo_speed_s60 = float(d.get("servo_speed_s60", servo_speed_s60))
+	steering_throw = clamp(float(d.get("steering_throw", 1.0)), 0.5, 1.0) # Full throw in setups saved before it could be changed
 	front_sidewall_glue = bool(d.get("front_sidewall_glue", front_sidewall_glue))
 	if d.has("front_glue"):
 		front_glue = clamp(float(d["front_glue"]), 0.0, 3.0)
