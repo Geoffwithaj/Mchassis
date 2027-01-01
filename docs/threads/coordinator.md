@@ -5,6 +5,7 @@ Covers the plan, priorities, `docs/next-steps.md`, merging to the main branch an
 ## Now (January 1, 2027)
 
 - **MRC 2.4** is out (Android and Windows) and merged into the main branch. The owner is happy with it: 70% steering throw with 100% dual rate "should be the new baseline", which 2.4 already has.
+- The thread notes, `docs/releasing.md`, `tools/release/` and the test scripts were merged into the main branch on January 1, 2027, with the owner's yes.
 - **No job is running.** Races are parked after step 1 (`-race` branch). The plan and open questions are in `docs/next-steps.md`, section 0. Nothing is planned for the release after 2.4.
 - The threads were just reorganised to use less of the owner's weekly usage limit. All are handed over and waiting.
 
@@ -31,10 +32,9 @@ Old sessions, left unarchived and not to be given new work: Mechanics `session_0
 
 ### Waiting on the owner
 
-1. Merge the thread notes, `docs/releasing.md`, `tools/release/` and the new test scripts into the main branch; also the Cars notes and two tools (`tools/car_bake/bake.sh`, `tools/car_check.gd` on the cars branch). Not yet approved. Nothing goes to the main branch without asking.
-2. An old copy of `docs/next-steps.md` with a figure that shouldn't be public is still in the history of `claude/blissful-hawking-cvx10b` (added in 2eb7d05, removed in 1b3569f). Removing it needs a force push. Not approved; the owner decides whenever they like.
-3. Feel: M-06 rolling from mistakes more than the M-05; car shapes; WRX nose; car size on a phone.
-4. Later: the browser version (needs its data file split), a web host, making the repository private.
+1. Rewriting the history of the old coordinator branch (`claude/blissful-hawking-cvx10b`) with a force push. Not approved; the owner decides whenever they like. **Never merge that branch's history into the main branch**; copy files across instead.
+2. Feel: M-06 rolling from mistakes more than the M-05; car shapes; WRX nose; car size on a phone.
+3. Later: the browser version (needs its data file split), a web host, making the repository private.
 
 ## Setup
 
@@ -54,7 +54,6 @@ Old sessions, left unarchived and not to be given new work: Mechanics `session_0
 
 - 2026-12-31: Windows is built with Godot 4.6.3 for the owner's controller; the repository stays on 4.3.
 - 2027-01-01: Races parked after computer drivers and the main menu; car contact comes before smarter drivers.
-- 2027-01-01: The owner added extra usage credits.
 - 2027-01-01: Threads split into Physics, Driver AI, Cars, and Tracks and look; Physics and Driver AI on Opus, the rest on Sonnet.
 - 2027-01-01: Merging to the main branch works by pushing from the coordinator's session.
 - Lesson: ask the owner for the goal in their words and test the way they drive; scripted passes missed that the M-05 never rolled at full stick.
