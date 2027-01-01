@@ -6,7 +6,7 @@ Covers the plan, priorities, `docs/next-steps.md`, merging to the main branch an
 
 - **MRC 2.4** is out (Android and Windows) and merged into the main branch. The owner is happy with it: 70% steering throw with 100% dual rate "should be the new baseline", which 2.4 already has.
 - The thread notes, `docs/releasing.md`, `tools/release/` and the test scripts were merged into the main branch on January 1, 2027, with the owner's yes.
-- **No job is running.** Races are parked after step 1 (`-race` branch). The plan and open questions are in `docs/next-steps.md`, section 0. Nothing is planned for the release after 2.4.
+- **Running: Driver AI, car contact then the race**, on `-race`, PC first (`docs/next-steps.md`, section 0). Next for the coordinator: check the push, build a Windows trial app, give it to the owner. No merge or release approved for it.
 - The threads were just reorganised to use less of the owner's weekly usage limit. All are handed over and waiting.
 
 ### Threads

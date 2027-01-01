@@ -25,12 +25,19 @@ The M-05 wouldn't roll at full stick in 2.3 because the front slid first. The ow
 
 The owner on 2.4: "dual rates to 100, steering throw to 70 worked very well. That should be the new baseline."
 
-**Races against computer drivers: parked by the owner (January 1, 2027) after step 1.** Step 1 (computer drivers and main menu) is on the `-race` branch, not merged or released. See `docs/computer-drivers.md` there.
+**Races against computer drivers: resumed by the owner (January 1, 2027), PC first.** Step 1 (computer drivers and main menu) is on the `-race` branch, not merged or released. See `docs/computer-drivers.md` there.
 
-For when it resumes:
+The owner: "Let's build contact first. I'm more interested in running it on PC then optimizing it for mobile if needed. Ideally I'd like to have contact and the ability to race on PC." The drivers already avoid each other well enough.
+
+1. Car to car contact, tested with scripts.
+2. The race: grid start, race clock, positions, results. Five cars, five minutes.
+3. An easier level.
+4. A Windows trial app for the owner to race. Phones later, if wanted.
+
+Notes from before:
 - Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
 - The drivers need an easier level.
-- Measure five cars on the owner's phone before building the race.
+- Measure five cars on the owner's phone before optimizing for phones.
 
 Five cars' physics took 2.3 to 2.9 ms per frame on the test machine, of 16.7 available. Walls, contact and the driving come on top, and a phone is slower.
 
