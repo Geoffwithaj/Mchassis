@@ -8,7 +8,7 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 2. **Test concepts** with scripts first. A trial app only when the owner needs to feel the difference.
 3. **Build** one release from what worked, with every check run on the finished version.
 
-**Current app: MRC 2.3** (7dd3583 on the `-polish` branch), for Android and Windows. `main` still holds the version from before the visual rework. The owner hasn't been asked for a final yes to merging, only told it is the next step.
+**Current app: MRC 2.4** (3823c94 on the `-polish` branch), for Android and Windows. `main` still holds the version from before the visual rework. The owner hasn't been asked for a final yes to merging, only told it is the next step.
 
 **2.3, Tires:** Mini tires that fold more as the car leans, front glue in four steps, soft, medium and hard inserts, rear sauce width. The full tire simulation in strips was tried and dropped (`docs/strip-tire.md` on `-tireroll`): it only rolled with a sidewall folding further than a real one can.
 
@@ -19,14 +19,11 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 - Touring, USGT, FWD and F1 still have the old tires.
 - Windows works, controller included, when built with Godot 4.6.3. Godot 4.3 didn't see the owner's Bluetooth Xbox controller. Keep building Windows with the newer one.
 
-**Next release, 2.4, from the owner's drive in 2.3**
+**2.4:** steering throw per car (M-05 70%, other Minis 80%, the rest 100%), separate expo for gamepads and RC radios, lap records on the device, Stand wide at 55 degrees, custom trim color.
 
-| Part | State |
-|---|---|
-| The M-05 "won't traction roll even when I push it really really hard". It only rolls at 30 to 60% steering; at full stick the front slides first. Trying front grip that falls off less in a slide | Concept test |
-| Stand wide: wider view, less diving when the car is close to the stand | Building |
-| Lap records per track and car, saved on the device | Building |
-| Custom trim color as well as main color | Building |
+The M-05 wouldn't roll at full stick in 2.3 because the front slid first. The owner found that less throw and more sauce made it "flip easily", and that 70% throw with 50% expo was well mannered, so the tires stayed as they were. Stronger tires that hold on in a slide are measured and ready if the owner wants it livelier (`docs/full-stick-rolling.md`).
+
+Nothing is planned yet for the release after this. Waiting for the owner's drive in 2.4.
 
 Other sims with tires split across the width: [Speed](https://github.com/philippkaser/Speed) (3 ribs, load shifts with camber and cornering; no license shown) and [LibreCorsa](https://github.com/librecorsa/librecorsa) (3 strips; AGPL 3.0). Learn from the ideas, don't copy code. None found models inserts or sidewall glue.
 
