@@ -28,7 +28,7 @@ Covers computer drivers and racing lines: `src/race/`, `data/race_lines.json`, `
 - `RaceCar` adds the car, lap clock and marshal. All cars share one track; `RaceCar.step` saves and puts back the track's `_lane_at`, and the solver works out the other per-car values (nearby walls, discs, edges, grip) again in each step. So each car's step must finish before the next begins: no threads, and no mixing cars inside the solver. Each car moves a whole frame, about 8 solver steps at 60 FPS, before the next one.
 - `boldness` only shifts where a driver brakes. Its comment also says passing, but that was never written: fix the comment or use it in `_watch_others`.
 - The car behind does all the avoiding. One being passed only holds its side once they overlap. Room is judged about 1.5 m ahead, and a car on its roof is treated as a slow one.
-- The menu's background car uses the player's own setup at skill 0.85, and a new one starts when the setup changes.
+- The menu's background car uses the player's own setup at skill 0.85, and is dropped when the setup changes. A new one is made when the main menu opens again.
 
 ## Car contact: starting points, nothing designed
 
@@ -48,6 +48,6 @@ Covers computer drivers and racing lines: `src/race/`, `data/race_lines.json`, `
 - 2027-01-01: Rear-drive cars needed a limit on throttle and brake while cornering, because they spin under power. It is loosened for the best drivers, not the rough ones (an earlier note had this backwards).
 - 2027-01-01: The line maker was too slow at first because it tested every wall at every point. It now tests only those nearby.
 - 2027-01-01: Simpler physics for the other cars isn't built. Five full cars cost about 3 ms a frame on the test machine. Decide after measuring a phone.
-- **Known weak:** without contact cars overlap for 2 to 15 s in five minutes; the car being passed makes no room; rough F1 drivers are 30 to 45% off the pace; the M-05 and M-06 middle levels are nearly tied because a few rolls decide it, and the tables come from one driver a level, so close levels can swap with another seed (`seeds=`); the best drivers still brush boards in touring cars.
+- **Known weak:** without contact cars overlap for 2 to 15 s in five minutes; the car being passed makes no room; rough F1 drivers are 30 to 45% off the pace, partly from spins and partly from their tighter throttle and brake limit (the split isn't measured); the M-05 and M-06 middle levels are nearly tied because a few rolls decide it, and the tables come from one driver a level, so close levels can swap with another seed (`seeds=`); the best drivers still brush boards in touring cars.
 - The owner hasn't raced or watched them, and only still pictures of the menu have been checked. All of this is from scripts.
 - Step 2 was guessed at 3 to 5 points of the weekly usage limit; contact is the uncertain part. Step 1 took about 2.
