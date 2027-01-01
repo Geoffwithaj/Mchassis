@@ -11,7 +11,7 @@ Covers layouts, venues, sound, menus, cameras, controls on screen and frame rate
 
 ## Setup
 
-- Godot 4.3, and Python 3 with Pillow and numpy for the picture and sound makers. `xvfb-run` for pictures: `--rendering-driver opengl3 --rendering-method gl_compatibility` for simple graphics, `--rendering-method mobile` with Mesa's software Vulkan for the normal app. Look at both: colours differ when a shader gets it wrong.
+- Godot 4.3, and Python 3 with Pillow, numpy and scipy for the picture and sound makers. `xvfb-run` for pictures: `--rendering-driver opengl3 --rendering-method gl_compatibility` for simple graphics, `--rendering-method mobile` with Mesa's software Vulkan for the normal app. Look at both: colours differ when a shader gets it wrong.
 - Pictures made by our tools: `bake_carpet.py` (after `dump_track.gd`), `make_track_textures.py`, `make_outdoor_photos.py` with `render_trees.gd`, `make_sounds.py`. Photographic sources are CC0 from Poly Haven and Freesound, listed in `SOURCES.md` beside the files. `api.polyhaven.com` and `dl.polyhaven.org` are allowed here; `cdn.polyhaven.com` isn't.
 - **After any layout change:** `hangup_test.gd` on that track (nothing may stay caught), `dirt_test.gd` for dirt, `ref_laps.sh`, bake the carpet again. On `-race` also `make_race_lines.gd`.
 - New textures need mipmaps switched on in their `.import` file, or the floor speckles.
