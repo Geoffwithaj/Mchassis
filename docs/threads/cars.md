@@ -14,7 +14,7 @@ Open questions for the owner:
 2. WRX: keep the new leaned-back nose, or go back to the old one?
 3. Are the cars now big and distinct enough on a phone screen?
 
-Open, not approved (ask before starting): M-06 being less forgiving than the M-08, the touring character trial, front-drive touring pace (5% behind Touring Stock, club figure 12%). Tyre behaviour now belongs to the physics thread.
+Open, not approved (ask before starting): M-06 being less forgiving than the M-08, the touring character trial, front-drive touring pace (about 7% behind Touring Stock, club figure 12%; Physics lists it as open). Grip, tyre shape, `cg_height_mm` and `steering_throw` are Physics'; weight split, springs and kit settings are ours, so the M-06 item and the touring character trial (`docs/character-trial.md`) may need both: coordinate through the coordinator.
 
 Known limits: not tried on a phone by this thread. Body files are about 29 MB in the build (aim was about 25; the owner's view was that even a 120 MB app is fine if it runs well). Changing body takes about 75 to 140 ms. F1 costs about the same to draw as the closed cars (it used to be much cheaper).
 
@@ -71,7 +71,7 @@ Full detail and sources: `docs/car-data.md`. Read it before changing a number.
 **Owner corrections and feel that the data must keep**
 - M-05 and M-06 are "far more likely to roll" than M-07 and M-08. Their raised centre of gravity is judgement set to get this (`docs/m05-m06-roll.md`, `docs/tire-combo.md`); it is Physics' number now. Touring and F1 should rarely roll.
 - The M-07 and M-08 are "very closely matched" in good hands; the rear-motor M-06 should be much less forgiving than the mid-motor M-08.
-- Steering throw 70% on the M-05 (80% other Minis) is the owner's baseline.
+- Steering throw 70% on the M-05 (80% other Minis) is the owner's baseline. The number is Physics' now.
 
 **Add a chassis:** add it to the right chassis file with a `base` and only the differences, note sources and guesses in `notes`, list it in its classes and `open` in `race_classes.json`, and give it a default body and paint that exist. Keep existing ids; when removing one, add its nearest relative to `REPLACED_CHASSIS`.
 
