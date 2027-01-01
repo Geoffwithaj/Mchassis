@@ -16,7 +16,7 @@ An RC racing simulator in Godot 4. Work is split across threads (sessions), with
 | Physics | Handling, tyres, surfaces | Opus, medium |
 | Cars and tracks | Bodies, car data, classes, track layouts | Sonnet, medium |
 | Design | Menus and appearance, when there is work for it | Sonnet, medium |
-| Driver AI | Computer drivers and racing lines. Parked: start it when the owner resumes races | Opus, medium |
+| Driver AI | Computer drivers and racing lines. Races are parked: no new work until the owner resumes them | Opus, medium |
 
 Stay in your area. If a change belongs to another thread, tell the coordinator. After a physics change, say so, because lap times and computer drivers may need re-testing.
 
