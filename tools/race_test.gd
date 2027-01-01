@@ -59,39 +59,38 @@ func _tell(what: String, car: RaceCar, more: String = "") -> void:
 
 func _race(o: Dictionary, track: TrackData) -> void:
 	var skills: PackedStringArray = o["skill"].split(",")
-	var cars: Array[RaceCar] = []
+	var field := RaceField.new()
+	var cars: Array[RaceCar] = field.cars
 	var count: int = int(o["together"])
 	for k in range(count):
-		cars.append(RaceCar.new(track, _setup(o, track), float(skills[k % skills.size()]), k))
+		cars.append(RaceCar.new(track, _setup(o, track), float(skills[k % skills.size()]), k + 10 * int(o["seeds"])))
 		cars[k].place(0.6 * (count - 1 - k), 0.17 if k % 2 == 0 else -0.17)
-	var through: float = 0.0    # Seconds that any two cars were in the same place
-	var longest: float = 0.0
-	var since: Dictionary = {}
+	var deepest: float = 0.0    # Two cars in each other (m)
+	var deep: float = 0.0       # Seconds that any two were more than 1 cm in
 	var passes: int = 0
+	var standing: float = 0.0   # Seconds that any car stood still after the start
 	var held_up: Array[float] = []
 	held_up.resize(count)
 	held_up.fill(0.0)
 	var front: Dictionary = {}
 	var spent: int = 0
-	var worst: int = 0
+	var took_each := PackedInt32Array()
 	var frames: int = int(float(o["minutes"]) * 60.0 / DT)
-	for _i in range(frames):
+	for f in range(frames):
 		var began: int = Time.get_ticks_usec()
-		var seen: Array = cars.map(func(c): return c.seen())
-		for k in range(count):
-			cars[k].step(seen.slice(0, k) + seen.slice(k + 1), DT)
+		field.step(DT)
 		var took: int = Time.get_ticks_usec() - began
 		spent += took
-		worst = maxi(worst, took)
+		took_each.append(took)
 		for a in range(count):
 			held_up[a] += DT * int(cars[a].driver.waiting)
+			standing += DT * int(f > 180 and cars[a].state.speed_mps < 0.35)
 			for b in range(a + 1, count):
 				var key: int = a * 10 + b
-				since[key] = since.get(key, 0.0) + DT if _overlap(cars[a], cars[b]) else 0.0
-				if since[key] > 0.0:
-					through += DT
-				longest = maxf(longest, since[key])
-				var gap: float = cars[a]._line.ahead_of(cars[a].driver.at, cars[b].driver.at)
+				var over: float = CarContact.get_overlap(cars[a].state, cars[a].cfg, cars[b].state, cars[b].cfg)
+				deepest = maxf(deepest, over)
+				deep += DT * int(over > 0.01)
+				var gap: float = cars[a]._line.ahead_of(cars[a].at, cars[b].at)
 				if absf(gap) > 0.6 and absf(gap) < 5.0:
 					if front.has(key) and front[key] != (gap < 0.0):
 						passes += 1
@@ -99,25 +98,10 @@ func _race(o: Dictionary, track: TrackData) -> void:
 				elif absf(gap) >= 5.0:
 					front.erase(key)
 	for k in range(count):
-		_tell("  %s skill=%s" % [o["chassis"], skills[k % skills.size()]], cars[k], "held up %.0f s" % held_up[k])
-	print("RACE %s %s %s: passes %d, in the same place %.1f s in all, %.2f s at longest | %.2f ms a frame, worst %.1f" % [o["track"], o["class"], o["chassis"], passes, through, longest,
-		spent / 1000.0 / frames, worst / 1000.0])
-
-
-## Whether two cars' outlines cross.
-func _overlap(a: RaceCar, b: RaceCar) -> bool:
-	if a.state.position.distance_to(b.state.position) > 0.6:
-		return false
-	return not Geometry2D.intersect_polygons(_outline(a), _outline(b)).is_empty()
-
-
-func _outline(c: RaceCar) -> PackedVector2Array:
-	var turn := Basis(c.state.orientation)
-	var out := PackedVector2Array()
-	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		var q: Vector3 = c.state.position + turn * Vector3(corner.x * c.cfg.get_overall_width_m() * 0.5, 0.0, corner.y * c.cfg.get_half_length_m())
-		out.append(Vector2(q.x, q.z))
-	return out
+		_tell("  %s skill=%s" % [o["chassis"], skills[k % skills.size()]], cars[k], "knocks %d held up %.0f s" % [cars[k].knocks, held_up[k]])
+	took_each.sort()
+	print("RACE %s %s %s: passes %d, knocks %d, standing %.0f s, deepest %.1f cm, over 1 cm %.2f s | ms a frame: %.2f, 99%% under %.1f, worst %.1f" % [o["track"], o["class"], o["chassis"],
+		passes, field.touches, standing, deepest * 100.0, deep, spent / 1000.0 / frames, took_each[int(frames * 0.99)] / 1000.0, took_each[-1] / 1000.0])
 
 
 func _lose(o: Dictionary, track: TrackData) -> void:
