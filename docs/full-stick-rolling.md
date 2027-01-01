@@ -36,16 +36,22 @@ So the M-05 now rolls at full stick with a grippy setup. At the starting setup i
 - Half turn at full lock, slow: about 0.5 m wider for the M-05 at 70% (2.9 to 3.4 m), 0.3 m for the M-07 at 80%.
 - 38 reference laps: only Minis changed.
 
-## Tried and left out
+## Tried and left out: a tire that holds on better in a slide
 
-Holding on better in a slide (`pacejka_c` lower, `pacejka_b` higher by the same factor), at 70% throw and 50% expo. M-05, turn in and hold, 70 to 100% stick:
+`pacejka_c` lower and `pacejka_b` higher by the same factor. M-05 at its starting setup, 50% expo. The roll columns are at 70, 80, 90 and 100% stick, of 6; the M column is rolls of 480 from one mistake on a CARCAR lap; the lap is the quickest clean one.
 
-| | 50% sauce | 100% sauce |
-|---|---|---|
-| 2.3 tire | 6 4 0 0 | 6 6 6 0 |
-| x0.9 | 4 4 3 0 | 6 6 6 6 |
-| x0.85 | 2 4 3 3 | 6 6 6 6 |
+| Tire | Throw | Hold, 50% sauce | Hold, 100% | M | Lap, s |
+|---|---|---|---|---|---|
+| 2.3 | 100% | 2 0 0 0 | 6 1 0 0 | 3 | 13.45 |
+| **2.3** | **70%** | **6 4 0 0** | **6 6 6 0** | **5** | **13.40** |
+| 2.3 | 60% | 2 6 3 0 | 6 6 6 5 | 7 | 13.44 |
+| x0.85 | 100% | 4 3 0 0 | 6 6 5 1 | 13 | 13.41 |
+| x0.85 | 70% | 2 4 3 3 | 6 6 6 6 | 21 | 13.43 |
+| x0.85 | 60% | 0 3 3 3 | 0 6 6 6 | 25 | 13.49 |
+| x0.75 | 100% | 3 3 3 0 | 6 6 6 5 | 22 | 13.46 |
+| x0.75 | 70% | 0 2 3 3 | 2 6 6 6 | 10 | 13.54 |
+| x0.75 | 60% | 0 0 2 3 | 0 2 6 6 | 11 | 13.61 |
 
-x0.9 would make the M-05 roll at full stick without a wider front, but rolls from a mistake on track go from 5 to 21 of 480. It is the next step if the throw isn't enough. An earlier version of this trial used x0.75 and no throw.
+The 2.3 tire at 70% is the calmest at the starting setup, rolls easily with more sauce, and is the quickest. If full stick at 50% sauce should roll too, x0.75 at 70% is the next one to try: half or more of the full-stick moves, for twice the rolls from mistakes and 0.14 s a lap.
 
 Nobody has driven it.
