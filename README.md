@@ -2,14 +2,14 @@
 
 A simulator of indoor RC racing at one club, **CARCAR in Calgary**, on its black carpet and to its class rules, with a dirt lot for rally cars on the side. It started with the Tamiya M-chassis Minis and now has 16 cars in six classes: two Mini classes, front-wheel-drive touring, touring stock, Scale Spec GT and Formula 1. Two 4WD rally cars for dirt come on top, in a Rally class that is not a CARCAR one. The aim is that each car drives like the real one.
 
-It's made in **Godot 4**, and runs on a Windows PC or in a browser on a phone, tablet or computer. The car physics run 500 times a second.
+It's made in **Godot 4**, and runs on a Windows PC, as an Android app, or in a browser on a phone, tablet or computer. This is version 2.4. The car physics run 500 times a second.
 
 **How accurate is it?** Sizes and gear ratios come from kit manuals where they could be found. Tire grip is chosen to match the club's lap times and how owners describe their cars, not measured. See `docs/`.
 
 ## Run It on a Windows PC
 You don't need to know any programming, and Godot is free.
 
-1. **Get Godot.** Go to [godotengine.org/download](https://godotengine.org/download/windows/) and download the standard version, not the ".NET" one. Any version from 4.3 to 4.8 should work; 4.3 and 4.8 have been tested. Unzip it. There is nothing to install.
+1. **Get Godot.** Go to [godotengine.org/download](https://godotengine.org/download/windows/) and download the standard version, not the ".NET" one. Any version from 4.3 to 4.8 should work; 4.3 and 4.8 have been tested. If 4.3 doesn't see your Bluetooth Xbox controller, use 4.6.3, which does. Unzip it. There is nothing to install.
 2. **Get the simulator.** On this project's GitHub page, click the green **Code** button, then **Download ZIP**. Right-click the downloaded file, choose **Extract All**, and remember where the folder went.
 3. **Open it.** Start Godot and click **Import**. Find the folder you extracted, choose `project.godot` inside it, and confirm. If a newer Godot asks to convert or update the project, say yes. The first time takes a minute or so.
 4. **Drive.** Press **F5**. Press **Tab** in the simulator to choose a class and car.
@@ -21,7 +21,7 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
 ## What's in It
 - **500 Hz Custom Physics Solver (`dt = 0.002 s`)** for front, rear and four-wheel drive:
   - Real static front/rear weight bias, dynamic pitch/roll weight transfer, droop/downstops, ride height, anti-roll bars, and camber gain.
-  - Combined-slip Pacejka Magic Formula tires with load sensitivity, **60D** (S-Grip / M-Grip / Hard) and **55D** low-profile slicks (plus 63 mm touring slicks), and **Front Sidewall CA Glue** toggle to tame black-carpet traction roll.
+  - Combined-slip Pacejka Magic Formula tires with load sensitivity, **60D** (S-Grip / M-Grip / Hard) and **55D** low-profile slicks (plus 63 mm touring slicks). Glue on the front sidewalls in four steps (none to the edge), soft, medium or hard inserts, and sauce by width at each end change how easily a car rolls (`docs/tire-combo.md`).
   - Unconditionally-stable viscous + preload front differential (`1k` → `1M cSt` putty / `Spool`) + 2S LiPo motor curve + ESC punch & drag brake.
 - **Traction Rolling & Tire Sauce**: with glued sidewalls (the default) an M-05 pushes when the sauce isn't working and rolls when it is; the M-07 is more tolerant. Wheel positions use Tamiya's published 138 mm tread; centre-of-gravity heights are estimates.
 - **Weight & Balance**: ready-to-race weight and front weight % sliders. Defaults (M-05 57%, M-07 55%) follow owner-measured figures; the M-06 (42%) is an estimate.
@@ -48,6 +48,7 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo (separate for a gamepad and a radio), Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
   - Five views, stepped through with `Y`, `C` or the View button: **Stand** and **Stand close** from the driver's stand, zoomed so the car keeps its size anywhere on the track, **Stand wide** from the same place with a fixed, wider view, only your head turning, then **Chase** and **Overhead**. The last one is remembered.
   - **Main Menu** at the start: Practice, Race (not ready yet), Lap Records and Settings. Pit Setup has a button back to it. See `docs/computer-drivers.md`.
+  - **Steering Throw** in Pit Setup, saved with the car: the M-05 starts at 70% of its steering lock, the other Minis at 80%, every other car at 100% (`docs/full-stick-rolling.md`).
   - **Lap Records** in Pit Setup: the best clean lap for each car on each track, kept on the device, with the setup behind it. Laps with a reset, a marshal, a setup change or a cut across the grass don't count. Each game version (`config/version` in `project.godot`, to be raised along with `export_presets.cfg`) keeps its own times.
 
 ## Shortcuts & Controls
@@ -66,7 +67,7 @@ The app is called MRC. `docs/android.md` says how to build it.
 
 ## Running in a Browser
 1. Install the Godot 4.3 export templates (`Editor > Manage Export Templates`).
-2. Run `web/build.sh path/to/godot`. The finished site is in `build/web` (about 8 MB).
+2. Run `web/build.sh path/to/godot`. The finished site is in `build/web`. Its data file is now over 32 MB, more than some hosts allow. The browser version hasn't been built since 2.0.
 3. Put that folder on any web host, or try it locally with `python3 -m http.server -d build/web`.
 
 On a phone or tablet, slide the left thumb to steer and the right thumb up for throttle or down for brake. The throttle has the longer travel, so part throttle is easier to hold. Each stick starts wherever the thumb lands. Hold **Reverse**, beside the throttle, to back up. A connected gamepad or USB radio takes over from the on-screen controls. The start page is `web/shell.html`.
