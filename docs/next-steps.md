@@ -31,8 +31,8 @@ The owner: "Let's build contact first. I'm more interested in running it on PC t
 
 1. Car to car contact, tested with scripts.
 2. The race: grid start, race clock, positions, results. Five cars, five minutes.
-3. An easier level.
-4. A Windows trial app for the owner to race. Phones later, if wanted.
+3. A Windows trial app with contact and today's drivers, for the owner to race.
+4. An easier level. Phones later, if wanted.
 
 Notes from before:
 - Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
