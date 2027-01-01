@@ -1,0 +1,38 @@
+class=modern_mini chassis=m07 pinion=24 sauce=0.5 speed=1.0
+class=modern_mini chassis=m07 pinion=20 sauce=0.5 speed=1.0
+class=vintage_mini chassis=m05 pinion=20 sauce=0.5 speed=1.0
+class=front_wheel_drive chassis=fwd_tc pinion=26 sauce=0.5 speed=1.0
+class=vintage_mini chassis=m06 pinion=20 sauce=0.5 speed=0.9
+class=vintage_mini chassis=m05 pinion=20 sauce=0 speed=1.15
+class=vintage_mini chassis=m05 pinion=20 sauce=0 speed=1.4
+class=vintage_mini chassis=m05 pinion=20 sauce=0.5 speed=1.15
+class=vintage_mini chassis=m05 pinion=20 sauce=1 speed=1.15
+class=vintage_mini chassis=m05 pinion=20 sauce=1 speed=1.22
+class=modern_mini chassis=m07 pinion=24 sauce=0 speed=1.15
+class=modern_mini chassis=m07 pinion=24 sauce=0 speed=1.4
+class=modern_mini chassis=m07 pinion=24 sauce=0.5 speed=1.15
+class=modern_mini chassis=m07 pinion=24 sauce=1 speed=1.15
+class=modern_mini chassis=m07 pinion=24 sauce=1 speed=1.22
+class=touring_stock chassis=a800r speed=1.0 line=24t
+class=touring_stock chassis=x4 speed=1.0 line=24t
+class=touring_stock chassis=mtc3 speed=1.0 line=24t
+class=touring_stock chassis=mi9 speed=1.0 line=24t
+class=touring_stock chassis=bd12 speed=1.0 line=24t
+class=touring_stock chassis=tt02sr speed=1.0 line=24t
+class=usgt chassis=x4 speed=1.0 line=24t
+class=usgt chassis=a800r speed=1.0 line=24t
+class=usgt chassis=mtc3 speed=1.0 line=24t
+class=usgt chassis=mi9 speed=1.0 line=24t
+class=usgt chassis=bd12 speed=1.0 line=24t
+class=usgt chassis=tt02sr speed=1.0 line=24t
+class=formula1 chassis=x1 speed=1.0 line=24t
+class=formula1 chassis=icon2 speed=1.0 line=24t
+class=formula1 chassis=f104 speed=1.0 line=24t
+class=vintage_mini chassis=m05 speed=1.0 sauce=0.5
+class=vintage_mini chassis=m06 speed=1.0 sauce=0.5
+class=vintage_mini chassis=mg_evo speed=1.0 sauce=0.5
+class=vintage_mini chassis=m07_yr speed=1.0 sauce=0.5
+class=modern_mini chassis=m07 speed=1.0 sauce=0.5
+class=modern_mini chassis=m08 speed=1.0 sauce=0.5
+class=modern_mini chassis=mg_evo speed=1.0 sauce=0.5
+class=modern_mini chassis=m07_yr speed=1.0 sauce=0.5
