@@ -6,6 +6,7 @@ extends Node3D
 ## lap timer, live telemetry HUD, Tamiya-style pit setup sheet, and radio calibration wizard.
 
 const MARSHAL_AUTO_FLIP_SECONDS := 1.4
+const MENU_VIEW := 2 # Stand wide
 const STUCK_HINT_SECONDS := 1.0
 const MAX_TOUCH_PIXELS := 1.3e6 # 3D resolution limit on phones and tablets
 
@@ -25,6 +26,10 @@ var _sound: CarSound
 var _hud: MainHUD
 var _setup_ui: SetupSheetUI
 var _cal_ui: CalibrationUI
+var _menu: MainMenu
+var _demo: RaceCar                  # Goes round behind the main menu
+var _view_in_game: int = -1          # The player's own view while the menu has its own
+var _under_menu: bool = false       # The screen on show was opened from the main menu
 var _sun: DirectionalLight3D
 var _world_env: WorldEnvironment
 var _touch_mode: bool = false
@@ -91,12 +96,45 @@ func _ready() -> void:
 		_setup_ui.close_sheet()
 	)
 
+	_setup_ui.menu_requested.connect(func():
+		_setup_ui.close_sheet()
+		_open_menu()
+	)
+	_setup_ui.closed.connect(func():
+		if _under_menu:
+			_under_menu = false
+			if _setup_ui.records_only and _demo != null:
+				_come_back_to_menu()
+			else:
+				_start_practice()
+	)
+
 	_cal_ui = CalibrationUI.new()
 	add_child(_cal_ui)
 	_cal_ui.closed.connect(func():
 		if _back_to_setup:
 			_back_to_setup = false
 			_toggle_setup_sheet()
+		elif _under_menu:
+			_under_menu = false
+			_come_back_to_menu()
+	)
+
+	_menu = MainMenu.new()
+	add_child(_menu)
+	_menu.sound = _sound
+	_menu.hud = _hud
+	_menu.practice_requested.connect(_start_practice)
+	_menu.race_requested.connect(func(_race: Dictionary): _menu.show_notice("Races aren't ready yet: they come in the next step. Practice works."))
+	_menu.records_requested.connect(func():
+		_leave_menu_for_now()
+		_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
+		_setup_ui.open_records(_cfg, _track.track_id, _wants_highlight())
+	)
+	_menu.controls_requested.connect(func():
+		_leave_menu_for_now()
+		_back_to_setup = false
+		_cal_ui.open_wizard(_radio)
 	)
 
 	# Phones and tablets get on-screen controls at once, anything else on its first touch
@@ -117,8 +155,52 @@ func _ready() -> void:
 	_reset_car_to_grid()
 	_hud.update_badge(_cfg, _track)
 	_update_layout()
+	_open_menu()
+
+
+func _open_menu() -> void:
+	_hud.visible = false
+	_demo = RaceCar.new(_track, _cfg, 0.85)
+	_demo.place(0.0)
+	_use_menu_view(true)
+	_menu.open(_cfg, _track.track_id, _wants_highlight())
+
+
+## The menu always watches from the stand.
+func _use_menu_view(on: bool) -> void:
+	if on and _view_in_game < 0:
+		_view_in_game = _camera.view
+		_camera.set_view(MENU_VIEW)
+	elif not on and _view_in_game >= 0:
+		_camera.set_view(_view_in_game)
+		_view_in_game = -1
+	_track_builder.set_camera_mode(_camera.mode)
+
+
+func _come_back_to_menu() -> void:
+	_use_menu_view(true)
+	_menu.come_back(_wants_highlight())
+
+
+func _leave_menu_for_now() -> void:
+	_use_menu_view(false)
+	_menu.visible = false
+	_under_menu = true
+
+
+func _start_practice() -> void:
+	_use_menu_view(false)
+	_menu.visible = false
+	_hud.visible = true
+	_demo = null
+	_reset_car_to_grid()
 	if _radio.steer_dual_rate * _cfg.steering_throw < 0.6: # Turned down in Radio Cal before the cars had their own throw
 		_hud.show_alert("This car's steering throw is %d%% and your Dual Rate %d%%.\nTurn Dual Rate up in Radio Cal." % [roundi(_cfg.steering_throw * 100.0), roundi(_radio.steer_dual_rate * 100.0)], UiTheme.ORANGE, 8.0)
+
+
+## A phone user taps what they want. On a pad or keyboard something has to be picked out.
+func _wants_highlight() -> bool:
+	return _radio.pad_in_use or not _touch_mode
 
 
 ## True when the browser's main pointer is a finger. iPads pass for a Mac, so the platform name won't do.
@@ -139,7 +221,7 @@ func _on_touch() -> void:
 
 ## The on-screen controls give way while a gamepad or USB radio is in use. Touching the screen brings them back.
 func _update_touch_controls() -> void:
-	_hud.touch.active = _touch_mode and not _setup_ui.visible and not _cal_ui.visible and not _radio.pad_in_use
+	_hud.touch.active = _touch_mode and not _setup_ui.visible and not _cal_ui.visible and not _menu.visible and not _radio.pad_in_use
 
 
 ## Scales the UI for the screen and picks the upright or sideways layout.
@@ -158,6 +240,7 @@ func _update_layout() -> void:
 	_hud.set_camera_label(_camera.get_short_name())
 	_setup_ui.fit(win.get_visible_rect().size)
 	_cal_ui.fit_width(win.get_visible_rect().size.x)
+	_menu.fit(win.get_visible_rect().size)
 
 
 func _setup_lighting() -> void:
@@ -217,6 +300,12 @@ func _marshal_flip_in_place() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: int = event.keycode
+		if _menu.visible:
+			if k == KEY_ESCAPE:
+				_menu.go_back()
+			elif get_viewport().gui_get_focus_owner() == null: # After a touch: pick something out again
+				_menu.focus_first()
+			return
 		if k == KEY_TAB or k == KEY_ESCAPE:
 			if _cal_ui.visible:
 				_cal_ui.close_wizard()
@@ -235,6 +324,11 @@ func _handle_pad(dt: float) -> void:
 	_setup_ui.pad_hint.visible = _radio.pad_in_use
 	_cal_ui.pad_hint.visible = _radio.pad_in_use
 	var presses: Array[int] = _menu_pad.get_new_presses(_radio)
+	_menu.pad_hint.visible = _radio.pad_in_use
+	if _menu.visible:
+		if _menu_pad.steer_menu(_menu, _radio, presses, dt):
+			_menu.go_back()
+		return
 	var menu: Node = _cal_ui if _cal_ui.visible else (_setup_ui if _setup_ui.visible else null)
 	if menu == _cal_ui and menu != null and _cal_ui.take_button(presses):
 		return
@@ -267,7 +361,7 @@ func _toggle_setup_sheet() -> void:
 		if _cal_ui.visible:
 			_cal_ui.close_wizard()
 		_setup_ui.set_quick_labels(_camera.get_view_name(), _sound.enabled)
-		_setup_ui.open_sheet(_cfg, _track.track_id, _radio.pad_in_use or not _touch_mode)
+		_setup_ui.open_sheet(_cfg, _track.track_id, _wants_highlight())
 
 
 func _open_calibration() -> void:
@@ -293,6 +387,7 @@ func _toggle_sound() -> void:
 
 
 func _on_setup_changed(rebuild_car: bool, rebuild_track: bool) -> void:
+	_demo = null # It was driving the car as it used to be
 	_lap_timer.clean = false # The rest of this lap is on another setup
 	var new_track_id: String = _setup_ui.get_selected_track_id()
 	var switched_track: bool = new_track_id != _track.track_id
@@ -338,7 +433,7 @@ func _watch_for_stuck_car(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_handle_pad(delta)
-	var ui_open: bool = _setup_ui.visible or _cal_ui.visible
+	var ui_open: bool = _setup_ui.visible or _cal_ui.visible or _menu.visible
 	_update_touch_controls()
 	_hud.push_touch_to_radio(_radio)
 
@@ -365,8 +460,15 @@ func _process(delta: float) -> void:
 			else:
 				_hud.show_alert("LAP %d:  %s" % [_lap_timer.lap_count, t_str], Color(0.95, 0.95, 1.0), 1.8)
 
-	_car_node.sync_from_state(_state, _cfg)
-	_camera.update_camera(_state, delta)
+	var shown: VehicleState = _state
+	if _demo != null:
+		shown = _demo.state
+		if _menu.visible and not _page_paused:
+			_demo.step([], delta)
+	_car_node.sync_from_state(shown, _cfg)
+	_camera.update_camera(shown, delta)
+	if _menu.visible: # Look past the car, to have it beside or above the panel
+		_camera.rotate_object_local(Vector3.RIGHT if _menu.upright else Vector3.UP, -0.34 if _menu.upright else 0.27)
 	_track_builder.update_detail(_camera)
-	_sound.update(_state, _cfg, _track, _camera, delta, not ui_open and not _page_paused)
+	_sound.update(shown, _cfg, _track, _camera, delta, not ui_open and not _page_paused)
 	_hud.update_live(_state, _cfg, _lap_timer, _radio, delta)

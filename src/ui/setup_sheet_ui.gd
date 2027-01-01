@@ -11,6 +11,7 @@ signal calibration_requested()
 signal camera_cycle_requested()
 signal reset_car_requested()
 signal sound_toggle_requested()
+signal menu_requested()
 
 const USER_SETUP_PATH := "user://m_chassis_setup.json"
 
@@ -52,6 +53,7 @@ var _quick: HFlowContainer
 var _showroom: CarShowroom
 var _new_section: bool = false # The next control added starts a section
 var _building: bool = false
+var records_only: bool = false  # Opened from the main menu for the lap records, and nothing else touched
 var _board_open: bool = false # Showing the lap records instead of the setup
 var _board_track: String = ""
 var _board_class: String = "" # "" = all
@@ -69,6 +71,7 @@ func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) ->
 	_cfg = cfg
 	_current_track_id = track_id
 	_show_notice("")
+	records_only = false
 	_board_open = false
 	visible = true
 	_rebuild_controls()
@@ -78,6 +81,12 @@ func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) ->
 		focus_first()
 		await get_tree().process_frame
 	_scroll.scroll_vertical = 0
+
+
+func open_records(cfg: ChassisConfig, track_id: String, highlight: bool) -> void:
+	open_sheet(cfg, track_id, highlight)
+	records_only = true
+	_open_board()
 
 
 func focus_first() -> void:
@@ -172,7 +181,10 @@ func _build_shell() -> void:
 
 	var btn_close := Button.new()
 	btn_close.text = "Drive!"
-	btn_close.pressed.connect(close_sheet)
+	btn_close.pressed.connect(func():
+		records_only = false
+		close_sheet()
+	)
 	UiTheme.make_primary(btn_close)
 	hdr.add_child(btn_close)
 
@@ -185,6 +197,7 @@ func _build_shell() -> void:
 	_add_quick(quick, func(): reset_car_requested.emit()).text = "Put Car on the Grid"
 	_add_quick(quick, func(): calibration_requested.emit()).text = "Radio Cal"
 	_add_quick(quick, _open_board).text = "Lap Records"
+	_add_quick(quick, func(): menu_requested.emit()).text = "Main Menu"
 
 	_lbl_summary = Label.new()
 	_lbl_summary.add_theme_font_size_override("font_size", 13)
@@ -593,6 +606,9 @@ func _open_board() -> void:
 func go_back() -> bool:
 	if not _board_open:
 		return false
+	if records_only:
+		close_sheet()
+		return true
 	_board_open = false
 	_rebuild_controls()
 	_to_top()
@@ -609,7 +625,7 @@ func _to_top() -> void:
 ## The quickest clean laps on one track.
 func _build_board() -> void:
 	_add_section("Lap Records")
-	_add_wide_button("Back to Pit Setup", "board:back", go_back)
+	_add_wide_button("Back to the Main Menu" if records_only else "Back to Pit Setup", "board:back", go_back)
 	var names: Array[String] = []
 	var at: int = 0
 	for i in range(_tracks.size()):
@@ -667,6 +683,7 @@ func _describe(setup: Dictionary) -> String:
 
 
 func _use_record(lap: Dictionary) -> void:
+	records_only = false
 	_board_open = false
 	if _current_track_id != _board_track: # First, because a dirt lot changes the car
 		_current_track_id = _board_track

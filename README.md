@@ -47,6 +47,7 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
 - **Controls & Cameras**:
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo (separate for a gamepad and a radio), Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
   - Five views, stepped through with `Y`, `C` or the View button: **Stand** and **Stand close** from the driver's stand, zoomed so the car keeps its size anywhere on the track, **Stand wide** from the same place with a fixed, wider view, only your head turning, then **Chase** and **Overhead**. The last one is remembered.
+  - **Main Menu** at the start: Practice, Race (not ready yet), Lap Records and Settings. Pit Setup has a button back to it. See `docs/computer-drivers.md`.
   - **Lap Records** in Pit Setup: the best clean lap for each car on each track, kept on the device, with the setup behind it. Laps with a reset, a marshal, a setup change or a cut across the grass don't count. Each game version (`config/version` in `project.godot`, to be raised along with `export_presets.cfg`) keeps its own times.
 
 ## Shortcuts & Controls

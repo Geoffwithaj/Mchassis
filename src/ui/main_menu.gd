@@ -1,0 +1,305 @@
+class_name MainMenu
+extends CanvasLayer
+
+## The first screen: practice, race, lap records and settings. The track shows behind it.
+## Home, Race and Settings are pages of the same panel; lap records and controls have screens of their own.
+
+signal practice_requested()
+signal race_requested(race: Dictionary)
+signal records_requested()
+signal controls_requested()
+
+const LOGO: Texture2D = preload("res://icon.svg")
+const MAX_CARS := 5
+const MINUTES: Array[int] = [2, 3, 5, 8, 10]
+## How good the other drivers are, as [label, skill of the slowest, skill of the best]
+const LEVELS: Array = [["Beginners", 0.0, 0.3], ["Club racers", 0.25, 0.65], ["Front runners", 0.65, 1.0], ["A mix of everyone", 0.0, 1.0]]
+
+var pad_hint: Label
+var sound: CarSound
+var hud: MainHUD
+## The race being set up: track, class, chassis, cars (with the player's), minutes and level (an index into LEVELS)
+var race: Dictionary = {"track": "", "class": "", "chassis": "", "cars": MAX_CARS, "minutes": 5, "level": 1}
+
+var _cfg: ChassisConfig
+var _tracks: Array[Dictionary] = TrackData.list_tracks()
+var _panel: PanelContainer
+var _page_vb: VBoxContainer
+var _page: String = "home"
+var _came_from: String = ""     # The button that opened this page
+var _logo: TextureRect
+var _notice: Label
+var _screen := Vector2(1280, 720)
+var upright: bool = false
+
+
+func _ready() -> void:
+	layer = 18
+	visible = false
+	_panel = PanelContainer.new()
+	_panel.add_theme_stylebox_override("panel", UiTheme.menu_box())
+	_panel.theme = UiTheme.make()
+	add_child(_panel)
+	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_panel.add_child(scroll)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 12)
+	scroll.add_child(vb)
+	_logo = TextureRect.new()
+	_logo.texture = LOGO
+	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	vb.add_child(_logo)
+	_page_vb = VBoxContainer.new()
+	_page_vb.add_theme_constant_override("separation", 10)
+	vb.add_child(_page_vb)
+	pad_hint = UiTheme.make_pad_hint()
+	pad_hint.text = "A select   |   B back   |   Left / right change"
+	pad_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(pad_hint)
+
+
+## Touch users get no highlight until a pad or keyboard asks for one.
+func open(cfg: ChassisConfig, track_id: String, highlight: bool) -> void:
+	_cfg = cfg
+	if race["track"] == "":
+		race["track"] = track_id
+		race["class"] = cfg.class_id
+		race["chassis"] = cfg.chassis_id
+	visible = true
+	_show_page("home", highlight)
+
+
+## Shows the menu again after one of the other screens, on the button that led there.
+func come_back(highlight: bool) -> void:
+	visible = true
+	if highlight:
+		focus_first()
+
+
+func fit(screen: Vector2) -> void:
+	_screen = screen
+	upright = screen.x < screen.y
+	var wide: float = minf(520.0, screen.x - 24.0) if upright else clampf(screen.x * 0.36, 380.0, 470.0)
+	_panel.position = Vector2((screen.x - wide) * 0.5 if upright else screen.x * 0.04, screen.y * (0.36 if upright else 0.05))
+	_panel.size = Vector2(wide, screen.y * (0.61 if upright else 0.90))
+	_size_logo()
+
+
+func focus_first() -> void:
+	var first: Control = null
+	for c in _page_vb.find_children("*", "Control", true, false):
+		if c.has_meta("row"):
+			if c.get_meta("row") == _came_from:
+				c.grab_focus()
+				return
+			if first == null:
+				first = c
+	if first != null:
+		first.grab_focus()
+
+
+## Back to the first page. False if that is the one on show.
+func go_back() -> bool:
+	if _page == "home":
+		return false
+	var from: String = _page
+	_show_page("home", get_viewport().gui_get_focus_owner() != null, from)
+	return true
+
+
+func show_notice(text: String) -> void:
+	_notice.text = text
+
+
+func _show_page(page: String, highlight: bool, came_from: String = "") -> void:
+	_page = page
+	_came_from = came_from
+	for c in _page_vb.get_children():
+		_page_vb.remove_child(c)
+		c.queue_free()
+	match page:
+		"home": _build_home()
+		"race": _build_race()
+		"settings": _build_settings()
+	_notice = _add_text("", UiTheme.ORANGE)
+	_size_logo()
+	if highlight:
+		focus_first()
+
+
+func _size_logo() -> void:
+	_logo.visible = _page == "home"
+	_logo.custom_minimum_size = Vector2(0.0, _screen.y * (0.20 if upright else 0.28))
+
+
+func _build_home() -> void:
+	UiTheme.make_primary(_add_button("Practice", "practice", func(): practice_requested.emit()))
+	_add_button("Race", "race", func(): _show_page("race", _is_highlighted()))
+	_add_button("Lap Records", "records", func():
+		_came_from = "records"
+		records_requested.emit()
+	)
+	_add_button("Settings", "settings", func(): _show_page("settings", _is_highlighted()))
+	var version: Label = _add_text("Version %s" % LapRecords.get_version(), UiTheme.SOFT)
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _build_race() -> void:
+	_add_heading("Race")
+	var rules: Dictionary = _fit_race_to_track()
+	_add_choice("Track", _tracks.map(func(t): return t["label"]), _find_track(), func(i: int):
+		race["track"] = _tracks[i]["id"]
+		_rebuild("Track")
+	)
+	var classes: Array = rules["classes"]
+	_add_choice("Class", classes.map(func(c): return _cfg.class_catalog[c]["title"]), classes.find(race["class"]), func(i: int):
+		race["class"] = classes[i]
+		_rebuild("Class")
+	)
+	var cars: Array = rules["cars"]
+	_add_choice("Your car", cars.map(func(c): return _cfg.chassis_catalog[c]["name"]), cars.find(race["chassis"]), func(i: int): race["chassis"] = cars[i])
+	_add_choice("Cars", range(2, MAX_CARS + 1).map(func(n): return "You and %d other%s" % [n - 1, "" if n == 2 else "s"]), int(race["cars"]) - 2, func(i: int): race["cars"] = i + 2)
+	_add_choice("Length", MINUTES.map(func(m): return "%d minutes" % m), MINUTES.find(race["minutes"]), func(i: int): race["minutes"] = MINUTES[i])
+	_add_choice("Other drivers", LEVELS.map(func(l): return l[0]), race["level"], func(i: int): race["level"] = i)
+	UiTheme.make_primary(_add_button("Start Race", "start", func(): race_requested.emit(race)))
+	_put_back_beside()
+
+
+## Dirt tracks have their own class, and the others don't allow it. Returns what there is to choose from.
+func _fit_race_to_track() -> Dictionary:
+	var own: String = _tracks[_find_track()].get("class", "")
+	var dirt: Array = _tracks.map(func(t): return t.get("class", "")).filter(func(c): return c != "")
+	var classes: Array = [own] if own != "" else _cfg.class_catalog.keys().filter(func(c): return not c in dirt)
+	if not race["class"] in classes:
+		race["class"] = classes[0]
+	var cars: Array = _cfg.class_catalog[race["class"]]["chassis"]
+	if not race["chassis"] in cars:
+		race["chassis"] = cars[0]
+	return {"classes": classes, "cars": cars}
+
+
+func _find_track() -> int:
+	for i in range(_tracks.size()):
+		if _tracks[i]["id"] == race["track"]:
+			return i
+	return 0
+
+
+func _build_settings() -> void:
+	_add_heading("Settings")
+	_add_button("Controls (Radio Cal)", "controls", func():
+		_came_from = "controls"
+		controls_requested.emit()
+	)
+	_add_slider("Car sound", sound.car_volume, func(v: float): sound.set_volumes(v, sound.place_volume))
+	_add_slider("Surroundings", sound.place_volume, func(v: float): sound.set_volumes(sound.car_volume, v))
+	var check := CheckBox.new()
+	check.text = "Show live telemetry while driving"
+	check.button_pressed = hud.telemetry_on
+	check.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	check.custom_minimum_size = Vector2(0, 44)
+	check.set_meta("row", "telemetry")
+	check.toggled.connect(hud.set_telemetry)
+	_page_vb.add_child(check)
+	_add_button("Back", "back", go_back)
+
+
+## Puts a Back button next to the last one, to save room.
+func _put_back_beside() -> void:
+	var last: Button = _page_vb.get_child(-1)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	_page_vb.add_child(hb)
+	var back: Button = _add_button("Back", "back", go_back)
+	for b in [back, last]:
+		b.reparent(hb)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	last.size_flags_stretch_ratio = 2.0
+
+
+func _rebuild(row: String) -> void:
+	_show_page(_page, _is_highlighted(), row)
+
+
+func _is_highlighted() -> bool:
+	return get_viewport().gui_get_focus_owner() != null
+
+
+func _add_button(text: String, row: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 52)
+	b.add_theme_font_size_override("font_size", 20)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.set_meta("row", row)
+	b.pressed.connect(cb, CONNECT_DEFERRED) # The button may be gone by the time its page has changed
+	_page_vb.add_child(b)
+	return b
+
+
+func _add_heading(text: String) -> void:
+	_add_text(text, UiTheme.ORANGE).add_theme_font_size_override("font_size", 22)
+
+
+func _add_text(text: String, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_font_size_override("font_size", 14)
+	_page_vb.add_child(l)
+	return l
+
+
+func _add_row(text: String) -> HBoxContainer:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	_page_vb.add_child(hb)
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(116, 40)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hb.add_child(l)
+	return hb
+
+
+func _add_choice(text: String, labels: Array, selected: int, cb: Callable) -> void:
+	var ob := OptionButton.new()
+	for label in labels:
+		ob.add_item(label)
+	ob.selected = maxi(selected, 0)
+	ob.fit_to_longest_item = false
+	ob.clip_text = true
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.set_meta("row", text)
+	ob.item_selected.connect(cb, CONNECT_DEFERRED)
+	_add_row(text).add_child(ob)
+
+
+func _add_slider(text: String, value: float, cb: Callable) -> void:
+	var hb: HBoxContainer = _add_row(text)
+	var sl := HSlider.new()
+	sl.max_value = 100.0
+	sl.step = 5.0
+	sl.value = value * 100.0
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.set_meta("row", text)
+	hb.add_child(sl)
+	UiTheme.outline_row(hb, sl)
+	var shown := Label.new()
+	shown.text = "%d%%" % sl.value
+	shown.custom_minimum_size = Vector2(50, 0)
+	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hb.add_child(shown)
+	sl.value_changed.connect(func(v: float):
+		shown.text = "%d%%" % v
+		cb.call(v / 100.0)
+		sound.save_settings()
+	)

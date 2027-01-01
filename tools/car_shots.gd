@@ -30,6 +30,7 @@ func _process(_delta: float) -> bool:
 		_cam = Camera3D.new()
 		root.add_child(_cam)
 		_main._hud.visible = false
+		_main._menu.visible = false
 		_main._cfg.apply_class("open")
 		_main.set_process(false)
 		_main.set_physics_process(false)
