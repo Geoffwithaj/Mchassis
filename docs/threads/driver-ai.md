@@ -4,11 +4,11 @@ Covers computer drivers and racing lines: `src/race/`, `data/race_lines.json`, `
 
 ## Now (January 1, 2027)
 
-- **Races can be run from the menu** (version 2.5-trial, on `-race`, not merged or released): car contact, grid, countdown, race clock, positions, pause, results, five levels of driver. Waiting for the owner's drive on Windows. Nobody has raced it by hand yet.
+- **Races can be run from the menu** (version 2.5-trial, on `-race`, not merged or released): car contact, grid, countdown, race clock, positions, pause, results, five levels of driver. The owner raced it on Windows: knocks "decent", frame rate flawless, fun and close. Round 2 adds sound for the other cars, a bump sound, easier levels below the top one, saved cars on the Race page and prompt starts. Waiting for their next drive.
 - The owner resumed races: "Let's build contact first. I'm more interested in running it on PC then optimizing it for mobile if needed [...] we don't need to worry so much about driver AI avoiding collisions because they do that anyway." So no avoidance work and no phone measurement for now.
 - To save usage, the owner wants only Minis tested for now.
-- **For the owner to judge:** how hard knocks feel, whether the easiest level is easy enough, starting last, finding your own car from the stand.
-- **Not built:** sound and dirt spray for the other cars, false starts, a penalty for Reset (the car is put back on the line, standing still), made-up drivers with styles, ghost lap.
+- **For the owner to judge:** loudness of the other cars and the bumps (nobody has heard them yet), the easier levels, the starts.
+- **Not built:** dirt spray for the other cars, false starts, made-up drivers with styles, ghost lap. Heats and A/B mains are an idea for later, not to be started. The owner wants no penalty for Reset (it puts the car back on the line, standing still).
 - Physics changes alter these results. Run the tests below again after one.
 
 ## Setup
@@ -39,7 +39,9 @@ Covers computer drivers and racing lines: `src/race/`, `data/race_lines.json`, `
 - Cars near each other move in 4 ms slices with a check after each. The rest take the whole frame.
 - Rivals drive the class's other chassis with kit setups, in paints unlike the player's. A lap with a knock can't be a record.
 - Two cars waiting for each other count as stuck after 1.7 s, and the marshal looks for a free spot.
-- Skill 0 to -1 is for beginners: nearly as rough as 0, at 100 down to 72% of the planned speed. They lap 15 to 25% slower than skill 0, except in F1, where they are level or quicker because they don't spin.
+- `RivalSound` is another car's motor, gears, tires and knocks; `CarSound` stays the player's. A bump with the player is played once, by `CarSound`.
+- `SavedCars` (`src/car/`) holds any number of named setups in `user://saved_cars.json`. The single setup of earlier versions is taken over as "My saved car". The Race page offers the car as it is, saved cars of the class, and new ones.
+- Skill below 0 is for beginners: nearly as rough as 0, at 72% of the planned speed at -1 and still less below that (to -1.5). Levels are in `MainMenu.LEVELS`. At -1 they lap 15 to 25% slower than skill 0, except in F1, where they are level or quicker because they don't spin.
 
 ## Decisions and dead ends
 
@@ -55,3 +57,5 @@ Covers computer drivers and racing lines: `src/race/`, `data/race_lines.json`, `
 - Step 2 was guessed at 3 to 5 points of the weekly usage limit; contact is the uncertain part. Step 1 took about 2.
 - 2027-01-01: Contact in twelve five-car races of 5 minutes, all classes: 6 to 41 knocks, no jams. About 3.6 ms a frame for five cars on the test machine, 99% under 8.
 - 2027-01-01: The first results counted laps driven after the finish, and places flickered side by side. Both fixed; `race_rules_test.gd` checks them.
+- 2027-01-01: The others seemed slow off the line. Their driving wasn't the cause: they had 0.17 to 0.53 s of reaction time, while a player can hold the throttle before GO. Now about 0.03 to 0.25 s by skill; they move 0.05 to 0.2 s after a car at full throttle.
+- 2027-01-01: Levels below Front runners moved down at the owner's wish, about 3 to 7% in lap time for the M-05 and M-07, less for the middle levels of the M-06.

@@ -53,7 +53,7 @@ func _go() -> void:
 	if _o["class"] != "":
 		menu.race["class"] = _o["class"]
 	if _o["chassis"] != "":
-		menu.race["chassis"] = _o["chassis"]
+		menu.race["car"] = "kit:" + _o["chassis"]
 	menu.race["level"] = int(_o["level"])
 	menu._show_page("race", true)
 	await _shot("1_menu")
@@ -68,6 +68,7 @@ func _go() -> void:
 	await _shot("2_grid")
 	_play(5.5)
 	await _shot("3_first_corner")
+	_rule(_m._voices.size() == 4 and _m._voices.any(func(v): return v._players["motor"].playing), "the other cars are silent")
 	_rule(race.field.cars.all(func(c): return c.state.velocity.length() > 0.0), "somebody didn't start")
 	_m._toggle_setup_sheet()
 	_rule(menu.visible and menu._page == "paused", "no pause page")
@@ -114,8 +115,55 @@ func _go() -> void:
 	_rule(_m._hud.visible and not _m._hud.board.visible and _m._hud._btn_setup.text.begins_with("Pit"), "practice still looks like a race")
 	_m._toggle_setup_sheet()
 	_rule(_m._setup_ui.visible, "no pit setup in practice")
+	_m._setup_ui.close_sheet()
+	await _check_saved()
 	print("race_screen_check %s: %s" % [_o["track"], "all rules kept" if _bad == 0 else "%d FAILED" % _bad])
 	quit(mini(_bad, 1))
+
+
+## Save a car, change it, save another, and race the first. Works on a list of its own, not the one on this computer.
+func _check_saved() -> void:
+	SavedCars._loaded = true
+	SavedCars._cars = []
+	SavedCars.current = ""
+	var cfg: ChassisConfig = _m._cfg
+	var sheet: SetupSheetUI = _m._setup_ui
+	_m._toggle_setup_sheet()
+	cfg.tire_sauce = 0.31
+	cfg.body_color_id = "turquoise"
+	sheet._save_car(false)
+	var first: String = SavedCars.current
+	cfg.tire_sauce = 0.62
+	sheet._save_car(false)
+	_rule(SavedCars.get_all().size() == 1 and is_equal_approx(SavedCars.find(first)["setup"]["tire_sauce"], 0.62), "saving again didn't bring the car up to date")
+	cfg.tire_sauce = 0.11
+	sheet._save_car(true)
+	_rule(SavedCars.get_all().size() == 2 and SavedCars.current != first, "no second saved car")
+	_rule(not SavedCars.rename(first, SavedCars.current) and SavedCars.rename(first, "Club car"), "renaming")
+	sheet._open_garage()
+	sheet._garage_row = "Club car"
+	sheet._rebuild_controls()
+	await _shot("8_saved_cars")
+	_rule(sheet.go_back() and sheet.visible and not sheet._garage_open, "didn't go back to the setup")
+	sheet.close_sheet()
+	_m._open_menu()
+	var menu: MainMenu = _m._menu
+	menu._show_page("race", true)
+	menu.race["car"] = "saved:Club car"
+	menu.race["level"] = 1
+	menu._show_page("race", true)
+	await _shot("9_menu_saved")
+	_rule(menu.race["car"] == "saved:Club car", "the saved car isn't on the Race page")
+	var surface: String = cfg.surface_id
+	_press("start")
+	await process_frame
+	await process_frame
+	_rule(is_equal_approx(_m._race.player.cfg.tire_sauce, 0.62) and cfg.body_color_id == "turquoise" and cfg.surface_id == surface, "raced another car than the saved one")
+	_m._open_menu()
+	SavedCars.remove("Club car")
+	menu.race["car"] = "saved:Club car"
+	menu._show_page("race", true)
+	_rule(menu.race["car"] == "now", "a deleted car can still be picked")
 
 
 func _play(seconds: float) -> void:

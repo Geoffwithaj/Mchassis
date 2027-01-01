@@ -15,13 +15,13 @@ const LOGO: Texture2D = preload("res://icon.svg")
 const MAX_CARS := 5
 const MINUTES: Array[int] = [2, 3, 5, 8, 10]
 ## How good the other drivers are, as [label, skill of the slowest, skill of the best]
-const LEVELS: Array = [["New to it", -1.0, -0.6], ["Beginners", -0.6, 0.0], ["Club racers", 0.0, 0.5], ["Front runners", 0.6, 1.0], ["A mix of everyone", -1.0, 1.0]]
+const LEVELS: Array = [["New to it", -1.15, -0.75], ["Beginners", -0.75, -0.4], ["Club racers", -0.35, 0.2], ["Front runners", 0.6, 1.0], ["A mix of everyone", -1.15, 1.0]]
 
 var pad_hint: Label
 var sound: CarSound
 var hud: MainHUD
-## The race being set up: track, class, chassis, cars (with the player's), minutes and level (an index into LEVELS)
-var race: Dictionary = {"track": "", "class": "", "chassis": "", "cars": MAX_CARS, "minutes": 5, "level": 1}
+## The race being set up: track, class, car ("now" = as it is, "saved:<name>" or "kit:<chassis>"), cars (with the player's), minutes and level (an index into LEVELS)
+var race: Dictionary = {"track": "", "class": "", "car": "now", "cars": MAX_CARS, "minutes": 5, "level": 1}
 
 var _cfg: ChassisConfig
 var _shown_race: Race           # For the results
@@ -72,7 +72,7 @@ func open(cfg: ChassisConfig, track_id: String, highlight: bool) -> void:
 	_cfg = cfg
 	race["track"] = track_id
 	race["class"] = cfg.class_id
-	race["chassis"] = cfg.chassis_id
+	race["car"] = "now"
 	visible = true
 	_show_page("home", highlight)
 
@@ -189,7 +189,7 @@ func _build_race() -> void:
 		_rebuild("Class")
 	)
 	var cars: Array = rules["cars"]
-	_add_choice("Your car", cars.map(func(c): return _cfg.chassis_catalog[c]["name"]), cars.find(race["chassis"]), func(i: int): race["chassis"] = cars[i])
+	_add_choice("Your car", cars.map(func(c): return c[1]), cars.map(func(c): return c[0]).find(race["car"]), func(i: int): race["car"] = cars[i][0])
 	_add_choice("Cars", range(2, MAX_CARS + 1).map(func(n): return "You and %d other%s" % [n - 1, "" if n == 2 else "s"]), int(race["cars"]) - 2, func(i: int): race["cars"] = i + 2)
 	_add_choice("Length", MINUTES.map(func(m): return "%d minutes" % m), MINUTES.find(race["minutes"]), func(i: int): race["minutes"] = MINUTES[i])
 	_add_choice("Other drivers", LEVELS.map(func(l): return l[0]), race["level"], func(i: int): race["level"] = i)
@@ -247,9 +247,16 @@ func _fit_race_to_track() -> Dictionary:
 	var classes: Array = [own] if own != "" else _cfg.class_catalog.keys().filter(func(c): return not c in dirt)
 	if not race["class"] in classes:
 		race["class"] = classes[0]
-	var cars: Array = _cfg.class_catalog[race["class"]]["chassis"]
-	if not race["chassis"] in cars:
-		race["chassis"] = cars[0]
+	var chassis: Array = _cfg.class_catalog[race["class"]]["chassis"]
+	var cars: Array = [] # As [what goes into race["car"], label]
+	if _cfg.chassis_id in chassis:
+		cars.append(["now", "%s, as it is now" % _cfg.chassis_name.get_slice(" (", 0)])
+	for c in SavedCars.get_all(race["class"]):
+		cars.append(["saved:" + c["name"], "Saved: " + c["name"]])
+	for id in chassis:
+		cars.append(["kit:" + id, "New: " + str(_cfg.chassis_catalog[id]["name"])])
+	if not cars.any(func(c): return c[0] == race["car"]):
+		race["car"] = cars[0][0]
 	return {"classes": classes, "cars": cars}
 
 

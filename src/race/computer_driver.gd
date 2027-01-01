@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## "skill" runs from 1, smooth and quick, to 0, rough and slow. A rough driver isn't slowed down. They look at the car less often,
 ## so they steer in jerks, misjudge where to brake and turn in, and snatch at the wheel. The time they lose comes from that.
-## Below 0, down to -1, are beginners: as rough as 0 or nearly, and they also drive well inside what the car can do.
+## Below 0, down to -1.5, are beginners: as rough as 0 or nearly, and they also drive well inside what the car can do.
 
 const SHORTEST_LOOK := 0.30     # How far down the line to steer for (m), plus a share of the speed
 const LOOK_TIME := 0.085        # s
@@ -16,7 +16,7 @@ const PASS_WIDTH := 0.30        # Between the middles of two cars side by side (
 const LOOK_AWAY := 0.07         # The roughest driver: seconds between looks at the car,
 const SNATCH := 0.35            # and how much too far they turn the wheel
 const STUCK_AFTER := 0.5        # s without getting anywhere
-const BEGINNER_PACE := 0.72     # Share of the speed the car could do that skill -1 uses
+const BEGINNER_PACE := 0.72     # Share of the speed the car could do that skill -1 uses. Below -1 it goes on falling
 const BEGINNER_ROUGH := 0.75    # Their roughness. Slower driving needs fewer corrections
 
 # Controls, to be fed to the solver as RadioInput's are
@@ -58,8 +58,8 @@ func _init(line: RaceLine, cfg: ChassisConfig, how_skilled: float, number: int =
 	_line = line
 	_cfg = cfg
 	_dirt = cfg.surface_data.has("loose")
-	skill = clampf(how_skilled, -1.0, 1.0)
-	_rough = lerpf(1.0, 0.14, skill) if skill >= 0.0 else lerpf(1.0, BEGINNER_ROUGH, -skill)
+	skill = clampf(how_skilled, -1.5, 1.0)
+	_rough = lerpf(1.0, 0.14, skill) if skill >= 0.0 else lerpf(1.0, BEGINNER_ROUGH, minf(-skill, 1.0))
 	_pace = lerpf(1.0, BEGINNER_PACE, maxf(-skill, 0.0))
 	_rng.seed = 7919 * (number + 1)
 	boldness = _rng.randf_range(-1.0, 1.0)

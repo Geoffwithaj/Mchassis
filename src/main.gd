@@ -30,6 +30,7 @@ var _menu: MainMenu
 var _demo: RaceCar                  # Goes round behind the main menu
 var _race: Race                     # While racing. _state, _solver and _lap_timer are then the player's car in it
 var _rivals: Array[RCCarNode] = []
+var _voices: Array[RivalSound] = []
 var _marker: Label3D                # Over the player's car at the start, to find it on the grid
 var _race_rolls: int = 0
 var _race_knows: Dictionary = {}    # What the player has been told so far
@@ -197,7 +198,7 @@ func _leave_menu_for_now() -> void:
 	_under_menu = true
 
 
-## Everything the race page of the main menu holds. The player keeps their own setup if they race the car they have.
+## Takes everything the race page of the main menu holds.
 func _start_race(wanted: Dictionary) -> void:
 	_clear_race()
 	_use_menu_view(false)
@@ -207,9 +208,19 @@ func _start_race(wanted: Dictionary) -> void:
 	if wanted["track"] != _track.track_id:
 		_load_track(wanted["track"], true)
 		_follow_track_class()
-	_cfg.change_class(wanted["class"])
-	if _cfg.chassis_id != wanted["chassis"]:
-		_cfg.apply_chassis_preset(wanted["chassis"])
+	var kind: String = wanted["car"].get_slice(":", 0)
+	var which: String = wanted["car"].trim_prefix(kind + ":")
+	var saved: Dictionary = SavedCars.find(which) if kind == "saved" else {}
+	if not saved.is_empty():
+		var surface: String = _cfg.surface_id # The track's, not the one the car was saved on
+		_cfg.from_setup_dict(saved["setup"])
+		_cfg.apply_surface_preset(surface)
+		SavedCars.current = which
+	else:
+		_cfg.change_class(wanted["class"])
+		if kind == "kit":
+			_cfg.apply_chassis_preset(which)
+			SavedCars.current = ""
 	_car_node.rebuild_visuals(_cfg)
 	_hud.update_badge(_cfg, _track)
 
@@ -226,6 +237,10 @@ func _start_race(wanted: Dictionary) -> void:
 		node.track = _track
 		node.rebuild_visuals(car.cfg)
 		_rivals.append(node)
+		var voice := RivalSound.new()
+		node.add_child(voice)
+		voice.setup(_sound, car.cfg)
+		_voices.append(voice)
 	_marker = Label3D.new()
 	_marker.text = "YOU"
 	_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -247,6 +262,7 @@ func _clear_race() -> void:
 	for node in _rivals:
 		node.queue_free()
 	_rivals.clear()
+	_voices.clear()
 	if _marker != null:
 		_marker.queue_free()
 		_marker = null
@@ -261,7 +277,7 @@ func _run_race(delta: float) -> void:
 		me.drive = _radio.get_drive()
 		me.brake = _radio.get_brake()
 	_race.step(delta)
-	_sound.knocked = me.knock > 0.0
+	_sound.bump = me.knock
 	_marker.visible = _race.clock < 2.5
 	_marker.position = me.state.render_position + Vector3(0.0, 0.17, 0.0)
 	_hud.show_count(str(ceili(-_race.clock)) if _race.clock < 0.0 and _race.clock > -3.0 else ("GO!" if _race.clock >= 0.0 and _race.clock < 1.0 else ""))
@@ -564,7 +580,7 @@ func _process(delta: float) -> void:
 
 	# Pause car physics while user is editing pit setup or calibrating radio
 	var running: bool = not _page_paused and (not ui_open or (_race != null and _menu.is_showing_results()))
-	_sound.knocked = false
+	_sound.bump = 0.0
 	if running and _race != null:
 		_run_race(delta)
 	elif running:
@@ -599,6 +615,11 @@ func _process(delta: float) -> void:
 				_rivals[nth].sync_from_state(car.state, car.cfg)
 				nth += 1
 	_camera.update_camera(shown, delta)
+	nth = 0
+	for voice in _voices:
+		var car: RaceCar = _race.field.cars[nth] # The player's is the last
+		voice.update(car.state, car.cfg, _camera, delta, running, car.knock if running and _sound.bump <= 0.0 else 0.0)
+		nth += 1
 	if _demo != null and _menu.visible: # Look past the car, to have it beside or above the panel
 		_camera.rotate_object_local(Vector3.RIGHT if _menu.upright else Vector3.UP, -0.34 if _menu.upright else 0.27)
 	_track_builder.update_detail(_camera)

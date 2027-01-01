@@ -53,7 +53,7 @@ func _init(track: TrackData, setup: ChassisConfig, count: int, minutes: float, l
 		cfg.body_color_id = colors[k % colors.size()]
 		cfg.body_trim_color = ""
 		var car := RaceCar.new(track, cfg, skill, rng.randi() % 10000)
-		car.reaction = rng.randf_range(0.12, 0.35) + 0.15 * (1.0 - skill)
+		car.reaction = rng.randf_range(0.02, 0.09) + 0.07 * (1.0 - skill) # The countdown tells them when, as it does the player
 		_enter(car, NAMES[cfg.body_color_id])
 	player = RaceCar.new(track, setup, RaceCar.NO_DRIVER)
 	_enter(player, "You")

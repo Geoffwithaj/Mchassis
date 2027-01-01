@@ -12,10 +12,11 @@ const LEVELS := {"motor": 0.24, "strain": 0.26, "gears": 0.15, "roll": 0.34, "sk
 const MOTOR_TURNS := 200.0  # Turns a second at which the motor and gear recordings play at their own speed
 const TEETH_RATE := 1600.0
 const SILENT := 0.0015
+const LEAST_BUMP := 0.3     # Softer touches between cars (m/s) aren't heard
 const EAR := 4.0            # Full loudness up to this far away (m)
 
 var enabled: bool = true
-var knocked: bool = false      # Another car hit this one since the last frame
+var bump: float = 0.0          # How hard another car hit this one since the last frame (m/s)
 var car_volume: float = 0.8
 var place_volume: float = 0.6
 
@@ -24,7 +25,9 @@ var _volume: Dictionary = {}    # Eased, so nothing clicks
 var _hits: Array[AudioStreamPlayer] = []
 var _knocks: Array[AudioStream] = []     # With the hall's echo
 var _dry_knocks: Array[AudioStream] = [] # Outdoors
+var _bumps: Array[AudioStream] = []      # Car against car
 var _landing: AudioStream
+var _outdoors: bool = false
 var _next_hit: int = 0
 var _quiet_for: float = 0.0     # Seconds until the next knock may sound
 var _before := Vector3.ZERO     # Velocity in the last frame
@@ -33,7 +36,7 @@ var _panner: AudioEffectPanner
 
 
 func _ready() -> void:
-	for bus in ["Car", "Place"]:
+	for bus in ["Car", "Place", RivalSound.BUS]:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
@@ -54,6 +57,7 @@ func _ready() -> void:
 	for i in range(3):
 		_knocks.append(load(FOLDER + "knock_%d.wav" % (i + 1)))
 		_dry_knocks.append(load(FOLDER + "knock_dry_%d.wav" % (i + 1)))
+		_bumps.append(load(FOLDER + "bump_%d.wav" % (i + 1)))
 		_hits.append(_add_player(null, "Car"))
 	_landing = load(FOLDER + "landing.wav")
 	_load_settings()
@@ -67,11 +71,23 @@ func _add_player(stream: AudioStream, bus: String) -> AudioStreamPlayer:
 	return p
 
 
+func get_stream(key: String) -> AudioStream:
+	return _players[key].stream
+
+
+func pick_bump() -> AudioStream:
+	return _bumps[randi() % _bumps.size()]
+
+
+func pick_knock() -> AudioStream:
+	return (_dry_knocks if _outdoors else _knocks)[randi() % 3]
+
+
 ## Called once a frame. running is false while a menu is open.
 func update(state: VehicleState, cfg: ChassisConfig, track: TrackData, camera: CameraRig, dt: float, running: bool) -> void:
-	var outdoors: bool = track.has_relief or track.has_grass
-	_set_loop("hall", LEVELS["hall"] if not outdoors else 0.0, 1.0, dt)
-	_set_loop("outdoors", LEVELS["outdoors"] if outdoors else 0.0, 1.0, dt)
+	_outdoors = track.has_relief or track.has_grass
+	_set_loop("hall", LEVELS["hall"] if not _outdoors else 0.0, 1.0, dt)
+	_set_loop("outdoors", LEVELS["outdoors"] if _outdoors else 0.0, 1.0, dt)
 
 	# How the car reaches the ear: fainter with distance, from its side of the screen, and a touch higher as it comes nearer
 	var to_car: Vector3 = state.render_position - camera.global_position
@@ -113,9 +129,13 @@ func update(state: VehicleState, cfg: ChassisConfig, track: TrackData, camera: C
 	if running:
 		var jolt: Vector3 = state.velocity - _before
 		var hit: float = Vector2(jolt.x, jolt.z).length()
-		if (state.wall_contact or knocked) and hit > 0.25 and _quiet_for <= 0.0:
+		if bump > LEAST_BUMP and _quiet_for <= 0.0:
+			var hard: float = clampf(bump / 4.0, 0.0, 1.0)
+			_strike(pick_bump(), near * (0.15 + 0.85 * hard), lerpf(1.12, 0.92, hard) * randf_range(0.96, 1.04))
+			_quiet_for = 0.09
+		elif state.wall_contact and hit > 0.25 and _quiet_for <= 0.0:
 			var hard: float = clampf(hit / 5.0, 0.0, 1.0)
-			_strike((_dry_knocks if outdoors else _knocks)[randi() % 3], near * (0.10 + 0.90 * hard), lerpf(1.12, 0.92, hard) * randf_range(0.96, 1.04))
+			_strike(pick_knock(), near * (0.10 + 0.90 * hard), lerpf(1.12, 0.92, hard) * randf_range(0.96, 1.04))
 			_quiet_for = 0.09
 		elif jolt.y > 0.7 and _before.y < -0.6 and touching > 0.0 and _quiet_for <= 0.0:
 			var hard: float = clampf(jolt.y / 3.5, 0.0, 1.0)
@@ -154,7 +174,8 @@ func _set_loop(key: String, loud: float, pitch: float, dt: float) -> void:
 func set_volumes(car: float, place: float) -> void:
 	car_volume = clampf(car, 0.0, 1.0)
 	place_volume = clampf(place, 0.0, 1.0)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Car"), linear_to_db(maxf(car_volume * car_volume * 2.2, 0.0001)))
+	for bus in ["Car", RivalSound.BUS]:
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus), linear_to_db(maxf(car_volume * car_volume * 2.2, 0.0001)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Place"), linear_to_db(maxf(place_volume * place_volume * 2.5, 0.0001)))
 
 
