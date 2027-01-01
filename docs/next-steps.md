@@ -34,6 +34,15 @@ The owner: "Let's build contact first. I'm more interested in running it on PC t
 3. A Windows trial app with contact and today's drivers, for the owner to race.
 4. An easier level. Phones later, if wanted.
 
+**After the first trial** (January 1, 2027): the owner found it fun and close, knocks decent, frame rate flawless, and wants no penalty for Reset. Next, in order:
+
+- Sound for the other cars, with a bump sound.
+- Keep the top level; make the others a little easier.
+- Pick a saved car before a race.
+- The other cars are slow to get going at the start.
+
+**Later: a whole race meeting.** Qualifying heats and A and B mains, with drivers of every level. Perhaps 3 minute heats and a 5 minute main.
+
 Notes from before:
 - Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
 - The drivers need an easier level.
