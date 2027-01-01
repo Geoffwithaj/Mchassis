@@ -17,6 +17,37 @@ Covers layouts, venues, sound, menus, cameras, controls on screen and frame rate
 - New textures need mipmaps switched on in their `.import` file, or the floor speckles.
 - Turned-in windings show as black or missing faces; check every new mesh in a picture.
 
+## Where things are
+
+This thread owns everything here unless it says otherwise.
+
+| Part | File | Breaks easily |
+|---|---|---|
+| Start-up and wiring | `src/main.gd` | See below |
+| Pit Setup | `src/ui/setup_sheet_ui.gd`. `_rebuild_controls()` builds the whole list; `_mark()` and a row name let it return to the same place | The list is built anew on most changes, so never keep a reference to a control. A new row needs a row name or the pad highlight gets lost. Long labels clip on narrow phones |
+| On-screen display | `src/ui/main_hud.gd`, `input_bars.gd`. Colours and boxes from `ui_theme.gd` | It has a wide and an upright arrangement: check both |
+| Radio Cal | `src/ui/calibration_ui.gd` | Dual rate, trim and throttle expo work for pad and radio; steering expo is separate for each |
+| Controls | `src/input/radio_input.gd` (radio, pad, keys, touch into steering, throttle, brake, reverse); `menu_pad.gd` (pad in menus) | The trigger mappings for Android and browsers. A pad listed twice by the phone. Resting triggers read as half pressed until first moved |
+| Touch sticks | `src/ui/touch_controls.gd` | Each stick starts where the thumb lands. They hide when a pad is used and return on a touch. Menus must release held sticks |
+| Cameras | `src/car/camera_rig.gd`, table `VIEWS` | The saved view is found by name. Test that the car stays on screen in every view, wide and upright, on all nine tracks |
+| Sound | `src/audio/car_sound.gd`, files from `tools/make_sounds.py` | It only reads the car's state; it must never change it. Browsers stay silent until the first tap |
+| Lap clock and records | `src/track/lap_timer.gd`, `lap_records.gd` | A lap is clean only without reset, marshal, setup change or cut corner. Records are kept per track, class, car, motor and game version |
+| Tracks | `src/track/track_data.gd` (shape, walls, timing), `track_builder.gd` and `outdoor_scene.gd` (looks), `pit_gear.gd`, `pit_props.gd`. Layouts in `data/carcar_layouts.json`, `circuits.json`, `rally_tracks.json` | Shape and looks are separate: a drawn wall isn't a real one, and the other way round |
+| Light and materials | `src/render/` | Simple graphics treats unlit colours differently (`OUTPUT_IS_SRGB`) |
+
+**`src/main.gd`** is this thread's, but everyone's work meets there, so others ask through the coordinator. It loads the track, steps the solver each frame, hands the state to car, camera, sound and display, and opens the menus. Order matters: controls, physics, lap clock, then drawing. `-race` changes it a lot, so keep other changes to it small.
+
+**Saved setups:** what a setup holds is in `chassis_config.gd` (`to_setup_dict`, `from_setup_dict`), which belongs to Physics. Cars looks after ids of cars, tires and bodies (`REPLACED_CHASSIS`). This thread owns only the buttons. One setup is kept, with Save and Load in Pit Setup; it isn't loaded by itself at the start. Never remove an id or a field without a replacement, and try a setup from the previous version before a release.
+
+**Files on the player's device** (`user://`), all JSON, all must still open after an update:
+
+| File | Holds | Written by |
+|---|---|---|
+| `m_chassis_setup.json` | The one saved setup | `setup_sheet_ui.gd` |
+| `radio_calibration.json` | Radio Cal: endpoints, trim, dual rate, expo, buttons | `radio_input.gd` |
+| `lap_records.json` | Best laps with their setups. An unreadable file is put aside as `.bad` | `lap_records.gd` |
+| `view.json`, `sound.json`, `screen.json` | Last view, volumes, telemetry on or off | `camera_rig.gd`, `car_sound.gd`, `main_hud.gd` |
+
 ## Limits to keep
 
 - "A fast framerate is pretty critical." The owner saw a steady 60 FPS on their phone at 1.5. Keep within about 60,000 triangles in view and the cost of 1.6.

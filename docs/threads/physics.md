@@ -1,6 +1,6 @@
 # Physics thread notes
 
-Covers the solver (`src/physics/`), tire model, surface grip and physics tests. Car and tire figures live in `data/` and are explained in `docs/car-data.md`; the Cars thread owns car data. `data/tire_presets.json` was tuned by the Cars thread, apart from the Mini tire work below.
+Covers the solver (`src/physics/`), tire model, surface grip and physics tests. Car figures live in `data/` and are explained in `docs/car-data.md`. Who may change which is below.
 
 ## Now (January 1, 2027, version 2.4)
 
@@ -30,6 +30,22 @@ Covers the solver (`src/physics/`), tire model, surface grip and physics tests. 
 - Sauce strength, and its width at each end, change grip and tuck per tire. The edge fold adds tuck as an outside Mini tire leans on its corner.
 - The F1 rear is a separately sprung pod with its own tuck (`docs/f1-rear.md`).
 
+## Who changes which numbers
+
+The rule: **Physics decides how a car grips, rolls and steers; Cars decides what a car is.** Where both could apply, Physics changes the number and tells the coordinator, so Cars can keep `docs/car-data.md` right.
+
+| Physics changes | Cars changes |
+|---|---|
+| All grip and shape figures in `tire_presets.json` (`pacejka_*`, tuck, `edge_fold`, load and loose-dirt figures), for every class | Tire sizes, names, which cars may fit them |
+| `surface_presets.json` | `motor_presets.json`, `race_classes.json` |
+| In the chassis files: `cg_height_mm`, `steering_throw` | In the chassis files: everything from a kit: gears, sizes, weight and its split, springs on offer, kit settings |
+| `rear_pods.json` | Bodies, paint |
+| Glue and insert scales (`GLUE_*`, `INSERT_*` in `tire_model.gd`) | |
+
+- Starting setups (diff oil, bars, sauce and its width, `max_steer_deg`) come from kits and the owner, so Cars keeps them. If a handling job needs one changed, ask through the coordinator first.
+- Cars adds a new kit with the tires and `cg_height_mm` of its nearest relative. Physics adjusts them if the car feels wrong.
+- Never both in the same data file at once: the coordinator says whose turn it is.
+
 ## What the owner says about the feel
 
 - M-05: "either pushed a lot in corners or rolled". "When the sauce worked well it would roll, if it wasn't, it would slide." That was with full-width sauce. Refined, it "didn't roll unless I got reckless, but it was almost always possible". It "had serious consistency problems" and was "easy to make trade ends" until steering was dialed back a little.
@@ -39,6 +55,23 @@ Covers the solver (`src/physics/`), tire model, surface grip and physics tests. 
 - Glue: to the edge, not beyond. Everyone glues. Sauce: full rear; part of the front from the inside edge, by car (`docs/next-steps.md`, section 1).
 - After 2.3: "The m05 won't traction roll even when I push it really really hard". Less throw and more sauce "made it flip easily". That became Steering Throw in 2.4.
 - Dirt: first "slippery and spinny", then "very smooth and the handling feels good", finally "it actually feels fantastic". **Leave dirt grip and handling alone.**
+
+## Easy to get wrong
+
+- **Kits inherit.** A chassis with a `base` takes every figure it doesn't list, so changing the M-07 also changes the M-07 conversions. The MG EVO and CK-M07R are in both Mini classes: check both.
+- **Saved setups keep old values.** A new starting value reaches only new or reset setups. Centre of gravity and tire figures aren't saved, so changing those alters everyone's car at once. The owner gets a new starting setup with Pit Setup's "Reset to class setup".
+- **A new setting needs all of these:** a variable and its starting value in `chassis_config.gd` (`apply_chassis_preset`), `to_setup_dict`, `from_setup_dict` with a default that leaves old setups driving as before, and a row in the setup sheet. `steering_throw` is the pattern to copy: old setups get 100%, not the new 70%.
+- **`cg_height_mm` isn't the height above the ground.** `get_cg_height_m()` corrects it for ride height and tire size. Compare real cars with that.
+- **One cause at a time.** Front grip, tuck, edge fold, glue, sauce width, centre of gravity and steering throw all move the rolling point. More front grip gives both pace and rolls. One good-looking figure has misled us before: look at pace, rolling, push and the 38 laps together.
+- **Steering past the best slip angle is less grip, not more.** "It doesn't roll when I push harder" can be the front washing out. Sweep the stick from 40 to 100%.
+- **Setups used in tests matter.** Say the sauce, its width, the steering throw, the pace and the surface. Comparisons made at different front widths once led to a wrong tire change.
+- **The reference laps are at a fixed pace,** so they show that something changed, not whether it's better. They cover no dirt: use `dirt_test.gd` there.
+- **Start cars on dirt with `track.place_car()`.** Set down by position alone, a wheel starts inside a hill and the car is thrown in the air.
+- **The track object remembers where the car is** (walls nearby, lane). One solver, one state and one track per car, as the tests do; `-race` shows how to share a track.
+- **Loose dirt uses a separate path** in the tire model (`_configure_loose`). Carpet changes don't reach it, and shouldn't.
+- **Small oscillations hide in averages.** A car that creeps or a fold that flickers between steps looks fine in lap times. Run the same case at 10 times finer steps.
+- Everything was judged against the owner's words, club class gaps and drivers' advice. Almost no tire figure is measured: don't present any as if it were.
+- Say what a change does to the other Minis, touring, F1 and dirt, even when only one car was asked about.
 
 ## Decisions and dead ends
 
