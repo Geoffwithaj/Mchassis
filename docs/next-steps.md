@@ -17,7 +17,16 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 - At CARCAR the M-06 now rolls more than the M-05: 20 against 3 of 480 single mistakes at normal pace. Right or too much?
 - Limited front droop makes rolling worse in the sim. Drivers say it helps.
 - Touring, USGT, FWD and F1 still have the old tires.
-- Windows: Godot 4.3 didn't see the owner's Bluetooth Xbox controller. The 2.3 Windows version is built with Godot 4.6.3, which handles controllers differently. Not confirmed yet.
+- Windows works, controller included, when built with Godot 4.6.3. Godot 4.3 didn't see the owner's Bluetooth Xbox controller. Keep building Windows with the newer one.
+
+**Next release, 2.4, from the owner's drive in 2.3**
+
+| Part | State |
+|---|---|
+| The M-05 "won't traction roll even when I push it really really hard". It only rolls at 30 to 60% steering; at full stick the front slides first. Trying front grip that falls off less in a slide | Concept test |
+| Stand wide: wider view, less diving when the car is close to the stand | Building |
+| Lap records per track and car, saved on the device | Building |
+| Custom trim color as well as main color | Building |
 
 Other sims with tires split across the width: [Speed](https://github.com/philippkaser/Speed) (3 ribs, load shifts with camber and cornering; no license shown) and [LibreCorsa](https://github.com/librecorsa/librecorsa) (3 strips; AGPL 3.0). Learn from the ideas, don't copy code. None found models inserts or sidewall glue.
 
