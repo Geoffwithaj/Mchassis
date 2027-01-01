@@ -14,7 +14,7 @@ Covers computer drivers and racing lines: `src/race/`, `data/race_lines.json`, `
 
 - Godot 4.3, imported once after cloning. No display needed.
 - `godot --headless --path . -s tools/race_test.gd -- class=modern_mini chassis=m07 track=carcar_a skill=1,0.5,0`. Five minutes of driving takes about 15 to 30 s for each car. `together=5` puts five on track at once, `lost=40` drops a car anywhere 40 times, `where=1` lists where boards were hit.
-- On `-race`, `tools/race_levels.sh <godot>` runs 17 car and track pairs at five levels plus six five-car runs, about 10 minutes, for the tables in `docs/computer-drivers.md`.
+- On `-race`, `tools/race_levels.sh <godot>` runs 17 car and track pairs at five levels plus six five-car runs, about 5 minutes, for the tables in `docs/computer-drivers.md`.
 - `tools/make_race_lines.gd` after any layout change (a minute or two; `track=<id>` for one).
 - `tools/menu_check.gd` walks the main menu with a simulated pad.
 
