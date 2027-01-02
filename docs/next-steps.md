@@ -8,7 +8,7 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 2. **Test concepts** with scripts first. A trial app only when the owner needs to feel the difference.
 3. **Build** one release from what worked, with every check run on the finished version.
 
-**Current app: MRC 2.5**, for Android and Windows: races against computer drivers, race meetings, saved cars and new bodies. Released January 2, 2027 with the owner's yes: "It's so good. Racing is tight and fun. The m chassis is pretty accurate, and the rally is fun as heck."
+**2.5** (races against computer drivers, race meetings, saved cars, new bodies) is merged into the main branch with the owner's yes: "It's so good. Racing is tight and fun. The m chassis is pretty accurate, and the rally is fun as heck." **The apps are not built yet:** the owner wants the new track in them first. The last released app is MRC 2.4.
 
 **Next (asked for January 2, 2027):** a dirt lot track with more jumps, perhaps one that crosses over another part of the track. "Something much more like a scaled back buggy course. A little more bonkers." The owner also asked how hard a Quest 2 headset version would be: a question only, nothing approved.
 

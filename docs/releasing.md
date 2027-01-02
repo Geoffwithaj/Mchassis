@@ -5,7 +5,7 @@ For the coordinator, or a session it starts for one release. Nothing is merged, 
 ## 1. Finish the version
 
 1. Work is on a topic branch. Bring the main branch `claude/awesome-albattani-g6wexd` into it and settle any conflicts there.
-2. Raise the version, all together: `config/version` in `project.godot`, and `version/name` and `version/code` in **both** Android presets in `export_presets.cfg`. The code goes up by one every time an app is given out. **Last used: 2.5, code 18.** Lap records are filed by `config/version`, so a mismatch files them wrongly.
+2. Raise the version, all together: `config/version` in `project.godot`, and `version/name` and `version/code` in **both** Android presets in `export_presets.cfg`. The code goes up by one every time an app is given out. **Last given out: 2.5-trial, code 17.** 2.5 (code 18) is set on the main branch, not built yet: it waits for the jumps track. Lap records are filed by `config/version`, so a mismatch files them wrongly.
 3. Update the README, and "Last used" above.
 
 ## 2. Check the commit
