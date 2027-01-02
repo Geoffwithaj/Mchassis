@@ -355,7 +355,7 @@ def screens(b, V, margin=60.0, frame=16.0, rear=True):
 def bake(id, spec, detail):
 	b = spec.get("solid", Body)(spec)
 	nose, tail, sill = b.nose, b.tail, b.sill
-	z0, z1 = nose - 20, tail + 20
+	z0, z1 = nose - 20 - spec.get("pad", 0), tail + 20 + spec.get("pad", 0)  # pad: for bumpers that stand clear
 	ytop = max(p[1] for p in spec["top"]) + 60
 	ytop += spec.get("extra_height", 0)
 
@@ -550,7 +550,7 @@ def interpolate(b, facing, slopes, diff, mark, at, pos, n, tris):
 	mid = np.clip(o[:, 0] / SOFT, 0, 1) # Straight across at the centreline
 	true[:, 0] *= mid
 	true += slopes[iy, ix]
-	true /= np.linalg.norm(true, axis=1, keepdims=True)
+	true /= np.maximum(np.linalg.norm(true, axis=1, keepdims=True), 1e-9)
 	# The length doesn't matter, so where possible only two of the three numbers are used, which halves the file
 	k = np.where(true[:, facing] * mesh[:, facing] > 0.06, mesh[:, facing] / np.where(true[:, facing] == 0, 1, true[:, facing]), 1.0)
 	diff[iy, ix] = np.round((true * np.where(k < 2.5, k, 1.0)[:, None] - mesh) / FINE) * FINE

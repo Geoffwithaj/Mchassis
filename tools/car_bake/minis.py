@@ -590,31 +590,70 @@ def rs200_mini(b, V):
 	number(side, "30", 900, 670, 230)
 
 
+# Side outlines of the Beetle's four wings [z, y], traced from a side photo of the RC shell
+BUG_FRONT = [(-470, 330), (-440, 490), (-365, 630), (-220, 730), (0, 765), (200, 715), (370, 580), (500, 400), (600, 190), (400, 170), (-360, 220)]
+BUG_REAR = [(1790, 190), (1870, 430), (2030, 650), (2220, 775), (2420, 815), (2660, 765), (2810, 640), (2905, 480), (2990, 320), (2860, 260), (2400, 170)]
+
+
+class Beetle(Body):
+	"""A narrow rounded body with four separate wings, running boards and bumpers standing clear."""
+	def __call__(self, x, y, z):
+		f = Body.__call__(self, x, y, z)
+		x = np.abs(x)
+		for outline in (BUG_FRONT, BUG_REAR):
+			wing = np.full(f.shape, 1e5)
+			near = (z > outline[0][0] - 150) & (z < max(p[0] for p in outline) + 150) & (x > 300)
+			if near.any():
+				side = poly(z[near], y[near], outline, 14) - 0.0
+				out = x[near] - (790 - 110 * step(420, 820, y[near]))
+				wing[near] = np.maximum(smax(side, out, 130), 430 - x[near])
+			f = smin(f, wing, 22)
+		f = smin(f, rounded(690, 215, 1190, 95, 32, 700, 24)(x, y, z), 12)
+		for cz, cy, turn in ((-545, 375, 1), (3115, 395, -1)):
+			bar = np.maximum(np.hypot(y - cy, z - cz - turn * 150 * (x / 700) ** 2) - 36, x - 690)
+			post = rounded(300, cy + 35, cz + turn * 30, 24, 95, 24, 20)(x, y, z)
+			stay = rounded(300, cy, cz + turn * 110, 20, 20, 120, 12)(x, y, z)
+			f = np.minimum(f, smin(np.minimum(bar, post), stay, 8))
+		return f
+
+
 def bug(b, V):
 	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
 	z, y = side.u, side.v
-	basics(b, V, [560, 590, 1620, 1600], [-620, 380, 420], None, (0, 0), 0, None, margin=55, frame=12)
-	window(side, poly(z, y, [(640, 1055), (880, 1315), (1180, 1375), (1500, 1378), (1515, 1065)], 40), 12, CHROME)
-	window(side, poly(z, y, [(1595, 1065), (1584, 1345), (1760, 1320), (1960, 1230), (2040, 1080)], 60), 12, CHROME)
-	side.fill(box(z, y, 1480, 930, 60, 12, 9), CHROME, 1.0, lift=8, edge=7)
-	side.fill(np.maximum(np.abs(y - 640) - 9, np.abs(z - 1200) - 760), CHROME, 1.0, lift=6, edge=6)
-	for c in (0, b.wb): # The separate wings
-		d = circle(z, y, c, 300, 480)
-		side.groove(np.maximum(np.abs(d), 300 - y), 7, 6, 0.6)
-	side.fill(np.maximum(np.abs(y - 285) - 30, np.abs(z - 1200) - 700), TRIM, 0.4, lift=30, edge=25) # Running board
+	window(side, poly(z, y, [(755, 895), (868, 1170), (945, 1238), (1455, 1248), (1470, 895)], 34), 12, CHROME)
+	side.fill(np.maximum(np.abs(z - 990) - 7, np.maximum(895 - y, y - 1225)), CHROME, 1.0, amount=0.9)
+	window(side, poly(z, y, [(1580, 895), (1582, 1250), (1880, 1235), (2090, 1130), (2220, 975), (2190, 895)], 55), 12, CHROME)
+	screens(b, V, 45, 14)
+	for edge in ([(668, 870), (668, 250)], [(1535, 880), (1535, 250)]):
+		side.groove(path(z, y, edge), 6)
+	side.fill(box(z, y, 1410, 760, 90, 13, 10), CHROME, 1.0, lift=8, edge=7)
+	# Cream sides between the wings, under the chrome line
+	panel = np.maximum(np.maximum(y - 818, 225 - y), np.maximum(-150 - z, z - 2300))
+	panel = np.maximum(panel, -np.minimum(poly(z, y, BUG_FRONT, 14), poly(z, y, BUG_REAR, 14)))
+	side.color_with_accent(panel)
+	side.fill(np.maximum(np.abs(y - 830) - 9, np.maximum(-200 - z, z - 2200)), CHROME, 1.0, lift=6, edge=6)
+	for c in (0, b.wb): # Where each wing meets the body
+		side.groove(np.maximum(np.abs(poly(z, y, BUG_FRONT if c == 0 else BUG_REAR, 14)), 230 - y), 6, 4, 0.5)
+	side.fill(np.maximum(np.abs(y - 220) - 34, np.abs(z - 1190) - 640), TRIM, 0.4)
+	side.fill(np.maximum(np.abs(y - 222) - 7, np.abs(z - 1190) - 640), CHROME, 1.0)
+	side.fill(box(z, y, -110, 775, 45, 16, 12), AMBER, 0.85, lift=6, edge=10)
 	x, tz = top.v, top.u
-	louvres(top, 2560, 2760, 60, 300, 6)
+	louvres(top, 2630, 2730, 40, 260, 4)
 	fx, fy = front.u, front.v
-	lamp(front, circle(fx, fy, 610, 775, 105), [(610, 775, 94)], rim=8)
-	front.fill(box(fx, fy, 610, 960, 45, 22, 20), AMBER, 0.85, lift=8, edge=14)
-	front.fill(circle(fx, fy, 0, 780, 44), CHROME, 1.0, lift=8, edge=10) # A plain disc in place of the badge
+	lamp(front, circle(fx, fy, 575, 615, 98), [(575, 615, 86)], rim=12)
+	plate(front, 0, 505, 170, 34)
 	rx, ry = rear.u, rear.v
-	for v in (front, rear):
-		v.fill(np.abs(v.v - 430) - 36, CHROME, 1.0, lift=18, edge=26)
-	tail_lamp(rear, box(rx, ry, 600, 680, 70, 100, 60))
-	plate(front, 0, 530, 190, 40)
+	tail_lamp(rear, box(rx, ry, 615, 585, 48, 90, 44))
 	plate(rear, 0, 640, 205, 55)
-	rear.fill(circle(rx, ry, 250, 280, 34), CHROME, 1.0, lift=8, edge=10); rear.fill(circle(rx, ry, 250, 280, 24), BLACK, 0.2)
+	for v, cy in ((front, 375), (rear, 395)):
+		v.fill(np.abs(v.v - cy) - 40, CHROME, 1.0)
+		v.fill(box(v.u, v.v, 300, cy + 35, 28, 100, 24), CHROME, 1.0)
+	for cz in (-470, 3040):
+		side.fill(box(z, y, cz, 385, 110, 40, 30), CHROME, 1.0)
+	side.fill(np.maximum(box(z, y, -515, 410, 40, 100, 20), 300 - y), CHROME, 1.0)
+	side.fill(np.maximum(box(z, y, 3085, 430, 40, 100, 20), 320 - y), CHROME, 1.0)
+	for c in (-520, 3090):
+		top.fill(box(tz, x, c, 0, 110, 690, 30), CHROME, 1.0)
 
 
 def bus(b, V):
@@ -652,12 +691,13 @@ def bus(b, V):
 
 ALL = {
 	"vw_beetle": ({
-		"top_soft": 30, "flank": [[180, 110], [260, 60], [340, 20], [480, 0], [620, 0], [760, 20], [900, 50], [1000, 70]], "nose_face": [[180, 190], [300, 80], [420, 20], [520, 0], [620, 30], [760, 110], [860, 220]],
-		"tail_face": [[180, 200], [300, 90], [430, 20], [540, 0], [660, 30], [820, 110], [960, 220]],
-		"round": [80, 80], "shoulder": 130, "roll": 2.6, "corner": 130, "flare_shape": [30, 130], "cowl": 30, "front_reach": 420, "rear_reach": 420,
-		"swells": [[130, 520, 1100, 1900, 3000, 180]],
-		"solids": [(pod(610, 775, -455, 130, 140, 240, 0.4), 60)], "extra_height": 0,
-		"plate": [1100, 200, 720, 110]}, bug),
+		"solid": Beetle, "pad": 200,
+		"width": [[-440, 430], [-200, 510], [200, 575], [600, 635], [1500, 660], [2200, 625], [2700, 530], [3010, 370]],
+		"top_soft": 30, "flank": [[190, 60], [300, 20], [500, 0], [700, 0], [850, 14], [950, 40]], "nose_face": [[190, 90], [300, 30], [420, 0], [600, 10], [700, 40]],
+		"tail_face": [[190, 150], [320, 50], [460, 0], [600, 10], [700, 40]],
+		"shoulder": 150, "roll": 2.4, "cowl": 24, "front_reach": 380, "rear_reach": 380,
+		"solids": [(pod(575, 615, -255, 112, 118, 210, 0.45), 40)], "extra_height": 0,
+		"plate": [1100, 170, 560, 110]}, bug),
 	"vw_type2_t1": ({
 		"top_soft": 40, "flank": [[260, 50], [340, 14], [500, 0], [900, 0], [1100, 8], [1250, 20]], "nose_face": [[260, 90], [360, 30], [500, 6], [700, 0], [1000, 6], [1200, 24], [1400, 50]],
 		"tail_face": [[260, 90], [380, 24], [600, 0], [1200, 10], [1600, 40], [1900, 110]],
