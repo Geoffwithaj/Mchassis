@@ -16,7 +16,7 @@ Covers the plan, priorities, `docs/next-steps.md`, merging to the main branch an
 | Physics | `session_019w23Y68us7yCrYSKUwup6H` | Opus, medium | `claude/awesome-albattani-g6wexd-polish` | `physics.md` |
 | Driver AI | `session_019w23Y99xCb4cWXvL1rvG8A` | Opus, medium | `claude/awesome-albattani-g6wexd-race` | `driver-ai.md` on `-race` |
 | Cars | `session_019w23YA4bmdvmHB2myCud8T` | Sonnet, medium | `claude/dreamy-babbage-wsjdow` | `cars.md` |
-| Tracks and look | none until there is work | Sonnet, medium | start from the main branch | `tracks-and-look.md` on `-polish` |
+| Tracks and look | `session_019w23Y9zB75ZMHjcHVR4hCq` | Sonnet, medium | `claude/tracks-buggy-lot` | `tracks-and-look.md` on `-polish` |
 | Coordinator | `session_019w23Y79LSBioiwHgWkWNeN` | Sonnet, medium | `claude/blissful-hawking-cvx10b` | this file |
 
 Old sessions, left unarchived and not to be given new work: Mechanics `session_019w23Y8zyTkEheEiu5cD7ZS`, Classes and models `session_019w23Y6PSyWqD7trFipbHAT`, previous coordinator `session_019w23Y6hWg6FrWxZxLhUESF`.
