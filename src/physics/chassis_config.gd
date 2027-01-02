@@ -777,10 +777,13 @@ func from_setup_dict(d: Dictionary) -> void:
 	saved_body = BodyBuilder.BODY_ALIASES.get(saved_body, saved_body)
 	if BodySpecs.has(saved_body):
 		body_style = saved_body
-	elif not is_formula and absf(BodySpecs.get_fit_mm(body_style) - wheelbase_mm) > 1.0:
-		# The body has since been removed. The chassis's usual one doesn't suit this wheelbase, so fit one that does
-		for id in get_legal_bodies():
-			if absf(BodySpecs.get_fit_mm(id) - wheelbase_mm) < 1.0:
+	var gone: bool = not BodySpecs.has(saved_body) and absf(BodySpecs.get_fit_mm(body_style) - wheelbase_mm) > 1.0
+	var moved: bool = BodySpecs.has(saved_body) and not body_style in get_legal_bodies() # To another class
+	if not is_formula and (gone or moved):
+		# The chassis's usual body if it suits this wheelbase, or else one that does
+		var usual: String = str(chassis_catalog.get(chassis_id, {}).get("body_style", ""))
+		for id in [usual] + get_legal_bodies():
+			if id in get_legal_bodies() and absf(BodySpecs.get_fit_mm(id) - wheelbase_mm) < 1.0:
 				body_style = id
 				break
 	_enforce_class()

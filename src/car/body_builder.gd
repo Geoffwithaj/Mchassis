@@ -33,6 +33,8 @@ const PAINT_COLORS := {
 	"gunmetal": {"name": "Gunmetal Metallic (PS-23)", "main": Color(0.24, 0.27, 0.32), "accent": Color(0.20, 0.88, 0.45), "rim": Color(0.72, 0.74, 0.78)},
 	"deep_blue": {"name": "Deep Rally Blue, gold wheels", "main": Color(0.03, 0.16, 0.58), "accent": Color(0.93, 0.94, 0.96), "rim": Color(0.83, 0.62, 0.20)},
 	"turquoise": {"name": "Turquoise, cream roof", "main": Color(0.24, 0.66, 0.68), "accent": Color(0.95, 0.92, 0.82), "rim": Color(0.90, 0.88, 0.80)},
+	"navy": {"name": "Navy Blue (PS-4)", "main": Color(0.05, 0.12, 0.36), "accent": Color(0.93, 0.93, 0.94), "rim": Color(0.90, 0.91, 0.93)},
+	"pastel_blue": {"name": "Pastel Blue, cream sides", "main": Color(0.22, 0.55, 0.74), "accent": Color(0.93, 0.89, 0.74), "rim": Color(0.93, 0.89, 0.76)},
 	"purple": {"name": "Purple Metallic (PS-18)", "main": Color(0.26, 0.10, 0.50), "accent": Color(0.93, 0.93, 0.96), "rim": Color(0.88, 0.89, 0.92)}
 }
 
@@ -40,7 +42,7 @@ const PAINT_COLORS := {
 const USUAL_PAINT := {
 	"mini_cooper": "rally_red", "alpine_a110": "tamiya_blue", "renault_5_turbo": "tangerine", "nissan_s15": "purple",
 	"honda_crx": "rally_red", "mazda_miata": "fluoro_yellow", "alfa_giulia_gta": "champ_white", "mini_cooper_s": "deep_blue", "ford_rs200": "champ_white", "swift_sport": "gulf_blue",
-	"vw_golf": "rally_red", "ford_escort_mk2": "racing_green", "porsche_911": "gulf_blue", "toyota_gr_yaris": "fluoro_yellow", "honda_s2000": "gunmetal", "fiat_131_abarth": "deep_blue", "vw_karmann_ghia": "turquoise",
+	"vw_golf": "rally_red", "ford_escort_mk2": "racing_green", "porsche_911": "gulf_blue", "toyota_gr_yaris": "fluoro_yellow", "honda_s2000": "gunmetal", "fiat_131_abarth": "deep_blue", "vw_karmann_ghia": "navy", "vw_beetle": "pastel_blue", "vw_type2_t1": "turquoise",
 	"touring_fwd": "champ_white", "tc_sedan": "tamiya_blue", "tc_coupe": "gunmetal",
 	"gt_911_gt3": "tangerine", "gt_mustang": "deep_blue", "gt_corvette": "fluoro_yellow", "gt_r35": "gunmetal",
 	"rally_wrx": "deep_blue", "rally_stratos": "rally_red", "rally_rs200": "champ_white", "rally_delta": "fluoro_yellow", "rally_impreza": "gunmetal", "rally_quattro": "tangerine", "rally_i20": "gulf_blue",

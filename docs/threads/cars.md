@@ -4,13 +4,13 @@ Area: bodies, car data, classes. Background: `docs/car-data.md`.
 
 ## Now
 
-- No job running. Waiting on the owner's drive of the new bodies.
+- 911 and Karmann Ghia reshaped to the owner's photos of the real shells; Fiat 131 and Escort moved to Rally; Mini RS200 without lamp pods; Beetle and T1 bus added for the Minis; Miata roof up. On the branch, not merged. The owner has accepted the 911, Karmann Ghia, bus, Miata and (for now) the Beetle. Merging is the coordinator's, on the owner's yes.
 - Branches: `claude/dreamy-babbage-wsjdow` is the cars branch. Everything on it is in the main branch apart from these notes and two tools (`tools/car_bake/bake.sh`, `tools/car_check.gd`). No other cars branch holds unmerged work.
 - Publishes no pages or apps.
 
 Open questions for the owner:
 
-1. Do any body shapes look wrong? The Mustang, GT-R, Escort and Porsche 911 were shaped without reference photos, so check those first.
+1. Do any other shapes look wrong? The Mustang, GT-R and Escort were shaped without reference photos.
 2. WRX: keep the new leaned-back nose, or go back to the old one?
 3. Are the cars now big and distinct enough on a phone screen?
 
@@ -93,3 +93,12 @@ Full detail and sources: `docs/car-data.md`. Read it before changing a number.
 - 2026-12-31: Dead end: a roof colour split between two texture views gave ragged edges. Use `two_tone`.
 - 2026-12-31: Baker traps: surfaces under a spoiler must not be textured from the top view; vertex normals must not be clamped in z (noses came out speckled).
 - 2026-12-31: Mini tyre study (`docs/mini-tire-balance.md`) was not adopted by this thread; tyres moved to the physics work that followed.
+- 2027-01-02: Owner on the old 911: headlights float, wedge shaped, skinny butt; the Karmann Ghia "totally wrong". A first redo from real-car dimensions was still "goofy". What worked: copying photos of the actual RC shells (ask for them). RC shells have bigger lamps, a taller cabin and fuller arches than the real car's drawings suggest.
+- 2027-01-02: Moved Fiat 131 and Escort to Rally (same ids). A saved Mini setup naming one gets a body that fits its wheelbase.
+- 2027-01-02: Wikimedia refuses preview fetches from cloud sessions (robot policy, HTTP 429). Category pages still load.
+- 2027-01-02: Dead end: a lamp as a separate "lamp" part floats. Build a bucket into the shell (`pod()` in `minis.py`) and paint the lens in the front view. A solid reaching past the nose by more than 20 mm leaves a hole.
+- 2027-01-02: Owner asked for a VW Beetle and Type 2 T1 bus after the Tamiya kits, and the Miata with its roof up. Both new shells are 239 mm (from shop listings; Tamiya's own pages aren't reachable here), shaped from real dimensions without shell photos.
+- 2027-01-02: Owner: "the bus and Miata are fine, the beetle is terrible". The redo traced its outline from their side photo and is a shape of its own (`Beetle` in `minis.py`: narrow body, four wings, boards, bumpers; `pad` lets the bake reach bumpers past the nose). A side-on photo of the shell is the most useful thing to ask for.
+- 2027-01-02: Traps: a `mirrors` part is [z, y], and its distance out comes from the catalog `width`. A custom solid must keep rising away from the car, or the bake hangs while shading.
+- 2027-01-02: Owner on the redone Beetle: "good enough for now". If it is picked up again, the weak parts are the creasing where the nose meets the wings and the block mirrors.
+- 2027-01-02: Owner accepted the 911 and Karmann Ghia redone from shell photos.
