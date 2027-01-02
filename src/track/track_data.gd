@@ -275,7 +275,8 @@ func _build_dirt_lot(id: String, d: Dictionary) -> void:
 		var outline: Array[Vector2] = _points(island)
 		islands.append(PackedVector2Array(outline))
 		_wall_round(outline)
-	_shape_dirt_lot(islands, d["jump"], d["jump_lane"])
+	# One jump taken toward -x, or a list of mounds that may face either way
+	_shape_dirt_lot(islands, d.get("mounds", [{"jump": d.get("jump"), "lane": d.get("jump_lane")}]))
 	for a in d["arrows"]:
 		direction_arrows.append({"pos": _vec2(a[0]), "dir": _vec2(a[1])})
 	for g in d["gates"]:
@@ -313,7 +314,7 @@ func _wall_round(outline: Array[Vector2]) -> void:
 			strip = []
 
 
-func _shape_dirt_lot(islands: Array[PackedVector2Array], jump: Array, lane: Array) -> void:
+func _shape_dirt_lot(islands: Array[PackedVector2Array], mounds: Array) -> void:
 	relief_origin = Vector2(-half_width - 0.5, -half_depth - 0.5)
 	relief_size = Vector2i((-relief_origin * 2.0 / RELIEF_CELL).ceil()) + Vector2i.ONE * 2
 	var count: int = relief_size.x * relief_size.y
@@ -323,10 +324,14 @@ func _shape_dirt_lot(islands: Array[PackedVector2Array], jump: Array, lane: Arra
 		for ix in range(relief_size.x):
 			var at: int = iz * relief_size.x + ix
 			var p: Vector2 = relief_origin + Vector2(ix, iz) * RELIEF_CELL
-			var beyond: float = max(lane[0] - p.y, p.y - lane[1], 0.0)
-			if beyond < WALL_BANK: # The jump is taken toward -x
-				shape[at] = _jump_height(jump, jump[0] - p.x) * (1.0 - beyond / WALL_BANK)
-				relief[at] = shape[at]
+			for mound in mounds:
+				var lane: Array = mound["lane"]
+				var jump: Array = mound["jump"]
+				var beyond: float = max(lane[0] - p.y, p.y - lane[1], 0.0)
+				if beyond < WALL_BANK: # "way" is the direction of travel along x
+					var rise: float = _jump_height(jump, (p.x - jump[0]) * mound.get("way", -1.0)) * (1.0 - beyond / WALL_BANK)
+					shape[at] = max(shape[at], rise)
+					relief[at] = shape[at]
 			if islands.any(func(o): return Geometry2D.is_point_in_polygon(p, o)):
 				rough[at] = 1.0
 	for i in range(centre_line.size()):

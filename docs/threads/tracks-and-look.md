@@ -2,9 +2,10 @@
 
 Covers layouts, venues, sound, menus, cameras, controls on screen and frame rate. Car bodies belong to the Cars thread.
 
-## Now (January 1, 2027, version 2.4)
+## Now (January 2, 2027)
 
-- No job running. The look was approved in use ("Otherwise it's quite good"), and Stand wide at 55 degrees ("Looks ok to me").
+- **Buggy Lot** (new rally dirt track, branch `claude/tracks-buggy-lot`, not merged; picture `docs/buggy-lot.jpg`). The owner hasn't driven it. Apps wait for it.
+- Waiting on the owner's feel: is the gap jump fun or too punishing (clears from about 4.5 m/s at the lip, stumbles into the far face around 3.5), are the two table-tops enough air (about 0.25 to 0.3 s flat out), and are the three whoops too small to notice.
 - **The main menu** (Practice, Race, Lap Records, Settings) is finished but only on the `-race` branch, together with the parked race work (`docs/computer-drivers.md` there). If the owner wants the menu without races, take `src/ui/main_menu.gd` and its parts of `src/main.gd` and `src/ui/setup_sheet_ui.gd`; its background car needs `src/race/` and `data/race_lines.json`.
 - **Browser pages:** two private pages of the owner's, the normal one and a rally trial, both from before the new look. Updating them needs the data file split first and the owner's yes: `docs/releasing.md`.
 - **Open:** do the dirt and asphalt views hold 60 FPS in Chase on the owner's phone? Is the car big enough in Stand wide? Has anyone listened to the sound on good speakers?
@@ -13,6 +14,8 @@ Covers layouts, venues, sound, menus, cameras, controls on screen and frame rate
 
 - Godot 4.3, and Python 3 with Pillow, numpy and scipy for the picture and sound makers. `xvfb-run` for pictures: `--rendering-driver opengl3 --rendering-method gl_compatibility` for simple graphics, `--rendering-method mobile` with Mesa's software Vulkan for the normal app. Look at both: colours differ when a shader gets it wrong.
 - Pictures made by our tools: `bake_carpet.py` (after `dump_track.gd`), `make_track_textures.py`, `make_outdoor_photos.py` with `render_trees.gd`, `make_sounds.py`. Photographic sources are CC0 from Poly Haven and Freesound, listed in `SOURCES.md` beside the files. `api.polyhaven.com` and `dl.polyhaven.org` are allowed here; `cdn.polyhaven.com` isn't.
+- Buggy Lot is written by `tools/make_buggy_lot.py` (edit that, not the JSON); `tools/gap_probe.gd` checks its jumps at a range of speeds.
+- Dirt lots take one `jump` (toward -x) or a list of `mounds`, each with `jump`, `lane` and `way` (+1 or -1).
 - **After any layout change:** `hangup_test.gd` on that track (nothing may stay caught), `dirt_test.gd` for dirt, `ref_laps.sh`, bake the carpet again. On `-race` also `make_race_lines.gd`.
 - New textures need mipmaps switched on in their `.import` file, or the floor speckles.
 - Turned-in windings show as black or missing faces; check every new mesh in a picture.
@@ -77,3 +80,5 @@ This thread owns everything here unless it says otherwise.
 - 2026-12-31: The tip warning became a small mark shown only on two wheels: the banner "fires a lot, which is distracting".
 - 2026-12-31: Merging ground cells to save triangles saved almost nothing; splitting meshes into tiles so unseen ones are skipped did.
 - 2027-01-01: Stand wide set to 55 degrees upright. Lap records are kept per game version, on the device. Custom paint got a trim colour.
+- 2027-01-02: Buggy Lot crossover is a gap jump, not a bridge: walls have no height, so a car in the air hits any wall under it. The cross lane has sloped faces and no walls in the flight path, so no physics change. A far face steeper or further than now flipped the car or couldn't be cleared.
+- 2027-01-02: A corner gate beside a wall tip was cut by the computer drivers' line and doubled a lap. Put gates across the gap between the wall tip and the boundary.
