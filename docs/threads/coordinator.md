@@ -4,8 +4,8 @@ Covers the plan, priorities, `docs/next-steps.md`, merging to the main branch an
 
 ## Now (January 2, 2027)
 
-- **2.5 is merged into the main branch** (racing, meetings, saved cars, new bodies). **Apps not built yet:** the owner wants the jumps track in the release. Building needs the signing key; merging the track needs a new yes.
-- **Next job:** a jumpy dirt lot track with a crossover (`docs/next-steps.md`, section 0), by a new Tracks and look thread.
+- **2.5 is merged into the main branch**; the owner has 2.5 apps (code 18) that also hold Buggy Lot (`claude/tracks-buggy-lot` c162488). If they like the track, merge it (needs their yes) and that build is the release.
+- No job running.
 - The owner asked how hard Quest 2 support would be. Answered, nothing approved.
 - Usage was 89% of the week just before the release; it resets Monday 03:00 UTC. Keep work small until then.
 
