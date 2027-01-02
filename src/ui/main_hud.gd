@@ -26,6 +26,9 @@ var _btn_sound: Button
 var _bars: InputBars
 
 var touch: TouchControls
+var board: RaceBoard
+var _lbl_count: Label         # The countdown
+var _racing: bool = false
 
 var _btn_setup: Button
 var _btn_reset: Button
@@ -147,6 +150,22 @@ func _build_ui() -> void:
 	_lbl_alert.visible = false
 	root.add_child(_lbl_alert)
 
+	_lbl_count = Label.new()
+	_lbl_count.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_lbl_count.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_lbl_count.offset_top = 120
+	_lbl_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_count.add_theme_font_size_override("font_size", 110)
+	_lbl_count.add_theme_color_override("font_outline_color", Color(UiTheme.NAVY, 0.9))
+	_lbl_count.add_theme_constant_override("outline_size", 24)
+	_lbl_count.add_theme_color_override("font_color", UiTheme.ORANGE)
+	_lbl_count.visible = false
+	root.add_child(_lbl_count)
+
+	board = RaceBoard.new()
+	board.visible = false
+	root.add_child(board)
+
 	_lbl_reverse = Label.new()
 	_lbl_reverse.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_lbl_reverse.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -215,7 +234,8 @@ func apply_layout(portrait: bool, touch_mode: bool) -> void:
 	if not _chosen:
 		telemetry_on = not touch_mode
 	_show_keys = not touch_mode
-	_btn_setup.text = "Pit Setup" + _key("Tab")
+	_name_setup_button()
+	board.position = Vector2(14, 300 if portrait else 134)
 	_btn_reset.text = "Reset" + _key("R")
 	for b in _button_bar.get_children():
 		b.custom_minimum_size.y = 48.0 if touch_mode else 36.0
@@ -227,6 +247,24 @@ func apply_layout(portrait: bool, touch_mode: bool) -> void:
 	_lbl_alert.offset_top = 252.0 if portrait else (146.0 if touch_mode else 66.0)
 	_lbl_alert.offset_bottom = _lbl_alert.offset_top + 38.0
 	_lbl_reverse.offset_top = _lbl_alert.offset_top + 44.0
+
+
+## Shows the race board, and turns the setup button into a pause button.
+func set_racing(on: bool) -> void:
+	_racing = on
+	board.visible = on
+	_lbl_count.visible = false
+	_name_setup_button()
+
+
+func _name_setup_button() -> void:
+	_btn_setup.text = ("Pause" if _racing else "Pit Setup") + _key("Tab")
+
+
+## "" hides it.
+func show_count(text: String) -> void:
+	_lbl_count.text = text
+	_lbl_count.visible = text != ""
 
 
 func set_telemetry(on: bool) -> void:

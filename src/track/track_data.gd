@@ -110,7 +110,7 @@ static func list_tracks() -> Array[Dictionary]:
 	var rally: Dictionary = _load_json(RALLY_PATH)
 	for id in rally:
 		if not id.begins_with("_"):
-			out.append({"id": id, "label": rally[id]["name"]})
+			out.append({"id": id, "label": rally[id]["name"], "class": rally[id]["class"]})
 	return out
 
 

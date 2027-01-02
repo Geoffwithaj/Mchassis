@@ -11,8 +11,7 @@ signal calibration_requested()
 signal camera_cycle_requested()
 signal reset_car_requested()
 signal sound_toggle_requested()
-
-const USER_SETUP_PATH := "user://m_chassis_setup.json"
+signal menu_requested()
 
 const DIFF_OIL_OPTIONS: Array = [
 	{"label": "1,000 cSt (Very Open)", "cst": 1000.0, "spool": false},
@@ -52,7 +51,10 @@ var _quick: HFlowContainer
 var _showroom: CarShowroom
 var _new_section: bool = false # The next control added starts a section
 var _building: bool = false
+var records_only: bool = false  # Opened from the main menu for the lap records, and nothing else touched
 var _board_open: bool = false # Showing the lap records instead of the setup
+var _garage_open: bool = false # Showing the saved cars
+var _garage_row: String = ""   # The one that's opened up
 var _board_track: String = ""
 var _board_class: String = "" # "" = all
 var _board_row: int = -1 # The record that's opened up
@@ -69,7 +71,9 @@ func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) ->
 	_cfg = cfg
 	_current_track_id = track_id
 	_show_notice("")
+	records_only = false
 	_board_open = false
+	_garage_open = false
 	visible = true
 	_rebuild_controls()
 	show_car()
@@ -80,8 +84,14 @@ func open_sheet(cfg: ChassisConfig, track_id: String, highlight: bool = true) ->
 	_scroll.scroll_vertical = 0
 
 
+func open_records(cfg: ChassisConfig, track_id: String, highlight: bool) -> void:
+	open_sheet(cfg, track_id, highlight)
+	records_only = true
+	_open_board()
+
+
 func focus_first() -> void:
-	_focus_row("board:back" if _board_open else "class:" + _cfg.class_id)
+	_focus_row("board:back" if _board_open else "garage:back" if _garage_open else "class:" + _cfg.class_id)
 
 
 ## Loudness and what is on the screen. These belong to the player, not to the car's setup.
@@ -162,17 +172,20 @@ func _build_shell() -> void:
 
 	var btn_save := Button.new()
 	btn_save.text = "Save"
-	btn_save.pressed.connect(_save_user_setup)
+	btn_save.pressed.connect(func(): _save_car(false))
 	hdr.add_child(btn_save)
 
 	var btn_load := Button.new()
-	btn_load.text = "Load"
-	btn_load.pressed.connect(_load_user_setup)
+	btn_load.text = "Saved Cars"
+	btn_load.pressed.connect(_open_garage)
 	hdr.add_child(btn_load)
 
 	var btn_close := Button.new()
 	btn_close.text = "Drive!"
-	btn_close.pressed.connect(close_sheet)
+	btn_close.pressed.connect(func():
+		records_only = false
+		close_sheet()
+	)
 	UiTheme.make_primary(btn_close)
 	hdr.add_child(btn_close)
 
@@ -185,6 +198,7 @@ func _build_shell() -> void:
 	_add_quick(quick, func(): reset_car_requested.emit()).text = "Put Car on the Grid"
 	_add_quick(quick, func(): calibration_requested.emit()).text = "Radio Cal"
 	_add_quick(quick, _open_board).text = "Lap Records"
+	_add_quick(quick, func(): menu_requested.emit()).text = "Main Menu"
 
 	_lbl_summary = Label.new()
 	_lbl_summary.add_theme_font_size_override("font_size", 13)
@@ -245,6 +259,11 @@ func _rebuild_controls() -> void:
 	_update_summary()
 	if _board_open:
 		_build_board()
+		_building = false
+		return
+
+	if _garage_open:
+		_build_garage()
 		_building = false
 		return
 
@@ -580,6 +599,7 @@ func _rebuild_controls() -> void:
 
 
 func _open_board() -> void:
+	_garage_open = false
 	_board_open = true
 	_board_track = _current_track_id
 	_board_class = ""
@@ -589,10 +609,18 @@ func _open_board() -> void:
 	_to_top()
 
 
-## Leaves the lap records. False if they weren't open.
+## Leaves the lap records or the saved cars. False if neither was open.
 func go_back() -> bool:
+	if _garage_open:
+		_garage_open = false
+		_rebuild_controls()
+		_to_top()
+		return true
 	if not _board_open:
 		return false
+	if records_only:
+		close_sheet()
+		return true
 	_board_open = false
 	_rebuild_controls()
 	_to_top()
@@ -609,7 +637,7 @@ func _to_top() -> void:
 ## The quickest clean laps on one track.
 func _build_board() -> void:
 	_add_section("Lap Records")
-	_add_wide_button("Back to Pit Setup", "board:back", go_back)
+	_add_wide_button("Back to the Main Menu" if records_only else "Back to Pit Setup", "board:back", go_back)
 	var names: Array[String] = []
 	var at: int = 0
 	for i in range(_tracks.size()):
@@ -667,6 +695,7 @@ func _describe(setup: Dictionary) -> String:
 
 
 func _use_record(lap: Dictionary) -> void:
+	records_only = false
 	_board_open = false
 	if _current_track_id != _board_track: # First, because a dirt lot changes the car
 		_current_track_id = _board_track
@@ -724,27 +753,84 @@ func _update_summary() -> void:
 	]
 
 
-func _save_user_setup() -> void:
+func _save_car(as_new: bool) -> void:
 	if _cfg == null:
 		return
-	var f := FileAccess.open(USER_SETUP_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(_cfg.to_setup_dict(), "\t"))
-		f.close()
-
-
-func _load_user_setup() -> void:
-	if _cfg == null or not FileAccess.file_exists(USER_SETUP_PATH):
-		return
-	var f := FileAccess.open(USER_SETUP_PATH, FileAccess.READ)
-	if f == null:
-		return
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) == TYPE_DICTIONARY:
-		_cfg.from_setup_dict(parsed)
+	var name: String = SavedCars.save(_cfg, as_new)
+	_garage_row = name
+	if _garage_open:
 		_rebuild_controls()
-		setup_changed.emit(true, true)
+	_show_notice("Saved as \"%s\". It's under Saved Cars, and on the Race page for its class." % name)
+
+
+func _open_garage() -> void:
+	_board_open = false
+	records_only = false
+	_garage_open = true
+	_garage_row = SavedCars.current
+	_show_notice("")
+	_rebuild_controls()
+	_to_top()
+
+
+func _build_garage() -> void:
+	_add_section("Saved Cars")
+	_add_wide_button("Back to Pit Setup", "garage:back", go_back)
+	_add_wide_button("Save the car you have now as a new one", "garage:new", func(): _save_car(true))
+	var cars: Array = SavedCars.get_all()
+	if cars.is_empty():
+		_add_help("None yet. They are kept on this device only.")
+	for c in cars:
+		var name: String = c["name"]
+		var setup: Dictionary = c["setup"]
+		var b: Button = _add_wide_button("%s\n%s  |  %s" % [name, _cfg.chassis_catalog.get(setup.get("chassis_id", ""), {}).get("name", "?"),
+			_cfg.class_catalog.get(setup.get("class_id", "open"), {}).get("title", "?")], "garage:" + name, func():
+				_garage_row = "" if _garage_row == name else name
+				_rebuild_controls()
+		)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if _garage_row != name:
+			continue
+		_add_help(_describe(setup))
+		_add_wide_button("Use this car", "garage:use", func(): _use_saved(c))
+		var edit := LineEdit.new()
+		edit.text = name
+		edit.max_length = 40
+		edit.custom_minimum_size = Vector2(0, 40)
+		edit.set_meta("row", "garage:name")
+		edit.text_submitted.connect(func(to: String): _rename_car(name, to))
+		_content_vb.add_child(edit)
+		_mark(edit)
+		_add_wide_button("Rename to the name above", "garage:rename", func(): _rename_car(name, edit.text))
+		_add_wide_button("Delete", "garage:delete", func():
+			var sure: Button = _content_vb.find_children("*", "Button", true, false).filter(func(x): return x.get_meta("row", "") == "garage:delete")[0]
+			if sure.text == "Delete":
+				sure.text = "Delete for good? Press again"
+				return
+			SavedCars.remove(name)
+			_garage_row = ""
+			_rebuild_controls()
+			_show_notice("Deleted \"%s\"." % name)
+		)
+
+
+func _rename_car(name: String, to: String) -> void:
+	if not SavedCars.rename(name, to):
+		_show_notice("That name is empty or already used.")
+		return
+	_garage_row = to.strip_edges().left(40)
+	_rebuild_controls()
+	_show_notice("Renamed.")
+
+
+func _use_saved(car: Dictionary) -> void:
+	_garage_open = false
+	_cfg.from_setup_dict(car["setup"])
+	SavedCars.current = car["name"]
+	_rebuild_controls()
+	setup_changed.emit(true, true)
+	_show_notice("You have \"%s\"." % car["name"])
+	_to_top()
 
 
 ## A class limit to show beside the setting it affects.

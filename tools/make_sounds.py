@@ -125,6 +125,15 @@ def knocks():
     save("landing", land)
 
 
+def bumps():
+    for i, up in enumerate((1.0, 1.15, 0.88)):  # Two thin car shells: duller and shorter than a board, with the plastic's crackle
+        x = struck(0.30, [(118 * up, 1.0, .030), (245 * up, .9, .022), (520 * up, .45, .014), (980 * up, .22, .008)], 0.55, 9)
+        for at, a in ((0.011, .35), (0.024, .22)):
+            k = int((at + 0.003 * i) * SR)
+            x[k:] += a * struck(0.30, [(690 * up, .5, .007), (1750 * up, .35, .004)], 0.8, 3)[:len(x) - k]
+        save("bump_%d" % (i + 1), x * np.minimum(1, (len(x) - np.arange(len(x))) / (0.02 * SR)))
+
+
 def fetch(folder, number):
     with tempfile.TemporaryDirectory() as d:
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", os.path.join(folder, number + ".mp3"), "-ac", "1", "-ar", str(SR), d + "/x.wav"], check=True)
@@ -172,7 +181,7 @@ def backgrounds(folder):
 
 
 if __name__ == "__main__":
-    for make in (motor, strain, gears, rolling, sliding, knocks):
+    for make in (motor, strain, gears, rolling, sliding, knocks, bumps):
         make()
     if len(sys.argv) > 1:
         backgrounds(sys.argv[1])
