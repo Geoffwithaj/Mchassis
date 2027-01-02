@@ -10,7 +10,9 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 
 **2.5** (races against computer drivers, race meetings, saved cars, new bodies) is merged into the main branch with the owner's yes: "It's so good. Racing is tight and fun. The m chassis is pretty accurate, and the rally is fun as heck." **The apps are not built yet:** the owner wants the new track in them first. The last released app is MRC 2.4.
 
-**Next (asked for January 2, 2027):** a dirt lot track with more jumps, perhaps one that crosses over another part of the track. "Something much more like a scaled back buggy course. A little more bonkers." The owner also asked how hard a Quest 2 headset version would be: a question only, nothing approved.
+**Next (asked for January 2, 2027):** a dirt lot track with more jumps, perhaps one that crosses over another part of the track. "Something much more like a scaled back buggy course. A little more bonkers." 
+
+**Future: Quest 2 headset version**, not scheduled. PC link first (headset view, menus and lap times on panels in the room), then on the Quest itself. Godot has VR support built in; nothing has been tried.
 
 **2.3, Tires:** Mini tires that fold more as the car leans, front glue in four steps, soft, medium and hard inserts, rear sauce width. The full tire simulation in strips was tried and dropped (`docs/strip-tire.md` on `-tireroll`): it only rolled with a sidewall folding further than a real one can.
 
