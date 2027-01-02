@@ -4,7 +4,7 @@ Area: bodies, car data, classes. Background: `docs/car-data.md`.
 
 ## Now
 
-- 911 and Karmann Ghia reshaped to the owner's photos of the real shells; Fiat 131 and Escort moved to Rally; Mini RS200 without lamp pods; Beetle and T1 bus added for the Minis; Miata roof up. On the branch, not merged. Waiting on the owner's view.
+- 911 and Karmann Ghia reshaped to the owner's photos of the real shells; Fiat 131 and Escort moved to Rally; Mini RS200 without lamp pods; Beetle and T1 bus added for the Minis; Miata roof up. On the branch, not merged. The owner has accepted the bus, Miata and (for now) the Beetle; no verdict yet on the 911, Karmann Ghia or carpet RS200.
 - Branches: `claude/dreamy-babbage-wsjdow` is the cars branch. Everything on it is in the main branch apart from these notes and two tools (`tools/car_bake/bake.sh`, `tools/car_check.gd`). No other cars branch holds unmerged work.
 - Publishes no pages or apps.
 
@@ -100,3 +100,4 @@ Full detail and sources: `docs/car-data.md`. Read it before changing a number.
 - 2027-01-02: Owner asked for a VW Beetle and Type 2 T1 bus after the Tamiya kits, and the Miata with its roof up. Both new shells are 239 mm (from shop listings; Tamiya's own pages aren't reachable here), shaped from real dimensions without shell photos.
 - 2027-01-02: Owner: "the bus and Miata are fine, the beetle is terrible". The redo traced its outline from their side photo and is a shape of its own (`Beetle` in `minis.py`: narrow body, four wings, boards, bumpers; `pad` lets the bake reach bumpers past the nose). A side-on photo of the shell is the most useful thing to ask for.
 - 2027-01-02: Traps: a `mirrors` part is [z, y], and its distance out comes from the catalog `width`. A custom solid must keep rising away from the car, or the bake hangs while shading.
+- 2027-01-02: Owner on the redone Beetle: "good enough for now". If it is picked up again, the weak parts are the creasing where the nose meets the wings and the block mirrors.
