@@ -6,7 +6,7 @@ Covers the plan, priorities, `docs/next-steps.md`, merging to the main branch an
 
 - **MRC 2.4** is out (Android and Windows) and merged into the main branch. The owner is happy with it: 70% steering throw with 100% dual rate "should be the new baseline", which 2.4 already has.
 - The thread notes, `docs/releasing.md`, `tools/release/` and the test scripts were merged into the main branch on January 1, 2027, with the owner's yes.
-- **Third Windows trial given to the owner** (a8a1e5a on `-race`): the race meeting. Waiting on their verdict, including the second trial's sounds and difficulty. A meeting is lost when the game closes. No job running; no merge or release approved.
+- **The owner likes the race meeting** (third Windows trial, a8a1e5a on `-race`). No job running. Not yet decided: releasing it as 2.5. No merge or release approved.
 - The threads were just reorganised to use less of the owner's weekly usage limit. All are handed over and waiting.
 
 ### Threads
