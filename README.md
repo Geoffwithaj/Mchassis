@@ -2,7 +2,7 @@
 
 A simulator of indoor RC racing at one club, **CARCAR in Calgary**, on its black carpet and to its class rules, with a dirt lot for rally cars on the side. It started with the Tamiya M-chassis Minis and now has 16 cars in six classes: two Mini classes, front-wheel-drive touring, touring stock, Scale Spec GT and Formula 1. Two 4WD rally cars for dirt come on top, in a Rally class that is not a CARCAR one. The aim is that each car drives like the real one.
 
-It's made in **Godot 4**, and runs on a Windows PC, as an Android app, or in a browser on a phone, tablet or computer. This is version 2.4. The car physics run 500 times a second.
+It's made in **Godot 4**, and runs on a Windows PC, as an Android app, or in a browser on a phone, tablet or computer. This is version 2.5. The car physics run 500 times a second.
 
 **How accurate is it?** Sizes and gear ratios come from kit manuals where they could be found. Tire grip is chosen to match the club's lap times and how owners describe their cars, not measured. See `docs/`.
 
@@ -47,7 +47,7 @@ To use a radio, plug in its USB adapter and click **Radio Cal** at the top right
 - **Controls & Cameras**:
   - Built-in **USB RC Transmitter Calibration Wizard** (VRC-3NT, RadioMaster/FlySky USB HID, Arduino/ATmega32U4 dongles on Windows & Android USB-OTG), plus Dual Rate, Expo (separate for a gamepad and a radio), Trim, Keyboard (`WASD` / Arrows), and two-thumb on-screen controls.
   - Five views, stepped through with `Y`, `C` or the View button: **Stand** and **Stand close** from the driver's stand, zoomed so the car keeps its size anywhere on the track, **Stand wide** from the same place with a fixed, wider view, only your head turning, then **Chase** and **Overhead**. The last one is remembered.
-  - **Main Menu** at the start: Practice, Race (not ready yet), Lap Records and Settings. Pit Setup has a button back to it. See `docs/computer-drivers.md`.
+  - **Main Menu** at the start: Practice, Race (up to five computer drivers, with car contact), Race Meeting (qualifying heats and A and B mains for 12 drivers), Lap Records and Settings. Pit Setup has a button back to it. See `docs/computer-drivers.md`.
   - **Steering Throw** in Pit Setup, saved with the car: the M-05 starts at 70% of its steering lock, the other Minis at 80%, every other car at 100% (`docs/full-stick-rolling.md`).
   - **Lap Records** in Pit Setup: the best clean lap for each car on each track, kept on the device, with the setup behind it. Laps with a reset, a marshal, a setup change or a cut across the grass don't count. Each game version (`config/version` in `project.godot`, to be raised along with `export_presets.cfg`) keeps its own times.
 

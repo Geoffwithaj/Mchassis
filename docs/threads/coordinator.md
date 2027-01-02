@@ -2,12 +2,12 @@
 
 Covers the plan, priorities, `docs/next-steps.md`, merging to the main branch and releases. Release steps: `docs/releasing.md`.
 
-## Now (January 1, 2027)
+## Now (January 2, 2027)
 
-- **MRC 2.4** is out (Android and Windows) and merged into the main branch. The owner is happy with it: 70% steering throw with 100% dual rate "should be the new baseline", which 2.4 already has.
-- The thread notes, `docs/releasing.md`, `tools/release/` and the test scripts were merged into the main branch on January 1, 2027, with the owner's yes.
-- **No job is running.** Races are parked after step 1 (`-race` branch). The plan and open questions are in `docs/next-steps.md`, section 0. Nothing is planned for the release after 2.4.
-- The threads were just reorganised to use less of the owner's weekly usage limit. All are handed over and waiting.
+- **MRC 2.5 released** (Android code 18, Windows) and on the main branch, with the owner's yes. Racing, meetings, saved cars, new bodies.
+- **Next job:** a jumpy dirt lot track with a crossover (`docs/next-steps.md`, section 0), by a new Tracks and look thread.
+- The owner asked how hard Quest 2 support would be. Answered, nothing approved.
+- Usage was 89% of the week just before the release; it resets Monday 03:00 UTC. Keep work small until then.
 
 ### Threads
 

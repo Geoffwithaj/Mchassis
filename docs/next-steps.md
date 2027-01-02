@@ -8,7 +8,9 @@ The owner: "Let's push releases less often. I'd prefer to plan updates, test con
 2. **Test concepts** with scripts first. A trial app only when the owner needs to feel the difference.
 3. **Build** one release from what worked, with every check run on the finished version.
 
-**Current app: MRC 2.4** (3823c94), for Android and Windows. Merged into the main branch on January 1, 2027.
+**Current app: MRC 2.5**, for Android and Windows: races against computer drivers, race meetings, saved cars and new bodies. Released January 2, 2027 with the owner's yes: "It's so good. Racing is tight and fun. The m chassis is pretty accurate, and the rally is fun as heck."
+
+**Next (asked for January 2, 2027):** a dirt lot track with more jumps, perhaps one that crosses over another part of the track. "Something much more like a scaled back buggy course. A little more bonkers." The owner also asked how hard a Quest 2 headset version would be: a question only, nothing approved.
 
 **2.3, Tires:** Mini tires that fold more as the car leans, front glue in four steps, soft, medium and hard inserts, rear sauce width. The full tire simulation in strips was tried and dropped (`docs/strip-tire.md` on `-tireroll`): it only rolled with a sidewall folding further than a real one can.
 
@@ -25,12 +27,30 @@ The M-05 wouldn't roll at full stick in 2.3 because the front slid first. The ow
 
 The owner on 2.4: "dual rates to 100, steering throw to 70 worked very well. That should be the new baseline."
 
-**Races against computer drivers: parked by the owner (January 1, 2027) after step 1.** Step 1 (computer drivers and main menu) is on the `-race` branch, not merged or released. See `docs/computer-drivers.md` there.
+**Races against computer drivers: resumed by the owner (January 1, 2027), PC first.** Released in 2.5. See `docs/computer-drivers.md`.
 
-For when it resumes:
+The owner: "Let's build contact first. I'm more interested in running it on PC then optimizing it for mobile if needed. Ideally I'd like to have contact and the ability to race on PC." The drivers already avoid each other well enough.
+
+1. Car to car contact, tested with scripts.
+2. The race: grid start, race clock, positions, results. Five cars, five minutes.
+3. A Windows trial app with contact and today's drivers, for the owner to race.
+4. An easier level. Phones later, if wanted.
+
+**After the first trial** (January 1, 2027): the owner found it fun and close, knocks decent, frame rate flawless, and wants no penalty for Reset. Next, in order:
+
+- Sound for the other cars, with a bump sound.
+- Keep the top level; make the others a little easier.
+- Pick a saved car before a race.
+- The other cars are slow to get going at the start.
+
+**Race meeting, released in 2.5.** The owner: "It's really good", with bumps and crashes that cause "realistic but recoverable chaos." 12 drivers including the player: three 3 minute qualifying rounds in two heats of six, ranked by best round, then an A and a B main of 5 minutes.
+
+Level patterns for Minis, from one club day, as time per lap behind the A winner: front of A within 1%, rest of A 8 to 10%, front of B about 12%, middle of B 25 to 40%, back of B 45 to 75%. Laps vary 0.25 to 1 s at the front and 2 to 5 s at the back. The owner allows real times for tuning; only patterns like these go in the repository.
+
+Notes from before:
 - Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
 - The drivers need an easier level.
-- Measure five cars on the owner's phone before building the race.
+- Phones: measured on the owner's phone with the 2.5 trial, a steady 60 frames a second. No optimizing needed.
 
 Five cars' physics took 2.3 to 2.9 ms per frame on the test machine, of 16.7 available. Walls, contact and the driving come on top, and a phone is slower.
 

@@ -1,6 +1,6 @@
 # Computer drivers and the main menu
 
-January 1, 2027. Step 1 of races against computer drivers. **Trial, not in a release.** Since then cars touch and races can be run from the menu: see `docs/threads/driver-ai.md`. The figures below are from step 1, before contact.
+January 1, 2027. Step 1 of races against computer drivers. **In the app since 2.5.** Since then cars touch and races can be run from the menu: see `docs/threads/driver-ai.md`. The figures below are from step 1, before contact.
 
 ## How a driver works
 
