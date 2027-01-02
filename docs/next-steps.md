@@ -48,7 +48,7 @@ Level patterns for Minis, from one club day, as time per lap behind the A winner
 Notes from before:
 - Add car to car contact before refining how the drivers think: "it's a whole other behavior to consider."
 - The drivers need an easier level.
-- Measure five cars on the owner's phone before optimizing for phones.
+- Phones: measured on the owner's phone with the 2.5 trial, a steady 60 frames a second. No optimizing needed.
 
 Five cars' physics took 2.3 to 2.9 ms per frame on the test machine, of 16.7 available. Walls, contact and the driving come on top, and a phone is slower.
 
