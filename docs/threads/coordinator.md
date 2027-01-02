@@ -4,7 +4,7 @@ Covers the plan, priorities, `docs/next-steps.md`, merging to the main branch an
 
 ## Now (January 2, 2027)
 
-- **MRC 2.5 released** (Android code 18, Windows) and on the main branch, with the owner's yes. Racing, meetings, saved cars, new bodies.
+- **2.5 is merged into the main branch** (racing, meetings, saved cars, new bodies). **Apps not built yet:** the owner wants the jumps track in the release. Building needs the signing key; merging the track needs a new yes.
 - **Next job:** a jumpy dirt lot track with a crossover (`docs/next-steps.md`, section 0), by a new Tracks and look thread.
 - The owner asked how hard Quest 2 support would be. Answered, nothing approved.
 - Usage was 89% of the week just before the release; it resets Monday 03:00 UTC. Keep work small until then.
