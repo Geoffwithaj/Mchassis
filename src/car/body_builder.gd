@@ -41,7 +41,7 @@ const PAINT_COLORS := {
 const USUAL_PAINT := {
 	"mini_cooper": "rally_red", "alpine_a110": "tamiya_blue", "renault_5_turbo": "tangerine", "nissan_s15": "purple",
 	"honda_crx": "rally_red", "mazda_miata": "fluoro_yellow", "alfa_giulia_gta": "champ_white", "mini_cooper_s": "deep_blue", "ford_rs200": "champ_white", "swift_sport": "gulf_blue",
-	"vw_golf": "rally_red", "ford_escort_mk2": "racing_green", "porsche_911": "gulf_blue", "toyota_gr_yaris": "fluoro_yellow", "honda_s2000": "gunmetal", "fiat_131_abarth": "deep_blue", "vw_karmann_ghia": "navy",
+	"vw_golf": "rally_red", "ford_escort_mk2": "racing_green", "porsche_911": "gulf_blue", "toyota_gr_yaris": "fluoro_yellow", "honda_s2000": "gunmetal", "fiat_131_abarth": "deep_blue", "vw_karmann_ghia": "navy", "vw_beetle": "racing_green", "vw_type2_t1": "turquoise",
 	"touring_fwd": "champ_white", "tc_sedan": "tamiya_blue", "tc_coupe": "gunmetal",
 	"gt_911_gt3": "tangerine", "gt_mustang": "deep_blue", "gt_corvette": "fluoro_yellow", "gt_r35": "gunmetal",
 	"rally_wrx": "deep_blue", "rally_stratos": "rally_red", "rally_rs200": "champ_white", "rally_delta": "fluoro_yellow", "rally_impreza": "gunmetal", "rally_quattro": "tangerine", "rally_i20": "gulf_blue",

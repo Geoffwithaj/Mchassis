@@ -45,9 +45,14 @@ def miata(b, V):
 	slant = tz - 0.55 * np.abs(x)
 	top.color_with_accent(np.maximum(np.abs(slant + 330) - 70, tz - 560)); top.color_with_accent(np.maximum(np.abs(slant + 205) - 22, tz - 560))
 	number(side, "7", 960, 610, 230)
-	# Inside of the car, and the folded roof behind it
-	for v, d in ((top, box(tz, x, 1110, 0, 400, 600, 90)), (top, box(tz, x, 1640, 0, 105, 560, 70))):
-		v.fill(d, TRIM, 0.3)
+	# The soft top, up
+	canvas = (0.018, 0.018, 0.020)
+	roof = np.maximum(np.maximum(b.fg[1] - 30 - z, z - b.rg[0]), b.belt(z) + 22 - y)
+	side.fill(roof, canvas, 0.25)
+	window(side, poly(z, y, [(790, 930), (1090, 1155), (1560, 1165), (1640, 935)], 30), 12)
+	edge = b.width(tz) - b.s["inset"] - b.s["tumble"] * np.maximum(b.top(tz) - b.belt(tz), 0) * 0.5
+	top.fill(np.maximum(np.maximum(b.fg[1] - 10 - tz, tz - b.rg[0] - 60), x - edge), canvas, 0.25)
+	window(top, box(tz, x, 0.5 * (b.rg[0] + b.rg[1]) + 10, 0, 130, 400, 60), 10)
 
 
 def swift(b, V):
@@ -585,13 +590,84 @@ def rs200_mini(b, V):
 	number(side, "30", 900, 670, 230)
 
 
+def bug(b, V):
+	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
+	z, y = side.u, side.v
+	basics(b, V, [560, 590, 1620, 1600], [-620, 380, 420], None, (0, 0), 0, None, margin=55, frame=12)
+	window(side, poly(z, y, [(640, 1055), (880, 1315), (1180, 1375), (1500, 1378), (1515, 1065)], 40), 12, CHROME)
+	window(side, poly(z, y, [(1595, 1065), (1584, 1345), (1760, 1320), (1960, 1230), (2040, 1080)], 60), 12, CHROME)
+	side.fill(box(z, y, 1480, 930, 60, 12, 9), CHROME, 1.0, lift=8, edge=7)
+	side.fill(np.maximum(np.abs(y - 640) - 9, np.abs(z - 1200) - 760), CHROME, 1.0, lift=6, edge=6)
+	for c in (0, b.wb): # The separate wings
+		d = circle(z, y, c, 300, 480)
+		side.groove(np.maximum(np.abs(d), 300 - y), 7, 6, 0.6)
+	side.fill(np.maximum(np.abs(y - 285) - 30, np.abs(z - 1200) - 700), TRIM, 0.4, lift=30, edge=25) # Running board
+	x, tz = top.v, top.u
+	louvres(top, 2560, 2760, 60, 300, 6)
+	fx, fy = front.u, front.v
+	lamp(front, circle(fx, fy, 610, 775, 105), [(610, 775, 94)], rim=8)
+	front.fill(box(fx, fy, 610, 960, 45, 22, 20), AMBER, 0.85, lift=8, edge=14)
+	front.fill(circle(fx, fy, 0, 780, 44), CHROME, 1.0, lift=8, edge=10) # A plain disc in place of the badge
+	rx, ry = rear.u, rear.v
+	for v in (front, rear):
+		v.fill(np.abs(v.v - 430) - 36, CHROME, 1.0, lift=18, edge=26)
+	tail_lamp(rear, box(rx, ry, 600, 680, 70, 100, 60))
+	plate(front, 0, 530, 190, 40)
+	plate(rear, 0, 640, 205, 55)
+	rear.fill(circle(rx, ry, 250, 280, 34), CHROME, 1.0, lift=8, edge=10); rear.fill(circle(rx, ry, 250, 280, 24), BLACK, 0.2)
+
+
+def bus(b, V):
+	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
+	z, y = side.u, side.v
+	# Cab door and four side windows
+	window(side, poly(z, y, [(-560, 1270), (-440, 1730), (230, 1740), (230, 1270)], 50), 14, CHROME)
+	for c in (650, 1300, 1950, 2600):
+		window(side, box(z, y, c, 1505, 265, 235, 55), 14, CHROME)
+	side.groove(path(z, y, [(-520, 1230), (300, 1230)]) , 6); side.groove(path(z, y, [(300, 380), (300, 1790)]), 6); side.groove(path(z, y, [(-620, 1150), (-390, 330)]), 5)
+	side.groove(path(z, y, [(960, 360), (960, 1790)]), 5); side.groove(path(z, y, [(2270, 360), (2270, 1790)]), 5)
+	side.fill(box(z, y, 130, 1110, 60, 16, 10), CHROME, 1.0, lift=8, edge=7)
+	side.fill(np.maximum(np.abs(y - 1190) - 11, -z - 850), CHROME, 1.0, lift=6, edge=6)
+	louvres(side, 2900, 3220, 960, 1120, 5)
+	fx, fy = front.u, front.v
+	window(front, poly(fx, fy, [(45, 1300), (45, 1720), (420, 1720), (680, 1660), (760, 1300)], 60), 16, CHROME)
+	lamp(front, circle(fx, fy, 590, 760, 110), [(590, 760, 98)], rim=10)
+	front.fill(circle(fx, fy, 640, 1010, 38), AMBER, 0.85, lift=8, edge=12)
+	front.fill(circle(fx, fy, 0, 960, 105), CHROME, 1.0, lift=8, edge=12); front.fill(circle(fx, fy, 0, 960, 84), (0.80, 0.78, 0.70), 0.86) # A plain disc in place of the badge
+	rx, ry = rear.u, rear.v
+	window(rear, box(rx, ry, 0, 1520, 520, 170, 90), 14, CHROME)
+	rear.groove(box(rx, ry, 0, 740, 480, 300, 80), 6)
+	tail_lamp(rear, circle(rx, ry, 680, 780, 60))
+	for v in (front, rear):
+		v.fill(np.abs(v.v - 450) - 45, CHROME, 1.0, lift=20, edge=30)
+	plate(front, 0, 600, 200, 44)
+	plate(rear, 0, 640, 200, 55)
+	# Two tone: the upper half in the second colour, coming down to a point on the nose
+	side.color_with_accent(1190 - y)
+	front.color_with_accent(650 + 0.72 * np.abs(fx) - fy)
+	rear.color_with_accent(1190 - ry)
+	x, tz = top.v, top.u
+	top.color_with_accent(np.full(x.shape, -100.0))
+
+
 ALL = {
+	"vw_beetle": ({
+		"top_soft": 30, "flank": [[180, 110], [260, 60], [340, 20], [480, 0], [620, 0], [760, 20], [900, 50], [1000, 70]], "nose_face": [[180, 190], [300, 80], [420, 20], [520, 0], [620, 30], [760, 110], [860, 220]],
+		"tail_face": [[180, 200], [300, 90], [430, 20], [540, 0], [660, 30], [820, 110], [960, 220]],
+		"round": [80, 80], "shoulder": 130, "roll": 2.6, "corner": 130, "flare_shape": [30, 130], "cowl": 30, "front_reach": 420, "rear_reach": 420,
+		"swells": [[130, 520, 1100, 1900, 3000, 180]],
+		"solids": [(pod(610, 775, -455, 130, 140, 240, 0.4), 60)], "extra_height": 0,
+		"plate": [1100, 200, 720, 110]}, bug),
+	"vw_type2_t1": ({
+		"top_soft": 40, "flank": [[260, 50], [340, 14], [500, 0], [900, 0], [1100, 8], [1250, 20]], "nose_face": [[260, 90], [360, 30], [500, 6], [700, 0], [1000, 6], [1200, 24], [1400, 50]],
+		"tail_face": [[260, 90], [380, 24], [600, 0], [1200, 10], [1600, 40], [1900, 110]],
+		"round": [110, 90], "shoulder": 40, "roll": 8.0, "corner": 130, "flare_shape": [16, 60], "cowl": 30, "curl": 0.00004, "front_reach": 420, "rear_reach": 420, "triangles": 6500,
+		"plate": [600, 240, 780, 170]}, bus),
 	"mazda_miata": ({
 		"top_soft": 30, "flank": [[165, 40], [215, 14], [330, 6], [480, 0], [600, 4], [720, 16], [815, 40]], "nose_face": [[165, 90], [230, 36], [330, 6], [420, 0], [520, 14], [600, 50], [660, 110]],
 		"tail_face": [[165, 110], [250, 40], [380, 6], [480, 0], [510, 14], [600, 22], [720, 26], [790, 60]],
 		"corners": [90, 90], "round": [60, 60], "shoulder": 100, "roll": 3.4, "flare_shape": [20, 130], "swells": [[-14, 0, 250, -400, 540, 90]],
-		"plate": [960, 200, 610, 130],
-		"cuts": [(rounded(0, 1000, 1110, 560, 300, 360, 70), 24)], "solids": [(rounded(0, 870, 1640, 540, 50, 95, 45), 14)]}, miata),
+		"plate": [960, 200, 610, 130]}, miata),
 	"swift_sport": ({
 		"flank": [[180, 40], [230, 14], [330, 0], [480, 14], [620, 10], [800, 0], [960, 24]], "nose_face": [[180, 80], [240, 30], [330, 4], [440, 0], [560, 14], [660, 40], [800, 90]],
 		"tail_face": [[180, 100], [260, 30], [400, 0], [600, 6], [650, 34], [800, 40], [1000, 50]],

@@ -4,7 +4,7 @@ Area: bodies, car data, classes. Background: `docs/car-data.md`.
 
 ## Now
 
-- 911 and Karmann Ghia reshaped to the owner's photos of the real shells; Fiat 131 and Escort moved to Rally; Mini RS200 without lamp pods. On the branch, not merged. Waiting on the owner's view.
+- 911 and Karmann Ghia reshaped to the owner's photos of the real shells; Fiat 131 and Escort moved to Rally; Mini RS200 without lamp pods; Beetle and T1 bus added for the Minis; Miata roof up. On the branch, not merged. Waiting on the owner's view.
 - Branches: `claude/dreamy-babbage-wsjdow` is the cars branch. Everything on it is in the main branch apart from these notes and two tools (`tools/car_bake/bake.sh`, `tools/car_check.gd`). No other cars branch holds unmerged work.
 - Publishes no pages or apps.
 
@@ -97,3 +97,4 @@ Full detail and sources: `docs/car-data.md`. Read it before changing a number.
 - 2027-01-02: Moved Fiat 131 and Escort to Rally (same ids). A saved Mini setup naming one gets a body that fits its wheelbase.
 - 2027-01-02: Wikimedia refuses preview fetches from cloud sessions (robot policy, HTTP 429). Category pages still load.
 - 2027-01-02: Dead end: a lamp as a separate "lamp" part floats. Build a bucket into the shell (`pod()` in `minis.py`) and paint the lens in the front view. A solid reaching past the nose by more than 20 mm leaves a hole.
+- 2027-01-02: Owner asked for a VW Beetle and Type 2 T1 bus after the Tamiya kits, and the Miata with its roof up. Both new shells are 239 mm (from shop listings; Tamiya's own pages aren't reachable here), shaped from real dimensions without shell photos.
