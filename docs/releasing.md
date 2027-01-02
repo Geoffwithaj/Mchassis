@@ -5,7 +5,7 @@ For the coordinator, or a session it starts for one release. Nothing is merged, 
 ## 1. Finish the version
 
 1. Work is on a topic branch. Bring the main branch `claude/awesome-albattani-g6wexd` into it and settle any conflicts there.
-2. Raise the version, all together: `config/version` in `project.godot`, and `version/name` and `version/code` in **both** Android presets in `export_presets.cfg`. The code goes up by one every time an app is given out. **Last used: 2.5-trial, code 17** (trial given to the owner). Lap records are filed by `config/version`, so a mismatch files them wrongly.
+2. Raise the version, all together: `config/version` in `project.godot`, and `version/name` and `version/code` in **both** Android presets in `export_presets.cfg`. The code goes up by one every time an app is given out. **Last used: 2.5, code 18.** Lap records are filed by `config/version`, so a mismatch files them wrongly.
 3. Update the README, and "Last used" above.
 
 ## 2. Check the commit
@@ -66,14 +66,14 @@ To update a page, after the owner's yes:
 - Someone given a public link may not get the data files, so sharing needs an ordinary web host.
 - Settings saved in the browser are separate from the app's.
 
-## Branches (January 1, 2027)
+## Branches (January 2, 2027)
 
 All start with `claude/awesome-albattani-g6wexd`.
 
 | Branch | State |
 |---|---|
-| (no ending) | The main branch, version 2.4 |
-| `-polish` | The branch 2.4 was made on. Merged, notes and release tools included |
-| `-race` | **Unmerged work, parked:** computer drivers and main menu, plus everything on `-polish` |
+| (no ending) | The main branch, version 2.5 |
+| `-race` | Merged in 2.5 |
+| `claude/dreamy-babbage-wsjdow` | The cars branch, merged in 2.5 |
 | `-flex`, `-tireroll` | Dropped trials, not merged. Kept for `docs/chassis-flex.md` and `docs/strip-tire.md` |
-| `-circuits`, `-endswap`, `-f1-rear`, `-forces`, `-fullstick`, `-rally`, `-sauce`, `-tirecombo` | Finished, fully merged |
+| `-polish`, `-circuits`, `-endswap`, `-f1-rear`, `-forces`, `-fullstick`, `-rally`, `-sauce`, `-tirecombo` | Finished, fully merged |
