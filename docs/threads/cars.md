@@ -4,13 +4,13 @@ Area: bodies, car data, classes. Background: `docs/car-data.md`.
 
 ## Now
 
-- No job running. Waiting on the owner's drive of the new bodies.
+- 911 and Karmann Ghia reshaped to the owner's photos of the real shells; Fiat 131 and Escort moved to Rally; Mini RS200 without lamp pods. On the branch, not merged. Waiting on the owner's view.
 - Branches: `claude/dreamy-babbage-wsjdow` is the cars branch. Everything on it is in the main branch apart from these notes and two tools (`tools/car_bake/bake.sh`, `tools/car_check.gd`). No other cars branch holds unmerged work.
 - Publishes no pages or apps.
 
 Open questions for the owner:
 
-1. Do any body shapes look wrong? The Mustang, GT-R, Escort and Porsche 911 were shaped without reference photos, so check those first.
+1. Do the new 911 and Karmann Ghia look right? The Mustang, GT-R and Escort were shaped without reference photos.
 2. WRX: keep the new leaned-back nose, or go back to the old one?
 3. Are the cars now big and distinct enough on a phone screen?
 
@@ -93,3 +93,7 @@ Full detail and sources: `docs/car-data.md`. Read it before changing a number.
 - 2026-12-31: Dead end: a roof colour split between two texture views gave ragged edges. Use `two_tone`.
 - 2026-12-31: Baker traps: surfaces under a spoiler must not be textured from the top view; vertex normals must not be clamped in z (noses came out speckled).
 - 2026-12-31: Mini tyre study (`docs/mini-tire-balance.md`) was not adopted by this thread; tyres moved to the physics work that followed.
+- 2027-01-02: Owner on the old 911: headlights float, wedge shaped, skinny butt; the Karmann Ghia "totally wrong". A first redo from real-car dimensions was still "goofy". What worked: copying photos of the actual RC shells (ask for them). RC shells have bigger lamps, a taller cabin and fuller arches than the real car's drawings suggest.
+- 2027-01-02: Moved Fiat 131 and Escort to Rally (same ids). A saved Mini setup naming one gets a body that fits its wheelbase.
+- 2027-01-02: Wikimedia refuses preview fetches from cloud sessions (robot policy, HTTP 429). Category pages still load.
+- 2027-01-02: Dead end: a lamp as a separate "lamp" part floats. Build a bucket into the shell (`pod()` in `minis.py`) and paint the lens in the front view. A solid reaching past the nose by more than 20 mm leaves a hole.

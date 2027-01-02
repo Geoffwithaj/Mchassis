@@ -379,37 +379,50 @@ def escort(b, V):
 	top.color_with_accent(np.maximum(np.abs(x) - 250 - 0.12 * (tz + 600), tz - 330)); top.color_with_accent(np.maximum(np.abs(np.abs(x) - 300 - 0.12 * (tz + 600)) - 12, tz - 330))
 
 
+def pod(cx, cy, cz, rx, ry, rz, lean):
+	"""A rounded headlamp bucket on top of a fender, its face leaning back."""
+	def f(x, y, z):
+		zs = z - cz - lean * (y - cy)
+		k = np.sqrt(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + (zs / rz) ** 2)
+		return np.maximum((k - 1) * min(rx, ry, rz) * 0.8, -zs - 0.55 * rz) # Cut off in front: the glass
+	return f
+
+
 def p911(b, V):
 	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
 	z, y = side.u, side.v
 	basics(b, V, [590, 640, 1610, 1590], [-700, 420, 440], [2620, 3130, 560], (0, 0), 0, [240, 700, 52], margin=52, frame=11)
-	window(side, poly(z, y, [(690, 880), (1070, 1176), (1530, 1210), (1555, 935)], 26), 10)
-	window(side, poly(z, y, [(1635, 938), (1610, 1206), (1800, 1184), (2260, 1010), (2200, 966)], 30), 10)
+	window(side, poly(z, y, [(610, 905), (940, 1255), (1460, 1305), (1490, 925)], 26), 10)
+	window(side, poly(z, y, [(1575, 928), (1550, 1300), (1800, 1270), (2230, 1055), (2130, 1000), (1830, 960)], 30), 10)
 	side.fill(box(z, y, 1510, 800, 56, 11, 8), BLACK, 0.5, lift=-6, edge=7)
 	for v, u0, n in ((front, front.u, 0), (rear, rear.u, 0)): # Bumpers with a rubber strip and bellows
 		v.groove(np.abs(v.v - 490), 8, 5); v.fill(np.abs(v.v - 440) - 15, TRIM, 0.4, lift=6, edge=10)
-	for c, w in ((-800, 250), (3260, 250)):
+	for c, w in ((-660, 250), (3030, 250)):
 		side.groove(np.maximum(np.abs(y - 490), np.abs(z - c) - w), 8, 5); side.fill(np.maximum(np.abs(y - 440) - 15, np.abs(z - c) - w), TRIM, 0.4, lift=6, edge=10)
 	side.fill(np.maximum(y - 212, np.abs(z - 1175) - 900), TRIM, 0.4, lift=6, edge=12)
 	x, tz = top.v, top.u
 	louvres(top, 2700, 2860, -300, 300, 5)
 	fx, fy = front.u, front.v
+	lamp(front, circle(fx, fy, 600, 718, 118), [(600, 718, 104)], rim=14)
 	lamp(front, box(fx, fy, 560, 385, 130, 30, 10), [(500, 385, 24)], rim=6); front.fill(box(fx, fy, 625, 385, 60, 27, 8), AMBER, 0.85)
 	grille(front, box(fx, fy, 0, 270, 330, 38, 16), 26)
 	lamp(front, box(fx, fy, 430, 275, 66, 34, 14), [(430, 275, 28)], rim=6)
 	plate(front, 0, 350, 205, 42)
+	front.fill(np.abs(fy - 492) - 17, BLACK, 0.4, lift=5, edge=7)
+	for c in (-660, 3030):
+		side.fill(np.maximum(np.abs(y - 492) - 17, np.abs(z - c) - 290), BLACK, 0.4, lift=5, edge=7)
 	rx, ry = rear.u, rear.v
-	tail_lamp(rear, box(rx, ry, 0, 575, 800, 46, 12), (0.6, 0.02, 0.02))
-	rear.fill(np.abs(np.abs(rx) - 370) - 6, BLACK, 0.5); tail_lamp(rear, box(rx, ry, 650, 575, 120, 44, 10), AMBER)
-	tail_lamp(side, box(z, y, 3260, 575, 90, 44, 12), AMBER)
-	rear.fill(np.where(np.abs(ry - 575) > 60, 99, np.abs(np.abs(rx) - 370) - 6), BLACK, 0.5)
+	rear.fill(np.abs(ry - 492) - 17, BLACK, 0.4, lift=5, edge=7)
+	tail_lamp(rear, box(rx, ry, 0, 668, 800, 58, 14), (0.6, 0.02, 0.02))
+	rear.fill(np.abs(np.abs(rx) - 370) - 6, BLACK, 0.5); tail_lamp(rear, box(rx, ry, 650, 668, 120, 56, 10), AMBER)
+	tail_lamp(side, box(z, y, 3030, 575, 90, 44, 12), AMBER)
+	rear.fill(np.where(np.abs(ry - 668) > 60, 99, np.abs(np.abs(rx) - 370) - 6), BLACK, 0.5)
 	plate(rear, 0, 345, 205, 44)
 	rear.fill(box(rx, ry, 260, 440, 28, 60, 10), TRIM, 0.4, lift=14, edge=14)
 	rear.fill(circle(rx, ry, 420, 250, 40), CHROME, 1.0, lift=8, edge=10); rear.fill(circle(rx, ry, 420, 250, 29), BLACK, 0.2)
 	# Livery: the broad low side band of the old racers, and one down the middle
 	for yy, w in ((330, 44), (392, 9)):
 		side.color_with_accent(np.maximum(np.abs(y - yy) - w, np.abs(z - 1175) - 800))
-	top.color_with_accent(np.abs(np.abs(x) - 150) - 60); top.color_with_accent(np.abs(np.abs(x) - 236) - 10)
 	number(side, "88", 1100, 600, 270)
 
 
@@ -530,17 +543,18 @@ def ghia(b, V):
 	side, top, front, rear = V["side"], V["top"], V["front"], V["rear"]
 	z, y = side.u, side.v
 	basics(b, V, [600, 650, 1610, 1590], [-560, 450, 470], [2470, 3040, 440], (0, 0), 0, None, margin=44, frame=11)
-	window(side, poly(z, y, [(715, 905), (1040, 1190), (1300, 1244), (1545, 1246), (1560, 935)], 26), 11, CHROME)
-	window(side, poly(z, y, [(1605, 936), (1590, 1244), (1740, 1222), (2060, 985), (2000, 945)], 30), 11, CHROME)
+	window(side, poly(z, y, [(690, 905), (990, 1195), (1290, 1268), (1520, 1272), (1535, 925)], 26), 11, CHROME)
+	window(side, poly(z, y, [(1600, 935), (1588, 1262), (1730, 1232), (1990, 1050), (1950, 955)], 30), 11, CHROME)
 	side.fill(box(z, y, 1500, 800, 58, 11, 9), CHROME, 1.0, lift=8, edge=7)
-	for yy in (430, 462): # Twin chrome strips
-		side.fill(np.maximum(np.abs(y - yy) - 6, np.abs(z - 1200) - 800), CHROME, 1.0, lift=6, edge=6)
+	side.fill(np.maximum(np.abs(y - 445) - 9, np.abs(z - 1200) - 800), CHROME, 1.0, lift=6, edge=6)
+	crease = path(z, y, bend([(-350, 805), (600, 800), (1250, 735), (1550, 690), (1800, 790), (2250, 900), (2850, 840), (3250, 720)]))
+	side.groove(crease, 7, 5, 0.25)
 	for c in (-600, 3160): # The bumpers wrap round
 		side.fill(box(z, y, c, 372, 190, 34, 30), CHROME, 1.0, lift=16, edge=24)
 	x, tz = top.v, top.u
-	louvres(top, 2520, 2800, 90, 330, 7) # Engine vents, on both sides of the seam
+	louvres(top, 2560, 2860, -10, 140, 4) # Engine vents, in the middle of the lid
 	fx, fy = front.u, front.v
-	lamp(front, circle(fx, fy, 575, 622, 92), [(575, 622, 82)], rim=4); front.fill(np.abs(circle(fx, fy, 575, 622, 94)) - 10, CHROME, 1.0, lift=8, edge=8)
+	lamp(front, circle(fx, fy, 585, 665, 100), [(585, 665, 90)], rim=5); front.fill(np.abs(circle(fx, fy, 585, 665, 104)) - 10, CHROME, 1.0, lift=8, edge=8)
 	d = poly(fx, fy, [(165, 545), (200, 590), (400, 575), (395, 520), (190, 505)], 22) # The nostrils
 	grille(front, d, 24, frame=False); front.fill(np.abs(d) - 6, CHROME, 1.0, lift=6, edge=7)
 	for k in (-22, 2, 26):
@@ -557,10 +571,6 @@ def ghia(b, V):
 	plate(rear, 0, 545, 205, 50)
 	rear.fill(box(rx, ry, 0, 620, 60, 13, 10), CHROME, 1.0, lift=10, edge=10)
 	rear.fill(circle(rx, ry, 240, 262, 32), CHROME, 1.0, lift=8, edge=10); rear.fill(circle(rx, ry, 240, 262, 23), BLACK, 0.2)
-	# Livery: roof in the second colour and a round number plate, as at a hill climb
-	two_tone(b, V)
-	side.color_with_accent(circle(z, y, 1105, 645, 165))
-	number(side, "8", 1105, 645, 225, cut=True)
 
 
 def rs200_mini(b, V):
@@ -633,10 +643,11 @@ ALL = {
 		"corners": [40, 44], "round": [22, 24], "shoulder": 40, "roll": 6.0, "corner": 44, "flare_shape": [54, 66], "flare_scale": 1.25, "cowl": 16, "top_soft": 14,
 		"plate": [1010, 240, 740, 130]}, escort),
 	"porsche_911": ({
-		"top_soft": 30, "flank": [[180, 30], [220, 10], [330, 4], [470, 2], [620, 0], [740, 6], [900, 34]], "nose_face": [[180, 60], [230, 16], [330, 2], [460, 0], [490, 22], [560, 60], [660, 130]],
-		"tail_face": [[180, 110], [260, 40], [360, 6], [460, 0], [500, 26], [620, 44], [700, 70]],
-		"corners": [90, 100], "round": [44, 44], "shoulder": 100, "roll": 3.2, "corner": 66, "flare_shape": [26, 110], "cowl": 26, "front_reach": 420, "rear_reach": 400,
-		"solids": [(slab(2900, 3390, 845, 890, 590, 20, -40), 60)], "extra_height": 0,
+		"top_soft": 30, "flank": [[180, 40], [230, 14], [330, 4], [470, 0], [620, 0], [760, 14], [880, 44]], "nose_face": [[180, 90], [260, 30], [370, 0], [510, 0], [535, 46], [640, 90], [740, 150], [840, 250]],
+		"tail_face": [[180, 120], [270, 45], [380, 8], [520, 0], [545, 32], [700, 30], [850, 50], [950, 110]],
+		"round": [50, 50], "shoulder": 95, "roll": 2.8, "corner": 70, "flare_shape": [26, 110], "cowl": 26, "front_reach": 420, "rear_reach": 400,
+		"swells": [[55, 580, 1100, 1800, 2850, 130]],
+		"solids": [(pod(600, 715, -500, 140, 150, 230, 0.35), 50), (slab(2780, 3130, 950, 1045, 600, 24, -60), 60)], "extra_height": 0,
 		"plate": [1100, 270, 600, 150]}, p911),
 	"toyota_gr_yaris": ({
 		"flank": [[180, 24], [220, 4], [300, 12], [430, 14], [620, 2], [760, 0], [900, 10], [1010, 34]], "nose_face": [[180, 40], [220, 6], [330, 0], [500, 4], [640, 16], [740, 50], [860, 110]],
@@ -655,11 +666,11 @@ ALL = {
 		"corners": [30, 40], "round": [20, 22], "shoulder": 36, "roll": 7.0, "corner": 40, "flare_shape": [80, 60], "flare_scale": 1.4, "cowl": 14, "top_soft": 12,
 		"plate": [990, 260, 580, 155]}, f131),
 	"vw_karmann_ghia": ({
-		"top": [[-800, 560], [-760, 620], [-620, 700], [-200, 768], [100, 815], [520, 910], [940, 1230], [1120, 1305], [1340, 1332], [1650, 1316], [1900, 1240], [2350, 985], [2700, 890], [2950, 820], [3200, 700], [3340, 590]],
-		"top_soft": 34, "flank": [[180, 60], [230, 26], [330, 8], [470, 0], [600, 4], [720, 18], [850, 44], [930, 70]], "nose_face": [[180, 160], [240, 80], [330, 24], [430, 2], [500, 0], [570, 14], [640, 60], [700, 110]],
-		"tail_face": [[180, 170], [260, 80], [360, 22], [450, 0], [560, 8], [640, 36]],
-		"corners": [110, 130], "round": [80, 80], "shoulder": 130, "roll": 2.8, "corner": 80, "tumble": 0.46, "flare_shape": [12, 60], "cowl": 30, "front_reach": 420, "rear_reach": 420,
-		"solids": [(drum(575, 622, 100, -668, -240), 70)],
+		"top_soft": 34, "flank": [[180, 60], [230, 26], [330, 8], [470, 0], [600, 4], [720, 18], [850, 44], [930, 70]], "nose_face": [[180, 170], [280, 70], [370, 20], [470, 0], [560, 20], [640, 60], [720, 120], [820, 230]],
+		"tail_face": [[180, 180], [270, 80], [370, 20], [460, 0], [560, 16], [660, 60], [780, 140]],
+		"round": [70, 70], "shoulder": 120, "roll": 2.6, "corner": 80, "flare_shape": [12, 60], "cowl": 34, "front_reach": 420, "rear_reach": 420,
+		"swells": [[120, 520, 1100, 1750, 3150, 170], [40, -200, 100, -760, 250, 80]],
+		"solids": [(pod(585, 665, -500, 122, 128, 240, 0.35), 70), (rounded(0, 585, -600, 150, 115, 175, 105), 90)],
 		"plate": [1105, 195, 645, 120]}, ghia),
 	"ford_rs200": (dict(RS200, sill=160, plate=[900, 240, 670, 125], flank=[[160, 48], [210, 20], [400, 6], [560, 0], [596, 3], [700, 6], [850, 24], [940, 40]]), rs200_mini),
 }
